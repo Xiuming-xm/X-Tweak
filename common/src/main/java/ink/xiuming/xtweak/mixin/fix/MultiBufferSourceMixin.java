@@ -74,11 +74,34 @@ public abstract class MultiBufferSourceMixin
      *
      * <p>开关关着时 {@link RenderCrashGuard#onFlushFailure} 返回 {@code false}，
      * 这里原样抛出 ⇒ 行为与原版完全一致（游戏照原版崩）。</p>
+     *
+     * <h2>⚠ {@code @At(value=)} 只能写 {@code INVOKE}，不能写 {@code INVOKEVIRTUAL}</h2>
+     *
+     * <p>2026-10-21 踩过的坑：第一版这里写的是
+     * {@code @At(value = "INVOKEVIRTUAL", target = "...")}，
+     * 结果<b>游戏启动即崩</b>：</p>
+     * <pre>
+     * InvalidInjectionException: INVOKEVIRTUAL is not a valid injection point specifier
+     *   at MixinProcessor.applyMixins
+     *   at KnotClassDelegate.getPostMixinClassByteArray
+     * </pre>
+     *
+     * <p>Mixin 的 {@code @At} 位置选择器里<b>没有</b> {@code INVOKEVIRTUAL} 这一项。
+     * 合法的是：{@code HEAD} / {@code RETURN} / {@code TAIL} / {@code INVOKE} /
+     * {@code FIELD} / {@code NEW} / {@code LOAD} / {@code STORE} / {@code CONSTANT} /
+     * {@code JUMP} / {@code MATCH}。
+     * 要匹配一次方法调用，唯一正确的是 {@code INVOKE}（它会同时匹配
+     * INVOKEVIRTUAL / INVOKESTATIC / INVOKEINTERFACE / INVOKESPECIAL）。</p>
+     *
+     * <p><b>为什么静态审计没拦住</b>：审计器只校验「能不能解析出目标方法」和
+     * 「{@code @At} 命中几条指令」，把 {@code INVOKEVIRTUAL} 当成了一个位置选择器，
+     * 于是判成 {@code OK position selector}。这是审计器的盲区，
+     * 已在 {@code AtAudit.java} 里补上「{@code @At} 取值必须是合法 specifier」这一项。</p>
      */
     @Redirect(
             method = "endBatch(Lnet/minecraft/client/renderer/rendertype/RenderType;Lcom/mojang/blaze3d/vertex/BufferBuilder;)V",
             at = @At(
-                    value = "INVOKEVIRTUAL",
+                    value = "INVOKE",
                     target = "Lcom/mojang/blaze3d/vertex/BufferBuilder;build()Lcom/mojang/blaze3d/vertex/MeshData;"))
     private MeshData xtweak$guardBuild(BufferBuilder builder)
     {
