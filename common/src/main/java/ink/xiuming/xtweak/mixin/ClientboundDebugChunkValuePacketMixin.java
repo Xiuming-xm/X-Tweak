@@ -116,7 +116,11 @@ public abstract class ClientboundDebugChunkValuePacketMixin
                             SeedCrackObservations.addStructure(
                                     Math.floorDiv(startBox.minX(), 16),
                                     Math.floorDiv(startBox.minZ(), 16),
-                                    sizeX, sizeZ, true);
+                                    sizeX, sizeZ,
+                                    startBox.maxX() - startBox.minX() + 1,
+                                    startBox.maxY() - startBox.minY() + 1,
+                                    startBox.maxZ() - startBox.minZ() + 1,
+                                    true);
                         }
                         else
                         {
@@ -124,7 +128,11 @@ public abstract class ClientboundDebugChunkValuePacketMixin
                             SeedCrackObservations.addStructure(
                                     Math.floorDiv(box.minX(), 16),
                                     Math.floorDiv(box.minZ(), 16),
-                                    sizeX, sizeZ, false);
+                                    sizeX, sizeZ,
+                                    box.maxX() - box.minX() + 1,
+                                    box.maxY() - box.minY() + 1,
+                                    box.maxZ() - box.minZ() + 1,
+                                    false);
                         }
                     }
                 }

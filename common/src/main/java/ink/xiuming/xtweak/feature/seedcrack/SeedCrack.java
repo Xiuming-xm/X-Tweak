@@ -469,6 +469,13 @@ public final class SeedCrack
 
         SeedCrackSolver local = new SeedCrackSolver();
 
+        // 最快的确认：服务端下发的是 SHA-256(种子)，比对一下就知道这个种子对不对
+        for (String note : local.checkAgainstServerSeed(seed,
+                SeedCrackObservations.serverSeed()).notes)
+        {
+            tell(note);
+        }
+
         for (String note : local.verifySeed(seed).notes)
         {
             tell(note);
@@ -491,6 +498,10 @@ public final class SeedCrack
                 .append(" 条，定位不精确 ").append(SeedCrackObservations.impreciseCount()).append(" 条）");
         out.append("；");
         out.append("采集：").append(SeedCrackCollector.summary()).append("；");
+        if (SeedCrackObservations.structureCount() > 0)
+        {
+            out.append("观测尺寸分布：").append(SeedCrackObservations.byBlockSize()).append("；");
+        }
         out.append("服务端种子值：")
                 .append(SeedCrackObservations.serverSeed() == null
                         ? "未采集" : String.valueOf(SeedCrackObservations.serverSeed()))

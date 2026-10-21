@@ -712,6 +712,48 @@ public final class SeedCrackSolver
     }
 
     /**
+     * <b>用服务端下发的种子值终审一个候选 64 位种子</b>。
+     *
+     * <p>1.21.11 服务端下发的是 {@code SHA-256(worldSeed)} 的前 8 字节（小端），
+     * 所以这是一个<b>完美 oracle</b>：候选对 ⇒ 哈希必然对得上；哈希对得上 ⇒
+     * 候选几乎必然正确（64 位空间里撞上的概率可以忽略）。</p>
+     *
+     * <p>⇒ 这条通道不需要任何 worldgen 数据，是「结构通道拿到 48 位候选」之后
+     * 补齐高 16 位的<b>唯一可靠</b>途径。</p>
+     */
+    public Result checkAgainstServerSeed(long worldSeed64, Long serverSeed)
+    {
+        Result result = new Result();
+
+        if (serverSeed == null)
+        {
+            result.notes.add("没有采到服务端下发的种子值，无法终审");
+
+            return result;
+        }
+
+        long[] fingerprints = SeedCrackMath.seedFingerprints(worldSeed64);
+
+        if (fingerprints[1] == serverSeed)
+        {
+            result.notes.add("★ 种子值终审通过：SHA-256(" + worldSeed64 + ") 与服务端下发的值一致"
+                    + " ⇒ 这个种子就是该服务器的有效世界种子");
+        }
+        else if (fingerprints[0] == serverSeed)
+        {
+            result.notes.add("★ 种子值终审通过：服务端下发的是原种子（未混淆）"
+                    + " ⇒ 有效世界种子 = " + worldSeed64);
+        }
+        else
+        {
+            result.notes.add("种子值终审未通过：SHA-256(" + worldSeed64 + ") 与服务端下发的值不一致"
+                    + " ⇒ 这个种子不是该服务器的有效世界种子");
+        }
+
+        return result;
+    }
+
+    /**
      * 反推某个观测对应的结构集 salt（MCeed-A 的 "Find Feature Seeds" 思路）。
      *
      * <p>已知世界种子时，{@code salt = seed_i - regionX*A - regionZ*B - worldSeed}，

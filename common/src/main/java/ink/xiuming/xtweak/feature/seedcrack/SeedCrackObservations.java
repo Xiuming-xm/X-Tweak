@@ -37,6 +37,15 @@ public final class SeedCrackObservations
         /** 包围盒在 Z 方向的区块跨度。 */
         public final int sizeZ;
 
+        /** 包围盒在 X 方向的方块跨度。 */
+        public final int blocksX;
+
+        /** 包围盒在 Y 方向的方块跨度。 */
+        public final int blocksY;
+
+        /** 包围盒在 Z 方向的方块跨度。 */
+        public final int blocksZ;
+
         /**
          * 定位是否<b>精确</b>。
          *
@@ -51,10 +60,19 @@ public final class SeedCrackObservations
 
         public StructureObservation(int chunkX, int chunkZ, int sizeX, int sizeZ, boolean precise)
         {
+            this(chunkX, chunkZ, sizeX, sizeZ, 0, 0, 0, precise);
+        }
+
+        public StructureObservation(int chunkX, int chunkZ, int sizeX, int sizeZ,
+                int blocksX, int blocksY, int blocksZ, boolean precise)
+        {
             this.chunkX = chunkX;
             this.chunkZ = chunkZ;
             this.sizeX = sizeX;
             this.sizeZ = sizeZ;
+            this.blocksX = blocksX;
+            this.blocksY = blocksY;
+            this.blocksZ = blocksZ;
             this.precise = precise;
         }
 
@@ -90,9 +108,17 @@ public final class SeedCrackObservations
     /** 记录一条结构观测。 */
     public static void addStructure(int chunkX, int chunkZ, int sizeX, int sizeZ, boolean precise)
     {
+        addStructure(chunkX, chunkZ, sizeX, sizeZ, 0, 0, 0, precise);
+    }
+
+    /** 记录一条结构观测（含方块级包围盒尺寸）。 */
+    public static void addStructure(int chunkX, int chunkZ, int sizeX, int sizeZ,
+            int blocksX, int blocksY, int blocksZ, boolean precise)
+    {
         synchronized (STRUCTURES)
         {
-            STRUCTURES.add(new StructureObservation(chunkX, chunkZ, sizeX, sizeZ, precise));
+            STRUCTURES.add(new StructureObservation(chunkX, chunkZ, sizeX, sizeZ,
+                    blocksX, blocksY, blocksZ, precise));
         }
     }
 
@@ -202,6 +228,35 @@ public final class SeedCrackObservations
             String key = observation.sizeX + "x" + observation.sizeZ;
 
             out.computeIfAbsent(key, k -> new ArrayList<>()).add(observation);
+        }
+
+        return out;
+    }
+
+    /**
+     * 按「包围盒方块级尺寸」把观测分组。
+     *
+     * <p>不同结构的模板大小差别很大（冰屋 7×8×7、沙漠金字塔 21×21×21、丛林神庙 12×14×15…），
+     * 所以尺寸是最容易看出来的「这是哪种结构」的线索。
+     * <b>同尺寸的仍可能是多种结构</b>（沉船 / 废弃传送门 / 海底废墟都常在 13×13×13 附近），
+     * 最终还得靠类型表。</p>
+     *
+     * @return 尺寸键 → 观测条数
+     */
+    public static Map<String, Integer> byBlockSize()
+    {
+        Map<String, Integer> out = new LinkedHashMap<>();
+
+        synchronized (STRUCTURES)
+        {
+            for (StructureObservation observation : STRUCTURES)
+            {
+                String key = observation.sizeX + "x" + observation.sizeZ + " (区块)"
+                        + " / " + observation.blocksX + "x" + observation.blocksY + "x" + observation.blocksZ
+                        + " (方块)";
+
+                out.merge(key, 1, Integer::sum);
+            }
         }
 
         return out;

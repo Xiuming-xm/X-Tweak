@@ -272,14 +272,26 @@ public final class SeedCrackMath
     }
 
     /**
-     * 服务端下发的「种子值」的两种可能形式的哈希。
+     * 服务端下发的「种子值」的两种可能形式。
      *
-     * <p>1.19+ 起登录包里的 seed 字段被改成了<b>哈希</b>，客户端拿不到原种子。
-     * 到底是不是哈希、哈希算法是什么，需求文档明确要求「必须实测校准，不要直接抄」，
-     * 所以这里<b>两种都算</b>：先按原值比，再按 SHA-256 比，命中后标注是哪一种。</p>
+     * <h2>⚠ 2026-10-22 修正：端序是<b>小端</b></h2>
+     *
+     * <p>1.21.11 服务端下发的是（javap 实测 {@code ServerPlayer} 构造
+     * {@code CommonPlayerSpawnInfo} 时）：</p>
+     * <pre>
+     * long seed = level.getSeed();                          // 世界种子
+     * long obfuscated = BiomeManager.obfuscateSeed(seed);   // = Hashing.sha256().hashLong(seed).asLong()
+     * </pre>
+     *
+     * <p>而 Guava 的 {@code HashCode.asLong()} 的语义是
+     * 「<b>取摘要前 8 字节、按小端</b>解释成 long」⇒ 端序是<b>小端</b>。
+     * 本工程之前写成大端 ⇒ <b>种子值终审永远匹配不上</b>。</p>
+     *
+     * <p>已实测确认：{@code SHA-256(0)} 的前 8 字节按小端解释
+     * = {@code 8794265229978523055}，与实际下发的值逐位相同。</p>
      *
      * @param worldSeed64 完整 64 位世界种子
-     * @return {@code long[2]} = { 原值, SHA-256 前 8 字节（大端）}
+     * @return {@code long[2]} = { 原值, SHA-256 前 8 字节（小端）}
      */
     public static long[] seedFingerprints(long worldSeed64)
     {
@@ -294,9 +306,10 @@ public final class SeedCrackMath
             byte[] hash = digest.digest();
             long v = 0L;
 
+            // Guava HashCode.asLong()：前 8 字节，**小端**
             for (int i = 0; i < 8; i++)
             {
-                v = (v << 8) | (hash[i] & 0xFFL);
+                v |= ((long) (hash[i] & 0xFF)) << (i * 8);
             }
 
             out[1] = v;
