@@ -257,6 +257,65 @@ public class PersonalConfig
     }
 
     /**
+     * <b>「种子破解」的子设置</b>。
+     *
+     * <p>总开关 {@code seedCrack} 在「特殊」分类下（默认关）。</p>
+     */
+    public static class SeedCrack
+    {
+        /** 是否自动向服务端请求「结构调试数据」订阅（免权限的结构位置通道）。 */
+        public static final ConfigBoolean AUTO_SUBSCRIBE = new ConfigBoolean(
+                "seedCrackAutoSubscribe", true,
+                "自动订阅结构调试数据 —— 进服后自动请求服务端下发结构位置"
+                        + "[服务端不做权限校验；不订阅就只能手动核对]").apply("xtweak.config");
+
+        /** 要验证 / 反推 salt 的世界种子（手填）。 */
+        public static final ConfigString SEED = new ConfigString(
+                "seedCrackSeed", "",
+                "要验证的世界种子 —— 填进去后按「验证种子」热键，"
+                        + "会预测结构位置并与观测比对、同时反推各结构集的 salt").apply("xtweak.config");
+
+        /** 单次求解的时间预算（毫秒）。 */
+        public static final ConfigInteger BUDGET_MS = new ConfigInteger(
+                "seedCrackBudgetMs", 30000, 1000, 600000,
+                "单次求解的时间预算[毫秒] —— 结构通道是暴力算法，"
+                        + "预算用完就停并报告已找到的候选[默认 30 秒]").apply("xtweak.config");
+
+        /** 启动结构通道求解（选哪个结构集由热键决定）。 */
+        public static final ConfigHotkey SOLVE = new ConfigHotkey(
+                "seedCrackSolve", "",
+                KeybindSettings.create(KeybindSettings.Context.ANY,
+                        fi.dy.masa.malilib.hotkeys.KeyAction.PRESS, false, false, false, true),
+                "启动求解 —— 用已采集的结构观测反推世界种子的低 48 位"
+                        + "[暴力算法，可能跑不满预算]").apply("xtweak.config");
+
+        /** 取消当前求解。 */
+        public static final ConfigHotkey CANCEL = new ConfigHotkey(
+                "seedCrackCancel", "",
+                KeybindSettings.create(KeybindSettings.Context.ANY,
+                        fi.dy.masa.malilib.hotkeys.KeyAction.PRESS, false, false, false, true),
+                "取消求解 —— 中断正在跑的结构通道求解").apply("xtweak.config");
+
+        /** 验证手填的种子。 */
+        public static final ConfigHotkey VERIFY = new ConfigHotkey(
+                "seedCrackVerify", "",
+                KeybindSettings.create(KeybindSettings.Context.ANY,
+                        fi.dy.masa.malilib.hotkeys.KeyAction.PRESS, false, false, false, true),
+                "验证种子 —— 用上面填的种子做正向验证（预测结构位置并比对）+ 反推 salt")
+                .apply("xtweak.config");
+
+        /** 打印状态。 */
+        public static final ConfigHotkey STATUS = new ConfigHotkey(
+                "seedCrackStatus", "",
+                KeybindSettings.create(KeybindSettings.Context.ANY,
+                        fi.dy.masa.malilib.hotkeys.KeyAction.PRESS, false, false, false, true),
+                "打印状态 —— 观测条数、服务端种子值、是否在跑、上次结果").apply("xtweak.config");
+
+        public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
+                AUTO_SUBSCRIBE, SEED, BUDGET_MS, SOLVE, CANCEL, VERIFY, STATUS);
+    }
+
+    /**
      * <b>「高亮方式」的子设置</b> —— 统一设置三类高亮框的外观。
      *
      * <h2>三种语义</h2>

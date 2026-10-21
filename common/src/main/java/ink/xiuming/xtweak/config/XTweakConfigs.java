@@ -2235,8 +2235,26 @@ public class XTweakConfigs
                         + "是否穿透渲染、是否渲染面[默认开；关掉后各高亮回到自己原来的外观]")
                 .apply(PREFIX);
 
+        /**
+         * <b>「种子破解」</b>（特殊）—— 在没有种子的服务器上反推有效世界种子。
+         *
+         * <p>用 1.21.9+ 的<b>免权限结构调试订阅</b>采集结构位置，
+         * 再用结构 region's LCG 约束反推种子的低 48 位，
+         * 最后用登录包里服务端下发的种子值补齐高 16 位。</p>
+         *
+         * <p><b>默认关</b>，且使用前请确认已获得服务器管理者的许可
+         * （多人服上属于作弊向能力）。</p>
+         */
+        public static final ConfigBooleanHotkeyedWithSettings SEED_CRACK = new ConfigBooleanHotkeyedWithSettings(
+                "seedCrack", false, "", PersonalConfig.SeedCrack.OPTIONS,
+                "种子破解 —— 在没有种子的服务器上反推有效世界种子"
+                        + "[采集结构位置 + 结构通道求解 + 种子值终审；"
+                        + "结构通道是暴力算法，需要长时后台跑；请先征得服务器管理者同意]")
+                .apply(PREFIX);
+
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
                 HIGHLIGHT_STYLE,
+                SEED_CRACK,
                 MULTI_DIRECTIONAL_MOVEMENT,
                 BREAK_FREE,
                 BOAT_VIEW_360,
@@ -2332,6 +2350,7 @@ public class XTweakConfigs
             ink.xiuming.xtweak.feature.containerfill.ContainerFill.installHotkeyCallbacks();
             ink.xiuming.xtweak.feature.containerfill.ContainerFill.registerTickHandler();
             ink.xiuming.xtweak.feature.areafill.AreaFill.installHotkeyCallbacks();
+            ink.xiuming.xtweak.feature.seedcrack.SeedCrack.installHotkeyCallbacks();
             ink.xiuming.xtweak.feature.areafill.AreaFill.registerTickHandler();
             // tick 回调必须在初始化期注册：malilib TickHandler 迭代期间再注册会 CME。
             ink.xiuming.xtweak.feature.piston.PbBreaker.registerTickHandler();

@@ -225,7 +225,9 @@ public final class FeatureCategories
                 // 强制进入服务器：跳过 Fabric 注册表同步
                 "forceJoinServer",
                 // 禁用网络协议错误：单个数据包处理失败时只记录日志、不触发断开
-                "disableNetworkProtocolError"
+                "disableNetworkProtocolError",
+                // 种子破解：在没有种子的服务器上反推有效世界种子（默认关）
+                "seedCrack"
         ));
 
         map.put(Category.DEBUG, ImmutableList.of(

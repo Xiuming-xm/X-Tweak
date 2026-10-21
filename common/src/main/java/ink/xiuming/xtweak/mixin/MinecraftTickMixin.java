@@ -84,5 +84,8 @@ public abstract class MinecraftTickMixin
 
         // 修复类：常见崩溃拦截 —— 清理「玩家已走远」的提示记录（离开再回来会重新提示）
         ink.xiuming.xtweak.feature.fix.CrashGuard.onClientTick();
+
+        // 特殊类：种子破解 —— 进服后自动请求结构调试数据订阅（免权限的结构位置通道）
+        ink.xiuming.xtweak.feature.seedcrack.SeedCrack.onClientTick();
     }
 }

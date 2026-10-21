@@ -115,7 +115,9 @@
     "opt.PacketKickDecoderMixin",
     "opt.ProtocolErrorConnectionMixin",
     "opt.ProtocolErrorListenerMixin",
-    "fix.MultiBufferSourceMixin"
+    "fix.MultiBufferSourceMixin",
+    "ClientboundLoginPacketMixin",
+    "ClientboundDebugChunkValuePacketMixin"
   ],
   "injectors": {
     "defaultRequire": 1
