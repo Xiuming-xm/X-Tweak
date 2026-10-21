@@ -1,0 +1,46 @@
+# ===== Gradle / 构建产物 =====
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+out/
+classes/
+*.class
+
+# ===== Architectury 中间产物 =====
+.fabric/
+architectury-transformer/
+remappedSrc/
+
+# ===== 开发运行目录（本地游戏实例、运行时日志）=====
+run/
+logs/
+*.log
+hs_err_pid*.log
+replay_pid*.log
+
+# ===== 临时脚本 =====
+_tmp_*.py
+_tmp_*.ps1
+_tmp_*.txt
+
+# ===== IDE =====
+.idea/
+*.iml
+*.ipr
+*.iws
+.classpath
+.project
+.settings/
+bin/
+.vscode/
+.factorypath
+
+# ===== 系统 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# ===== 本地覆盖/私有配置 =====
+local.properties
+*.local

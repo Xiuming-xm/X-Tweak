@@ -1,0 +1,15 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "ink.xiuming.xtweak.mixin.opt",
+  "plugin": "ink.xiuming.xtweak.feature.opt.OptMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "MiniHudRenderHandlerMixin",
+    "LitematicaAsyncLoadMixin",
+    "ForceJoinMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

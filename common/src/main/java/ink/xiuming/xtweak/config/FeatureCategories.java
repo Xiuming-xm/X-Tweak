@@ -1,0 +1,361 @@
+package ink.xiuming.xtweak.config;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.google.common.collect.ImmutableList;
+import fi.dy.masa.malilib.config.IConfigBase;
+import ink.xiuming.xtweak.feature.XtweakLog;
+
+/**
+ * 一级功能的<b>分类表</b> —— 决定每个功能出现在配置界面的哪个页签里。
+ *
+ * <h2>为什么这里只存字符串 id，不存配置对象</h2>
+ *
+ * <p><b>本类存的是配置 id（如 {@code "clientHarvest"}），不是
+ * {@code XTweakConfigs.Features.CLIENT_HARVEST} 那个对象。</b>这是一个必须守住的约束，
+ * 原因是 Java 的静态初始化顺序：</p>
+ *
+ * <pre>
+ * 若本类持有 Features 的静态字段引用：
+ *   Features.&lt;clinit&gt; ──► FeatureCategories.&lt;clinit&gt; ──► 读 Features.CLIENT_HARVEST
+ *        ▲                                                          │
+ *        └──────────────── 触发 Features 的初始化 ◄──────────────────┘
+ *
+ * 结果：先从 FeatureCategories 进入时，Features 尚未初始化完，
+ *      OPTIONS 仍是 null ⇒ ImmutableList.addAll(null) ⇒ NPE ⇒ 启动崩。
+ * </pre>
+ *
+ * <p>改成字符串之后，本类的 {@code <clinit>} 只碰自己的常量，<b>不触发任何别的类初始化</b>，
+ * 依赖方向变成单向（本类 → 无）。真正的对象由 {@link #optionsOf} 在<b>调用时</b>
+ * 从 {@link XTweakConfigs.Features#OPTIONS} 过滤得到，那时配置表一定已经建好。</p>
+ *
+ * <h2>单一真相源</h2>
+ *
+ * <p>「有哪些一级功能」只有 {@code Features.OPTIONS} 一处；本类只回答「它属于哪一类」。
+ * 所以加新功能时：字段 → 加进 {@code OPTIONS} → 在下面某个分类里登记它的 id。
+ * 漏了最后一步，{@link #validate()} 会在启动日志里报 ERROR（不会悄悄消失）。</p>
+ *
+ * <p>分类只影响<b>展示</b>：不改任何功能的运行时行为，也不改配置的读写格式，
+ * 老配置文件读进来仍然原样生效。</p>
+ */
+public final class FeatureCategories
+{
+    /** 九个功能分类；声明顺序 = 配置界面页签顺序。 */
+    public enum Category
+    {
+        /** 轻自动化 —— 在某个时刻自动替玩家完成一次操作。 */
+        AUTO,
+        /** 移动 —— 改变玩家怎么走、怎么跳、怎么爬，以及方块/状态对移动的拖慢。 */
+        MOVEMENT,
+        /** 显示 —— 改屏幕上或世界里看得见的东西，只碰渲染。 */
+        DISPLAY,
+        /** 操作 —— 让一次具体的交互更顺手，不改变游戏规则。 */
+        OPERATION,
+        /** 修复 —— 修原版缺陷，或去掉挡路的一道确认。 */
+        FIX,
+        /** 持久化 —— 把某个状态记住，下次接着用。 */
+        PERSISTENCE,
+        /** 特殊 —— 原版没有、也不属于自动化的独立能力。 */
+        SPECIAL,
+        /** 安全 —— 防止别人借原版通道探测本机。 */
+        SECURITY,
+        /** 性能 —— 改变画多少/算多少，不改变画成什么样。 */
+        PERFORMANCE,
+        /** 调试 —— 只输出诊断信息，不改变游戏行为；用来观察/测量。 */
+        DEBUG;
+
+        /** 页签语言键后缀，例如 {@code xtweak.gui.tab.auto}。 */
+        public String translationKey()
+        {
+            return "xtweak.gui.tab." + this.name().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        /** 热键分类语言键，例如 {@code xtweak.hotkeys.category.auto}。 */
+        public String hotkeyCategoryKey()
+        {
+            return "xtweak.hotkeys.category." + this.name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
+    /**
+     * 分类 → 该分类下的配置 id（顺序 = 该页签内的行顺序）。
+     *
+     * <p>用 {@link LinkedHashMap} 保持声明顺序。id 必须与
+     * {@code XTweakConfigs.Features} 里 {@code new ConfigXxx("这个 id", ...)} 的第一个参数
+     * 完全一致 —— {@link #validate()} 会逐个核对。</p>
+     */
+    private static final Map<Category, ImmutableList<String>> BY_CATEGORY = build();
+
+    private FeatureCategories()
+    {
+    }
+
+    private static Map<Category, ImmutableList<String>> build()
+    {
+        Map<Category, ImmutableList<String>> map = new LinkedHashMap<>();
+
+        map.put(Category.AUTO, ImmutableList.of(
+                // 客户端收割：右键成熟的作物直接收割并补种
+                "clientHarvest",
+                // 自动农夫：种植 + 骨粉催熟 + 收割
+                "farmAutoFarmer",
+                // 自动除草：清掉范围内的杂草 / 枯叶 / 花丛
+                "farmAutoWeed",
+                // 自动喂食：手上拿着喂食表里的食物时自动喂范围内的动物
+                "farmAutoFeed",
+                // 自动剪毛：手上拿着剪刀时自动给范围内的羊剪毛
+                "farmAutoShear",
+                // 自动钓鱼：自动收竿并重新抛竿
+                "farmAutoFishing",
+                // 精确台阶破坏：拆掉瞄着的那一半，另一半自动补回
+                "preciseSlabBreaking",
+                // 无限鞘翅耐久：周期性换胸甲规避耐久消耗
+                "elytraDurability",
+                // 猪灵防仇恨：范围内自动换金装
+                "piglinGoldArmor",
+                // 鞘翅弹跳：擦地瞬间自动补一次速度脉冲并续滑翔
+                "elytraBounce",
+                // 手动活塞强制破坏：按热键对准星那一格做一次强制破坏（无选区 / 批量）
+                "manualPistonForceBreak",
+                // 自动活塞强制破坏：框选/选择区域后自动逐格强制破坏白名单方块
+                "pistonForceBreak",
+                // 容器填充：复制/粘贴白名单容器内容（先模拟、静默开箱、逐格修复）
+                "containerFill",
+                // 范围填充：两点框选，普通/马赛克批量填充
+                "areaFill"
+        ));
+
+        map.put(Category.MOVEMENT, ImmutableList.of(
+                "multiDirectional",
+                "stepHeight",
+                "extraClimbable",
+                "climbAcceleration",
+                "climbableNoSlowdown",
+                "shallowSwimming",
+                "freestyle",
+                "moveRuleNoUsingItemSlowdown",
+                "moveRuleNoSneakSlowdown",
+                "moveRuleNoFluidPush",
+                "moveRuleNoCobwebSlowdown",
+                "moveRuleNoIceSlipperiness",
+                "moveRuleNoSoulSandSlowdown",
+                "moveRuleNoHoneySlowdown",
+                "moveRuleNoSlimeSlowdown",
+                "moveRuleNoJumpDelay"
+        ));
+
+        map.put(Category.DISPLAY, ImmutableList.of(
+                "entityEyeLine",
+                "nightVisionFade",
+                "centeredCrosshair",
+                "dropStyle",
+                "axolotlVariants",
+                "preciseHearts",
+                "mergedBlockOutlines",
+                "shieldStance",
+                "stackedBars",
+                "armorDetailBars",
+                "ridingBarsKeeper",
+                "sleepMonsterHighlight",
+                "armorSeeThrough",
+                "wingTrail"
+        ));
+
+        map.put(Category.OPERATION, ImmutableList.of(
+                "breakFree",
+                "boatFreeView",
+                "screenshotToClipboard",
+                "fasterGuiScrolling",
+                "cropBreakGuardBreaking",
+                "signClickThrough"
+        ));
+
+        map.put(Category.FIX, ImmutableList.of(
+                "noCommandConfirm",
+                "attackCanSprint",
+                "buttonFix",
+                "skipPackCompatCheck",
+                "skipLoadingScreen",
+                // 常见崩溃拦截：渲染失败时跳过该对象，游戏继续（不影响世界逻辑）
+                "crashGuard"
+        ));
+
+        map.put(Category.PERSISTENCE, ImmutableList.of(
+                "modListScrollMemory",
+                "optionsKeepUnknown",
+                "inventorySearchMemory",
+                "malilibScrollMemory",
+                "configFavorites"
+        ));
+
+        map.put(Category.SPECIAL, ImmutableList.of(
+                "eyeStrongholdFinder",
+                "noFallDamage",
+                "localFlight",
+                "unlockedCamera",
+                "cameraOffset",
+                "forceCrit",
+                // 阈值挖掘：客户端进度到阈值就提前发 STOP（原版要挖满 100%）。
+                // 这是改写「挖掘完成判定」的独立能力，不替玩家做任何决策，所以归「特殊」。
+                "thresholdMining"
+        ));
+
+        map.put(Category.DEBUG, ImmutableList.of(
+                // 显示挖掘耗时：挖完一个方块后在动作栏报出本次耗时
+                "showMiningTime",
+                // 高亮测试：右键方块加入高亮，用来肉眼验证渲染管线/深度测试
+                "blockHighlightTest",
+                // 日志等级：控制输出多详细的日志（WARN/ERROR 永远输出）
+                "logLevel",
+                // 显示示例页签：配置界面各种控件类型的演示页（默认隐藏）
+                "showExampleTab"
+        ));
+
+        map.put(Category.SECURITY, ImmutableList.of(
+                "blockExploitProbe"
+        ));
+
+        map.put(Category.PERFORMANCE, ImmutableList.of(
+                "entityStacking",
+                "blockEntityCulling",
+                "textureOptimization",
+                // 展示框渲染优化：跳过地图/物品的每帧模型解析与提交
+                "itemFrameOptimization",
+                // 禁用连接超时：服务端一时没响应时不因读超时断开
+                "disableConnectionTimeout",
+                // 禁用数据包踢出：解不出的包丢弃，不断开连接
+                "disablePacketKick",
+                // 强制进入服务器：跳过 Fabric 注册表同步（默认关）
+                "forceJoinServer",
+                // 禁用网络协议错误：单包处理失败只记日志
+                "disableNetworkProtocolError",
+                // MiniHUD 掉帧优化：HUD 行重建挪到后台线程（软依赖）
+                "optMiniHud",
+                // 多线程投影加载：Litematica 数据加载挪到后台线程（软依赖，默认关）
+                "asyncLitematicaLoad",
+                // Iris 调试管线兼容：修复 DEBUG_FILLED_BOX 在光影下缺失 program
+                "irisDebugPipelineFix"
+        ));
+
+        return map;
+    }
+
+    /** 某个分类下的配置 id（只读）。 */
+    public static ImmutableList<String> idsOf(Category category)
+    {
+        return BY_CATEGORY.getOrDefault(category, ImmutableList.of());
+    }
+
+    /** 全部分类，按页签顺序。 */
+    public static ImmutableList<Category> allCategories()
+    {
+        return ImmutableList.copyOf(BY_CATEGORY.keySet());
+    }
+
+    /**
+     * 从完整配置表里挑出某个分类的项，<b>保持配置表原有的相对顺序</b>。
+     *
+     * <p>注意「保持原顺序」这一点：分类表里的 id 顺序只用于「哪些 id 属于这一类」，
+     * 真正的显示顺序跟着 {@code Features.OPTIONS} 走。这样排序规则只有一处，
+     * 不会出现「分类表里的顺序」和「OPTIONS 里的顺序」互相矛盾。</p>
+     *
+     * @param category 目标分类
+     * @param all      完整配置表（通常是 {@code XTweakConfigs.Features.OPTIONS}）
+     * @return 该分类的配置项；不会为 null
+     */
+    public static List<IConfigBase> optionsOf(Category category, List<? extends IConfigBase> all)
+    {
+        ImmutableList<String> ids = idsOf(category);
+        List<IConfigBase> out = new ArrayList<>(ids.size());
+
+        if (all == null)
+        {
+            return out;
+        }
+
+        for (IConfigBase config : all)
+        {
+            if (config != null && ids.contains(config.getName()))
+            {
+                out.add(config);
+            }
+        }
+
+        return out;
+    }
+
+    /**
+     * 自查：{@code Features.OPTIONS} 里的每一项<b>恰好</b>属于一个分类，
+     * 且分类表里没有写错的 id。
+     *
+     * <p>三类问题都会报 ERROR（只报错、不抛异常 —— 分类表有问题不该让游戏起不来）：</p>
+     * <ul>
+     *   <li><b>漏登记</b>：功能不在任何分类里 ⇒ 它在界面上会消失；</li>
+     *   <li><b>重复登记</b>：同一个 id 出现在两个分类里 ⇒ 它会被显示两遍；</li>
+     *   <li><b>id 打错</b>：分类表里的 id 在配置表里找不到 ⇒ 那一行永远不会出现。</li>
+     * </ul>
+     *
+     * <p><b>调用时机很重要</b>：必须在 {@code Features} 初始化完成之后调用
+     * （配置读取阶段即可），否则读到的是半成品。</p>
+     */
+    public static void validate()
+    {
+        List<? extends IConfigBase> all = XTweakConfigs.Features.OPTIONS;
+        Map<String, Integer> seen = new LinkedHashMap<>();
+        List<String> unknown = new ArrayList<>();
+
+        for (Category category : allCategories())
+        {
+            for (String id : idsOf(category))
+            {
+                seen.merge(id, 1, Integer::sum);
+
+                if (findById(all, id) == null)
+                {
+                    unknown.add(category.name() + ":" + id);
+                }
+            }
+        }
+
+        for (String id : unknown)
+        {
+            XtweakLog.error("配置分类", "自查",
+                    "分类表里的 id [{}] 在功能表里找不到（拼错了？），该项不会出现在界面上", id);
+        }
+
+        for (Map.Entry<String, Integer> e : seen.entrySet())
+        {
+            if (e.getValue() > 1)
+            {
+                XtweakLog.error("配置分类", "自查",
+                        "功能 [{}] 被登记进 {} 个分类，它会在界面上显示 {} 遍",
+                        e.getKey(), e.getValue(), e.getValue());
+            }
+        }
+
+        for (IConfigBase config : all)
+        {
+            if (config != null && seen.containsKey(config.getName()) == false)
+            {
+                XtweakLog.error("配置分类", "自查",
+                        "功能 [{}] 没有登记进任何分类，它不会出现在配置界面上", config.getName());
+            }
+        }
+    }
+
+    private static IConfigBase findById(List<? extends IConfigBase> all, String id)
+    {
+        for (IConfigBase config : all)
+        {
+            if (config != null && id.equals(config.getName()))
+            {
+                return config;
+            }
+        }
+
+        return null;
+    }
+}

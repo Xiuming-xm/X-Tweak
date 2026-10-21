@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "ink.xiuming.xtweak.mixin.modmenu",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "MinecraftTickMixinModMenu",
+    "ModListWidgetMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

@@ -1,0 +1,21 @@
+# 显式固定行尾，避免 Git 的全局 core.autocrlf=true 把仓库里的文件改写成 CRLF。
+# 现状（提交前实测）：除 *.bat 是 CRLF 外，其余文本文件一律 LF。
+# 逐类型写死 = 任何人 clone/checkout 得到的字节完全一致。
+
+* text=auto
+
+*.java  text eol=lf
+*.gradle text eol=lf
+*.properties text eol=lf
+*.json  text eol=lf
+*.md    text eol=lf
+*.py    text eol=lf
+*.txt   text eol=lf
+
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+*.ps1   text eol=crlf
+
+*.png   binary
+*.jar   binary
+*.zip   binary

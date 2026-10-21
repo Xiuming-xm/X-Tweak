@@ -1,0 +1,47 @@
+plugins {
+    id "dev.architectury.loom"
+}
+
+architectury {
+    common(rootProject.enabled_platforms.split(","))
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings loom.officialMojangMappings()
+
+    // malilib 0.27.20 没有对应的 GitHub tag（JitPack 无此版本），改用官方 Modrinth maven
+    modCompileOnly "maven.modrinth:malilib:${malilib_version}"
+
+    // MiniHUD / Litematica：「活塞强制破坏」的两种选区来源，属于**软依赖**。
+    // 这里只要编译期符号（modCompileOnly，不参与运行期 classpath），运行期由玩家自己安装；
+    // 没装时 PbCompat 探测为不可用，读取类 PbMiniHudReader / PbLitematicaReader 不会被加载。
+    // 版本与 1.21.11 对应的分支：MiniHUD 0.38.16 / Litematica 0.26.16。
+    modCompileOnly "maven.modrinth:minihud:${minihud_version}"
+    modCompileOnly "maven.modrinth:litematica:${litematica_version}"
+
+    // ModMenu 在 X-Tweak 里是 recommends（可选依赖），这里只用来编译
+    // ink.xiuming.xtweak.mixin.modmenu 下的 2 个 mixin。
+    // 运行期由玩家自己安装；没装时 xtweak-modmenu.mixins.json（required = false）
+    // 整体跳过，且 XTweakConfigs.Features.MOD_LIST_MEMORY 会被判为前置缺失而无法开启。
+    // 版本与 fabric 子项目的 modImplementation 保持一致。
+    modCompileOnly "com.terraformersmc:modmenu:17.0.1"
+
+    // Mixin 注解（仅编译期需要，运行时由各加载器提供）
+    compileOnly "net.fabricmc:sponge-mixin:${mixin_version}"
+
+    // MixinExtras 注解（@ModifyReturnValue / @WrapOperation 等）。
+    //
+    // 运行期**不需要**额外安装：Fabric Loader 自 0.15 起内置 MixinExtras
+    // （本环境实测启动日志有 "Initializing MixinExtras via ...version=0.5.5"），
+    // 所以这里只需要 compileOnly。
+    //
+    // 为什么需要它：AxolotlIconVariantsDefinitionMixin 原本用
+    // @Inject(RETURN) + setReturnValue，与别的模组用 @WrapOperation 包装同一调用点
+    // 时会抛 "The call ... is not cancellable"，导致整个资源重载失败、
+    // 玩家所有材质包被移除。改用 @ModifyReturnValue 后不再依赖取消机制。
+    compileOnly "io.github.llamalad7:mixinextras-fabric:0.5.5"
+
+    // 用于检测前置模组是否安装（运行时由 Fabric Loader 提供，只编译期需要）
+    compileOnly "net.fabricmc:fabric-loader:${fabric_loader_version}"
+}

@@ -1,0 +1,21 @@
+pluginManagement {
+    repositories {
+        maven { url "https://maven.fabricmc.net/" }
+        maven { url "https://maven.architectury.dev/" }
+        mavenCentral()
+        gradlePluginPortal()
+        // Forge 系构建期工具依赖（如 net.minecraftforge:DiffPatch，architectury-loom 自身需要）——
+        // 该镜像在当前网络下可正常访问。
+        maven {
+            url "https://maven.minecraftforge.net/"
+            content {
+                includeGroup "net.minecraftforge"
+                includeGroup "de.oceanlabs.mcp"
+            }
+        }
+    }
+}
+
+// 纯 Fabric 项目（NeoForge 支持已于 2026-10-16 移除）
+include("common", "fabric")
+rootProject.name = "X-Tweak"
