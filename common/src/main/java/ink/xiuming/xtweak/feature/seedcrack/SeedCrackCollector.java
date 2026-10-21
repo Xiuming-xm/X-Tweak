@@ -479,16 +479,18 @@ public final class SeedCrackCollector
     /**
      * 这条观测允许参与识别的类型 id 列表。
      *
-     * <p>三个限制取交集：①「扫描结构方式」限定的类型；② 群系允许的类型；
-     * ③ 群系未知时不限（交给方块指纹自己判）。</p>
+     * <p>⚠ <b>群系不再参与过滤</b>：原版的群系→结构映射是白名单，而白名单不完整
+     * （海洋里除了沉船/海底废墟/海底神殿，还可能有废弃传送门…）⇒
+     * 拿它做硬门槛会把合法类型排除掉。群系只用于显示。</p>
+     *
+     * <p>这里只应用用户自己在「扫描结构方式 → 限制结构」里列出来的类型。</p>
      */
     private static java.util.List<String> allowedTypes(
             SeedCrackObservations.StructureObservation observation)
     {
         java.util.List<String> scan = StructureSets.scanAllowedTypeIds();
-        java.util.List<String> biome = StructureSets.typeIdsForBiome(observation.biome);
 
-        if (scan.isEmpty() && biome.isEmpty())
+        if (scan.isEmpty())
         {
             return null;
         }
@@ -497,17 +499,10 @@ public final class SeedCrackCollector
 
         for (StructureSets.Type type : StructureSets.solvable())
         {
-            if (scan.isEmpty() == false && scan.contains(type.id) == false)
+            if (scan.contains(type.id))
             {
-                continue;
+                out.add(type.id);
             }
-
-            if (biome.isEmpty() == false && biome.contains(type.id) == false)
-            {
-                continue;
-            }
-
-            out.add(type.id);
         }
 
         return out;

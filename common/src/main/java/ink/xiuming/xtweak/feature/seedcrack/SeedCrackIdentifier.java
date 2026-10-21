@@ -64,8 +64,18 @@ public final class SeedCrackIdentifier
         }
     }
 
-    /** 指纹表：结构集 id → 方块 id → 权重。 */
-    private static volatile Map<String, Map<String, Double>> tables;
+    /**
+     * 指纹表：结构集 id → <b>模板列表</b>（每个模板一份方块集合）。
+     *
+     * <p>⚠ 2026-10-22 关键：<b>不能</b>把一个结构集的所有模板合并成一份调色板。
+     * 村庄有 5 个变体、几十个 piece 模板，合并后有 164 种方块 ——
+     * 连沉船才有的「木桶/去皮原木」都被算进去 ⇒ 任何场景它都能解释掉一大半
+     * （实测：纯海洋都被认成村庄 56%）。</p>
+     *
+     * <p>⇒ 改成<b>按单个模板打分，取最匹配的那个</b>：村庄的某个具体 piece
+     * 不可能包含沉船的方块 ⇒ 沉船只会被沉船自己的模板命中。</p>
+     */
+    private static volatile Map<String, List<Map<String, Double>>> tables;
 
     private SeedCrackIdentifier()
     {
@@ -74,9 +84,9 @@ public final class SeedCrackIdentifier
     /**
      * 载入指纹表（懒加载，一次）。
      */
-    public static Map<String, Map<String, Double>> tables()
+    public static Map<String, List<Map<String, Double>>> tables()
     {
-        Map<String, Map<String, Double>> local = tables;
+        Map<String, List<Map<String, Double>>> local = tables;
 
         if (local != null)
         {
@@ -101,7 +111,7 @@ public final class SeedCrackIdentifier
         }
     }
 
-    private static void loadInto(Map<String, Map<String, Double>> target, String resource)
+    private static void loadInto(Map<String, List<Map<String, Double>>> target, String resource)
     {
         try (java.io.InputStream in = SeedCrackIdentifier.class.getResourceAsStream(resource))
         {
@@ -116,23 +126,48 @@ public final class SeedCrackIdentifier
 
             for (Map.Entry<String, com.google.gson.JsonElement> entry : root.entrySet())
             {
-                // 跳过注释键（以 _ 开头）和非对象值
-                if (entry.getKey().startsWith("_") || entry.getValue().isJsonObject() == false)
+                // 跳过注释键（以 _ 开头）和非对象/数组值
+                if (entry.getKey().startsWith("_")
+                        || (entry.getValue().isJsonObject() == false
+                        && entry.getValue().isJsonArray() == false))
                 {
                     continue;
                 }
 
-                Map<String, Double> map = target.computeIfAbsent(entry.getKey(), k -> new LinkedHashMap<>());
+                List<Map<String, Double>> palettes = new java.util.ArrayList<>();
 
-                for (Map.Entry<String, com.google.gson.JsonElement> block : entry.getValue()
-                        .getAsJsonObject().entrySet())
+                if (entry.getValue().isJsonArray())
                 {
-                    if (block.getKey().startsWith("_") || block.getValue().isJsonPrimitive() == false)
+                    // 模板列表（自动提取的表）
+                    for (com.google.gson.JsonElement paletteElement : entry.getValue().getAsJsonArray())
                     {
-                        continue;
-                    }
+                        if (paletteElement.isJsonObject() == false)
+                        {
+                            continue;
+                        }
 
-                    map.put(block.getKey(), block.getValue().getAsDouble());
+                        Map<String, Double> palette = readPalette(paletteElement.getAsJsonObject());
+
+                        if (palette.isEmpty() == false)
+                        {
+                            palettes.add(palette);
+                        }
+                    }
+                }
+                else
+                {
+                    // 单份调色板（手写补充的表）
+                    Map<String, Double> palette = readPalette(entry.getValue().getAsJsonObject());
+
+                    if (palette.isEmpty() == false)
+                    {
+                        palettes.add(palette);
+                    }
+                }
+
+                if (palettes.isEmpty() == false)
+                {
+                    target.put(entry.getKey(), palettes);
                 }
             }
         }
@@ -140,6 +175,23 @@ public final class SeedCrackIdentifier
         {
             // 读不到就少一类指纹（不致命）
         }
+    }
+
+    private static Map<String, Double> readPalette(com.google.gson.JsonObject object)
+    {
+        Map<String, Double> palette = new LinkedHashMap<>();
+
+        for (Map.Entry<String, com.google.gson.JsonElement> block : object.entrySet())
+        {
+            if (block.getKey().startsWith("_") || block.getValue().isJsonPrimitive() == false)
+            {
+                continue;
+            }
+
+            palette.put(block.getKey(), block.getValue().getAsDouble());
+        }
+
+        return palette;
     }
 
     /** 每个方块出现在多少种结构里（辨识度判据）。 */
@@ -164,9 +216,19 @@ public final class SeedCrackIdentifier
 
             local = new HashMap<>();
 
-            for (Map<String, Double> map : tables().values())
+            // ⚠ 数的是「**多少种结构**」而不是「多少个模板」：
+            // 同一个方块在村庄的几十个 piece 模板里都出现 ⇒ 按模板数会把它算成「很常见」，
+            // 于是最有辨识度的方块反而被过滤掉了。
+            for (List<Map<String, Double>> palettes : tables().values())
             {
-                for (String block : map.keySet())
+                java.util.Set<String> union = new java.util.HashSet<>();
+
+                for (Map<String, Double> palette : palettes)
+                {
+                    union.addAll(palette.keySet());
+                }
+
+                for (String block : union)
                 {
                     local.merge(block, 1, Integer::sum);
                 }
@@ -195,32 +257,83 @@ public final class SeedCrackIdentifier
     /**
      * 用观测到的方块直方图判定结构类型。
      *
+     * <h2>打分口径（2026-10-22 按用户意见重写）</h2>
+     *
+     * <p><b>看的是「占比」，不是「命中了几种方块」。</b></p>
+     *
+     * <pre>
+     * precision(T) = 这个地方有多少比例的方块是 T 该有的
+     *              = Σ_{b ∈ 观测 ∩ P_T} count(b) / Σ_b count(b)
+     * weighted(T)  = 同上，但按「辨识度」加权（terrain 类方块几乎不贡献）
+     * score(T)     = 0.75·precision + 0.25·weighted
+     * </pre>
+     *
+     * <p>为什么必须用占比：不同结构的调色板大小差一个数量级
+     * （村庄 164 种、沉船十几种）⇒ 用「命中了多少种/多少权重」去比，
+     * 调色板大的类型天然占便宜 ⇒ 海洋里也认成村庄。
+     * 用占比之后，判据变成「<b>我看到的这一片，有多少是它该有的</b>」。</p>
+     *
+     * <p><b>群系不再当硬门槛</b>：原版的群系→结构映射是白名单，而白名单并不完整
+     * （海洋里除了沉船/海底废墟/海底神殿，还可能有废弃传送门…）⇒
+     * 拿它做过滤会把合法类型排除掉。群系只用来<b>显示</b>和同分时排序。</p>
+     *
      * @param histogram    方块 id → 出现次数
-     * @param allowedTypes 允许的类型（通常是「群系允许的类型」）；{@code null} = 不限
+     * @param allowedTypes 允许的类型（用户「扫描结构方式」里自己列的那些）；{@code null} = 不限
      * @return 识别结果
      */
     public static Result identify(Map<String, Integer> histogram, java.util.Collection<String> allowedTypes)
     {
-        Map<String, Map<String, Double>> local = tables();
+        Map<String, List<Map<String, Double>>> local = tables();
 
         if (local.isEmpty() || histogram == null || histogram.isEmpty())
         {
             return new Result(null, 0.0D, 0, 0);
         }
 
-        // ⚠ 2026-10-22 修「海洋里认出村庄」：只有**有辨识度**的方块才算数。
+        int totalCount = countAll(histogram);
+
+        if (totalCount <= 0)
+        {
+            return new Result(null, 0.0D, 0, 0);
+        }
+
+        // ── 判据（2026-10-22 定稿）────────────────────────────────────
         //
-        // 之前是「命中方块权重求和」⇒ 村庄的调色板有 164 种方块（jigsaw 结构由很多
-        // piece 拼成），里面还混着 dirt/grass/cobblestone 这类到处都是的方块
-        // ⇒ 任何场景它都能拿高分 ⇒ 海洋里也认成村庄。
-        //
-        // 现在：① 只算「出现在少数几种结构里」的方块（terrain 类的直接不算）；
-        //       ② 只在「群系允许的类型」里挑（海洋 ⇒ 只可能是沉船/海底废墟/海底神殿…）。
+        // ① 只看「有辨识度」的方块：出现在太多结构里的（terrain 类：水/沙/泥土/石头）
+        //    不参与 —— 它们既不能证明是谁，又会稀释占比。
+        // ② 占比 = 「这个类型能解释的有辨识度方块」 ÷「现场所有有辨识度方块」。
+        //    分子分母都是同一批方块 ⇒ 不会因为谁的调色板大就通吃。
+        // ③ 群系不参与（白名单不完整，会把合法类型排除掉）。
         int distinctLimit = Math.max(2, local.size() / 4);
+
+        // 「有辨识度质量」：每个方块按**稀有度**（出现在多少种结构里）加权。
+        //
+        // 为什么必须加权：村庄和沉船**真的**共享很多方块（船板/箱子/梯子/圆石/玻璃）
+        // ⇒ 光数「命中几个方块」根本分不开 ⇒ 但「木桶/蛛网/小船/活板门」这种
+        // 只有沉船才有的方块，权重必须占大头（IDF 思想）。
+        double massTotal = 0.0D;
+
+        for (Map.Entry<String, Integer> entry : histogram.entrySet())
+        {
+            if (seenCount(entry.getKey()) > distinctLimit)
+            {
+                continue;
+            }
+
+            massTotal += entry.getValue() * idf(entry.getKey());
+        }
+
+        if (massTotal <= 0.0D)
+        {
+            // 这一片全是地形方块 ⇒ 没有可用证据 ⇒ 不认
+            return new Result(null, 0.0D, histogram.size(), totalCount);
+        }
+
         List<String> ranked = new ArrayList<>();
         List<Double> scores = new ArrayList<>();
+        List<Integer> evidence = new ArrayList<>();
 
-        for (Map.Entry<String, Map<String, Double>> entry : local.entrySet())
+        for (Map.Entry<String, List<Map<String, Double>>> entry : local.entrySet())
         {
             if (allowedTypes != null && allowedTypes.isEmpty() == false
                     && allowedTypes.contains(entry.getKey()) == false)
@@ -228,35 +341,54 @@ public final class SeedCrackIdentifier
                 continue;
             }
 
-            double score = 0.0D;
+            // ★ 按**单个模板**打分，取最匹配的那个（不能把整个结构集的模板合并）
+            double bestMass = 0.0D;
+            int bestHits = 0;
 
-            for (Map.Entry<String, Double> block : entry.getValue().entrySet())
+            for (Map<String, Double> palette : entry.getValue())
             {
-                Integer count = histogram.get(block.getKey());
+                double mass = 0.0D;
+                int hits = 0;
 
-                if (count == null || count <= 0)
+                for (Map.Entry<String, Double> block : palette.entrySet())
                 {
-                    continue;
+                    Integer count = histogram.get(block.getKey());
+
+                    if (count == null || count <= 0)
+                    {
+                        continue;
+                    }
+
+                    if (seenCount(block.getKey()) > distinctLimit)
+                    {
+                        // 太常见 ⇒ 不算「有辨识度的方块」
+                        continue;
+                    }
+
+                    mass += count * idf(block.getKey());
+                    hits++;
                 }
 
-                int seen = seenCount(block.getKey());
-
-                if (seen > distinctLimit)
+                if (mass > bestMass)
                 {
-                    // 这个方块太常见了（好几个结构都有）⇒ 没有辨识度，不计分
-                    continue;
+                    bestMass = mass;
+                    bestHits = hits;
                 }
+            }
 
-                score += block.getValue();
+            if (bestMass <= 0.0D)
+            {
+                continue;
             }
 
             ranked.add(entry.getKey());
-            scores.add(score);
+            scores.add(bestMass / massTotal);
+            evidence.add(bestHits);
         }
 
         if (ranked.isEmpty())
         {
-            return new Result(null, 0.0D, histogram.size(), countAll(histogram));
+            return new Result(null, 0.0D, histogram.size(), totalCount);
         }
 
         int best = 0;
@@ -282,12 +414,76 @@ public final class SeedCrackIdentifier
 
         if (bestScore <= 0.0D)
         {
-            return new Result(null, 0.0D, histogram.size(), countAll(histogram));
+            return new Result(null, 0.0D, histogram.size(), totalCount);
         }
 
-        double confidence = bestScore / (bestScore + secondScore);
+        // 证据门槛：占比要够高、跟第二名要拉得开、还得命中若干种「有辨识度」的方块，
+        // 否则宁可不认（错认比不认更糟：错的类型 = 错的 salt = 必然解不出来）。
+        double margin = bestScore <= 0.0D ? 0.0D : (bestScore - secondScore) / bestScore;
 
-        return new Result(ranked.get(best), confidence, histogram.size(), countAll(histogram));
+        if (bestScore < MIN_SCORE || margin < MIN_MARGIN || evidence.get(best) < MIN_DISTINCT_HITS)
+        {
+            return new Result(null, 0.0D, histogram.size(), totalCount);
+        }
+
+        // 置信度 = 占比 × 与第二名的相对差距（差距越小越不放心）
+        double confidence = 0.6D * bestScore + 0.4D * margin;
+
+        return new Result(ranked.get(best), confidence, histogram.size(), totalCount);
+    }
+
+    /** 认结构至少要解释掉这么多比例的「有辨识度方块」。 */
+    public static final double MIN_SCORE = 0.6D;
+
+    /** 与第二名至少要拉开这么多差距（否则说明分不清）。 */
+    public static final double MIN_MARGIN = 0.25D;
+
+    /** 至少要命中几种「有辨识度」的方块。 */
+    public static final int MIN_DISTINCT_HITS = 2;
+
+    /** 某个类型的调色板大小（并集里的方块种数）。 */
+    private static int paletteSize(String typeId)
+    {
+        return paletteOf(typeId).size();
+    }
+
+    /** 某个类型的调色板（所有模板的并集，诊断用）。 */
+    public static java.util.Set<String> paletteOf(String typeId)
+    {
+        List<Map<String, Double>> palettes = tables().get(typeId);
+
+        if (palettes == null)
+        {
+            return java.util.Set.of();
+        }
+
+        java.util.Set<String> union = new java.util.LinkedHashSet<>();
+
+        for (Map<String, Double> palette : palettes)
+        {
+            union.addAll(palette.keySet());
+        }
+
+        return union;
+    }
+
+    /**
+     * 某个方块的「稀有度权重」（IDF）：出现在越少的结构里 ⇒ 权重越高。
+     */
+    private static double idf(String block)
+    {
+        int seen = seenCount(block);
+        int total = Math.max(1, tables().size());
+
+        return Math.log(total + 1.0D) / Math.log(seen + 1.0D);
+    }
+
+    /**
+     * 某个方块的「辨识度权重」：出现在越少的结构里 ⇒ 权重越高。
+     */
+    private static double distinctiveness(String block)
+    {
+        return idf(block);
     }
 
     private static int countAll(Map<String, Integer> histogram)
@@ -342,14 +538,25 @@ public final class SeedCrackIdentifier
     public static List<String> signatureOf(String typeId, int limit)
     {
         List<String> out = new ArrayList<>();
-        Map<String, Double> map = tables().get(typeId);
+        List<Map<String, Double>> map = tables().get(typeId);
 
         if (map == null)
         {
             return out;
         }
 
-        List<Map.Entry<String, Double>> list = new ArrayList<>(map.entrySet());
+        // 所有模板的方块合并，按权重排序（取最有辨识度的）
+        Map<String, Double> merged = new java.util.LinkedHashMap<>();
+
+        for (Map<String, Double> palette : map)
+        {
+            for (Map.Entry<String, Double> block : palette.entrySet())
+            {
+                merged.merge(block.getKey(), block.getValue(), Math::max);
+            }
+        }
+
+        List<Map.Entry<String, Double>> list = new ArrayList<>(merged.entrySet());
         list.sort((a, b) -> Double.compare(b.getValue(), a.getValue()));
 
         for (Map.Entry<String, Double> entry : list)
@@ -365,12 +572,12 @@ public final class SeedCrackIdentifier
         return out;
     }
 
-    /** 指纹表里有哪些类型。 */
+    /** 指纹表里有哪些类型（类型 → 模板数）。 */
     public static Map<String, Integer> summary()
     {
         Map<String, Integer> out = new HashMap<>();
 
-        for (Map.Entry<String, Map<String, Double>> entry : tables().entrySet())
+        for (Map.Entry<String, List<Map<String, Double>>> entry : tables().entrySet())
         {
             out.put(entry.getKey(), entry.getValue().size());
         }

@@ -64,8 +64,8 @@ public final class StructurePaletteTool
         String jar = args[0];
         String outDir = args[1];
 
-        // 结构集 id → 方块名 → 出现过的模板数
-        Map<String, Map<String, Integer>> perType = new LinkedHashMap<>();
+        // 结构集 id → 模板列表（每个模板一份方块集合）
+        Map<String, List<Set<String>>> perType = new LinkedHashMap<>();
         int templates = 0;
 
         try (ZipFile zip = new ZipFile(jar))
@@ -108,12 +108,7 @@ public final class StructurePaletteTool
                     }
 
                     templates++;
-                    Map<String, Integer> map = perType.computeIfAbsent(type, k -> new LinkedHashMap<>());
-
-                    for (String block : palette)
-                    {
-                        map.merge(block, 1, Integer::sum);
-                    }
+                    perType.computeIfAbsent(type, k -> new java.util.ArrayList<>()).add(palette);
                 }
                 catch (IOException | RuntimeException ignored)
                 {
@@ -127,9 +122,16 @@ public final class StructurePaletteTool
         // 每种方块出现在多少种结构里 ⇒ 越少越有辨识度
         Map<String, Integer> typeCount = new HashMap<>();
 
-        for (Map<String, Integer> map : perType.values())
+        for (List<Set<String>> list : perType.values())
         {
-            for (String block : map.keySet())
+            Set<String> union = new HashSet<>();
+
+            for (Set<String> palette : list)
+            {
+                union.addAll(palette);
+            }
+
+            for (String block : union)
             {
                 typeCount.merge(block, 1, Integer::sum);
             }
@@ -140,7 +142,7 @@ public final class StructurePaletteTool
         json.append("{\n");
         boolean firstType = true;
 
-        for (Map.Entry<String, Map<String, Integer>> entry : perType.entrySet())
+        for (Map.Entry<String, List<Set<String>>> entry : perType.entrySet())
         {
             if (firstType == false)
             {
@@ -148,26 +150,41 @@ public final class StructurePaletteTool
             }
 
             firstType = false;
-            json.append("  \"").append(entry.getKey()).append("\": {");
+            json.append("  \"").append(entry.getKey()).append("\": [");
 
-            boolean firstBlock = true;
+            boolean firstTemplate = true;
 
-            for (String block : new LinkedHashSet<>(entry.getValue().keySet()))
+            for (Set<String> palette : entry.getValue())
             {
-                if (firstBlock == false)
+                if (firstTemplate == false)
                 {
                     json.append(", ");
                 }
 
-                firstBlock = false;
-                int seen = typeCount.getOrDefault(block, 1);
-                // 权重：出现在越少的结构里 ⇒ 越有辨识度（1.0 = 只有这一种结构用）
-                double weight = Math.log(totalTypes + 1.0D) / Math.log(seen + 1.0D);
-                json.append("\"").append(block).append("\": ")
-                        .append(String.format(java.util.Locale.ROOT, "%.3f", weight));
+                firstTemplate = false;
+                json.append("{");
+
+                boolean firstBlock = true;
+
+                for (String block : new java.util.TreeSet<>(palette))
+                {
+                    if (firstBlock == false)
+                    {
+                        json.append(", ");
+                    }
+
+                    firstBlock = false;
+                    int seen = typeCount.getOrDefault(block, 1);
+                    // 权重：出现在越少的结构里 ⇒ 越有辨识度（1.0 = 只有这一种结构用）
+                    double weight = Math.log(totalTypes + 1.0D) / Math.log(seen + 1.0D);
+                    json.append("\"").append(block).append("\": ")
+                            .append(String.format(java.util.Locale.ROOT, "%.3f", weight));
+                }
+
+                json.append("}");
             }
 
-            json.append("}");
+            json.append("]");
         }
 
         json.append("\n}\n");
@@ -177,9 +194,9 @@ public final class StructurePaletteTool
         java.nio.file.Files.write(out, json.toString().getBytes(StandardCharsets.UTF_8));
         System.out.println("写出 " + out + "（" + out.toFile().length() + " 字节）");
 
-        for (Map.Entry<String, Map<String, Integer>> entry : perType.entrySet())
+        for (Map.Entry<String, List<Set<String>>> entry : perType.entrySet())
         {
-            System.out.println("  " + entry.getKey() + "：方块 " + entry.getValue().size() + " 种");
+            System.out.println("  " + entry.getKey() + "：模板 " + entry.getValue().size() + " 个");
         }
     }
 

@@ -448,11 +448,12 @@ public final class SeedCrack
             StructureSets.Type type = StructureSets.byId(observation.identifiedType);
 
             StringBuilder line = new StringBuilder();
-            line.append("🔎 认结构：")
+            line.append("🔎 扫方块：最像 ")
                     .append(type == null ? observation.identifiedType : type.structure)
                     .append("（置信度 ").append(Math.round(observation.confidence * 100)).append("%）")
                     .append("｜群系 ").append(biome)
-                    .append("｜区块 ").append(observation.chunkX).append(',').append(observation.chunkZ);
+                    .append("｜区块 ").append(observation.chunkX).append(',').append(observation.chunkZ)
+                    .append("｜仅供参考，类型以配置里选的为准");
 
             tell(line.toString());
             XtweakLog.info(LOG_TAG, "认结构", "{}", line);

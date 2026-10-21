@@ -468,8 +468,13 @@ public final class StructureSets
             return out;
         }
 
-        // ② 扫方块已经认出来了（置信度够高）⇒ 就用它。
-        if (observation.identified() && observation.confidence >= 0.6D)
+        // ② 扫方块已经认出来了（置信度<b>非常高</b>）⇒ 就用它。
+        //
+        // ⚠ 为什么门槛这么高（0.85）：方块识别**有本质歧义** ——
+        // 雪原村庄里真的有雪块/雪砖（会被认成冰屋）、村庄里真的有船板/箱子/梯子
+        // （跟沉船重叠）⇒ 置信度不够高时，宁可回到「群系 + 尺寸」这条老路，
+        // 也不要用一个错的类型（错的类型 = 错的 salt = 必然解不出种子）。
+        if (observation.identified() && observation.confidence >= 0.85D)
         {
             Type identified = byId(observation.identifiedType);
 
@@ -484,11 +489,9 @@ public final class StructureSets
 
         for (Type type : solvable())
         {
-            if (biomeKnown && type.allowsBiome(observation.biome) == false)
-            {
-                continue;
-            }
-
+            // ⚠ 群系**不再**当硬门槛：原版的群系→结构映射是白名单，而白名单并不完整
+            // （海洋里除了沉船/海底废墟/海底神殿，还可能有废弃传送门…）
+            // ⇒ 拿它过滤会把合法类型直接排除掉。群系只用来显示和同分时排序。
             if (type.matchesSize(observation.blocksX, observation.blocksY, observation.blocksZ) == false)
             {
                 continue;
@@ -497,15 +500,22 @@ public final class StructureSets
             out.add(type);
         }
 
-        if (out.size() > 1 && biomeKnown == false)
+        if (out.isEmpty())
         {
-            // 群系未知 ⇒ 只能靠尺寸。**不能**只留一个（选错类型 = 整条约束全错 = 必然 0 候选），
-            // 但候选太多会让求解慢十倍 ⇒ 保留尺寸最像的前 3 个（求解时按「析取」处理）。
-            out = bestFewBySize(observation, out, 3);
+            return out;
+        }
+
+        if (out.size() > MAX_CANDIDATE_TYPES)
+        {
+            // 候选太多会让求解变慢（每条观测的每个候选都要试）⇒ 只留最像的几个
+            out = bestFewBySize(observation, out, MAX_CANDIDATE_TYPES);
         }
 
         return out;
     }
+
+    /** 一条观测最多保留多少个候选类型。 */
+    public static final int MAX_CANDIDATE_TYPES = 6;
 
     /** 按尺寸接近度排序，取前 {@code limit} 个。 */
     public static java.util.List<Type> bestFewBySize(SeedCrackObservations.StructureObservation observation,
@@ -544,15 +554,36 @@ public final class StructureSets
         return worst;
     }
 
-    /** 按「尺寸最接近模板」挑一个类型。 */
+    /** 按「尺寸最接近模板」挑一个类型（群系允许的优先）。 */
     public static Type bestBySize(SeedCrackObservations.StructureObservation observation,
             java.util.List<Type> candidates)
     {
+        java.util.List<Type> pool = candidates;
+
+        // 群系已知 ⇒ 先在「群系允许的类型」里挑（只是排序偏好，不排除其它）
+        if (observation.biome != null && observation.biome.isEmpty() == false)
+        {
+            java.util.List<Type> allowed = new java.util.ArrayList<>();
+
+            for (Type type : candidates)
+            {
+                if (type.allowsBiome(observation.biome))
+                {
+                    allowed.add(type);
+                }
+            }
+
+            if (allowed.isEmpty() == false)
+            {
+                pool = allowed;
+            }
+        }
+
         Type best = null;
         double bestDeviation = Double.MAX_VALUE;
         int[] actual = { observation.blocksX, observation.blocksY, observation.blocksZ };
 
-        for (Type type : candidates)
+        for (Type type : pool)
         {
             int[] expected = type.templateSize;
 
