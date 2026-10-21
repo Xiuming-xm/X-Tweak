@@ -1,5 +1,7 @@
 package ink.xiuming.xtweak.feature.piston;
 
+import ink.xiuming.xtweak.feature.fix.GeometrySources;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
@@ -130,6 +132,10 @@ public final class PbHighlightRenderer
         double y1 = box.maxY - cameraPos.y;
         double z1 = box.maxZ - cameraPos.z;
 
+        // 登记「这条管线刚刚是本功能在用」——渲染崩溃时用它做归因
+        GeometrySources.markAt("活塞破坏（选区）", RenderTypes.lines(),
+                min.getX() + 0.5D, min.getY() + 0.5D, min.getZ() + 0.5D);
+
         collector.submitCustomGeometry(poseStack, RenderTypes.lines(),
                 (pose, consumer) -> writeSelectionEdges(consumer, pose, 0xFFFFFFFF, 2.0F, x0, y0, z0, x1, y1, z1));
     }
@@ -180,6 +186,10 @@ public final class PbHighlightRenderer
         double ox = box.minX - cameraPos.x;
         double oy = box.minY - cameraPos.y;
         double oz = box.minZ - cameraPos.z;
+
+        // 登记「这条管线刚刚是本功能在用」——渲染崩溃时用它做归因
+        GeometrySources.markAt("活塞破坏", RenderTypes.lines(),
+                pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
 
         collector.submitCustomGeometry(poseStack, RenderTypes.debugFilledBox(),
                 (pose, consumer) -> writeFaces(consumer, pose, fillColor, ox, oy, oz));

@@ -62,6 +62,10 @@ public abstract class MinecraftTickMixin
             // 离开世界：让"带跨世界状态"的功能复位，避免把上个世界的记录带进新世界。
             ink.xiuming.xtweak.feature.fix.CrashGuard.onWorldUnavailable();
 
+            // 渲染归因登记簿同理：上一局「谁往哪条管线写过几何」不能带到这一局，
+            // 否则下一次渲染崩溃可能被归因到一个上一局才开过的功能上。
+            ink.xiuming.xtweak.feature.fix.GeometrySources.clear();
+
             return;
         }
 

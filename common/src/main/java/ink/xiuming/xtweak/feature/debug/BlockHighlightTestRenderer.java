@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.VertexFormatElement;
 
 import fi.dy.masa.malilib.render.MaLiLibPipelines;
 import ink.xiuming.xtweak.config.PersonalConfig;
+import ink.xiuming.xtweak.feature.fix.GeometrySources;
 import ink.xiuming.xtweak.feature.XtweakLog;
 import ink.xiuming.xtweak.mixin.RenderTypeInvoker;
 import net.minecraft.client.Minecraft;
@@ -199,12 +200,19 @@ public final class BlockHighlightTestRenderer
 
             if (face && fillType != null)
             {
+                // 登记「这条管线刚刚是本功能在用」——渲染崩溃时用它做归因
+                GeometrySources.markAt("高亮测试", fillType,
+                        pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
+
                 collector.submitCustomGeometry(poseStack, fillType,
                         (pose, consumer) -> writeFaces(consumer, pose, fillColor, fillMask, ox, oy, oz));
             }
 
             if (outline && lineType != null)
             {
+                GeometrySources.markAt("高亮测试", lineType,
+                        pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
+
                 collector.submitCustomGeometry(poseStack, lineType,
                         (pose, consumer) -> writeEdges(consumer, pose, color, LINE_WIDTH, lineMask,
                                 ox, oy, oz));

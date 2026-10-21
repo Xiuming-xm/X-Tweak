@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import fi.dy.masa.malilib.config.IConfigOptionListEntry;
 import ink.xiuming.xtweak.config.ConfigEnums;
+import ink.xiuming.xtweak.feature.fix.GeometrySources;
 import ink.xiuming.xtweak.config.PersonalConfig;
 import ink.xiuming.xtweak.config.XTweakConfigs;
 import net.minecraft.client.Minecraft;
@@ -666,6 +667,10 @@ public final class SleepMonsterHighlight
             double offsetY = box.minY - cameraPos.y;
             double offsetZ = box.minZ - cameraPos.z;
             VoxelShape shape = Shapes.create(box.move(-box.minX, -box.minY, -box.minZ));
+
+            // 登记「这条管线刚刚是本功能在用」——渲染崩溃时用它做归因
+            GeometrySources.markAt("睡眠怪物高亮", RenderTypes.lines(),
+                    entity.getX(), entity.getY(), entity.getZ());
 
             collector.submitCustomGeometry(poseStack, RenderTypes.lines(),
                     (pose, consumer) -> writeBoxEdges(consumer, pose, shape, offsetX, offsetY, offsetZ));

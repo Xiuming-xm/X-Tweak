@@ -114,7 +114,8 @@
     "opt.PacketKickCodecMixin",
     "opt.PacketKickDecoderMixin",
     "opt.ProtocolErrorConnectionMixin",
-    "opt.ProtocolErrorListenerMixin"
+    "opt.ProtocolErrorListenerMixin",
+    "fix.MultiBufferSourceMixin"
   ],
   "injectors": {
     "defaultRequire": 1

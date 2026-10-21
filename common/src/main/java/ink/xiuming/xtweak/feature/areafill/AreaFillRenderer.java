@@ -2,6 +2,8 @@ package ink.xiuming.xtweak.feature.areafill;
 
 import java.util.List;
 
+import ink.xiuming.xtweak.feature.fix.GeometrySources;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
@@ -94,6 +96,10 @@ public final class AreaFillRenderer
         double x1 = box.maxX - camera.x;
         double y1 = box.maxY - camera.y;
         double z1 = box.maxZ - camera.z;
+
+        // 登记「这条管线刚刚是本功能在用」——渲染崩溃时用它做归因
+        GeometrySources.markAt("范围填充", RenderTypes.lines(),
+                box.minX + 0.5D, box.minY + 0.5D, box.minZ + 0.5D);
 
         collector.submitCustomGeometry(poseStack, RenderTypes.lines(),
                 (pose, consumer) -> writeEdges(consumer, pose, color, lineWidth, x0, y0, z0, x1, y1, z1));

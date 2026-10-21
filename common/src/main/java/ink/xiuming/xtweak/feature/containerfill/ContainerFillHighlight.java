@@ -1,5 +1,7 @@
 package ink.xiuming.xtweak.feature.containerfill;
 
+import ink.xiuming.xtweak.feature.fix.GeometrySources;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
@@ -130,6 +132,10 @@ public final class ContainerFillHighlight
         {
             return;
         }
+
+        // 登记「这条管线刚刚是本功能在用」——渲染崩溃时用它做归因
+        GeometrySources.markAt("容器填充", RenderTypes.lines(),
+                pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
 
         collector.submitCustomGeometry(poseStack, RenderTypes.lines(),
                 (pose, consumer) -> writeEdges(consumer, pose, color, lineWidth, x0, y0, z0, x1, y1, z1));

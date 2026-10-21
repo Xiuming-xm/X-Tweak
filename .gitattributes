@@ -8,6 +8,12 @@
 *.gradle text eol=lf
 *.properties text eol=lf
 *.json  text eol=lf
+
+# 语言文件：作者用「记事本」编辑，而 Windows 10 的记事本<b>无条件</b>存成 CRLF
+# （没有行尾检测）。所以这里钉死 CRLF —— 仓库里存 LF，检出后是 CRLF，
+# 记事本存回来仍是 CRLF ⇒ 每次编辑都不会产生「行尾变了」的假 diff。
+fabric/src/main/resources/assets/xtweak/lang/*.json text eol=crlf
+
 *.md    text eol=lf
 *.py    text eol=lf
 *.txt   text eol=lf
