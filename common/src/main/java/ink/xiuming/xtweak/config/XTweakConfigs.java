@@ -2215,7 +2215,28 @@ public class XTweakConfigs
          * 加新功能时：字段 → 加进本表 → 去 {@code FeatureCategories} 登记 id，
          * 漏登记会在启动时由 {@code FeatureCategories.validate()} 报 ERROR。</p>
          */
+        /**
+         * <b>「高亮方式」</b>（通用）—— 统一设置三类高亮框的外观。
+         *
+         * <p>本模组有四类世界内高亮（范围填充 / 容器填充 / 活塞破坏 / 睡眠怪物），
+         * 原本各自写死颜色常量：框选范围是白框、够得着的目标是蓝框、
+         * 失败或够不着的目标是橙框。想改一次颜色得动四个文件。</p>
+         *
+         * <p>本项把「框选范围 / 正在工作 / 错误」三种语义各收一组设置
+         * （{@link PersonalConfig.HighlightStyle}）：颜色、边框粗细、
+         * 是否穿透渲染、是否渲染面。</p>
+         *
+         * <p><b>默认开</b>：因为默认值与现在完全一样（白框 / 蓝框 / 橙框，各 2px，
+         * 不穿透、不画面），开着不影响观感；关掉则所有高亮回到各自原来的行为。</p>
+         */
+        public static final ConfigBooleanHotkeyedWithSettings HIGHLIGHT_STYLE = new ConfigBooleanHotkeyedWithSettings(
+                "highlightStyle", true, "", PersonalConfig.HighlightStyle.OPTIONS,
+                "高亮方式 —— 统一设置三类高亮框[框选范围/正在工作/错误]的颜色、边框粗细、"
+                        + "是否穿透渲染、是否渲染面[默认开；关掉后各高亮回到自己原来的外观]")
+                .apply(PREFIX);
+
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
+                HIGHLIGHT_STYLE,
                 MULTI_DIRECTIONAL_MOVEMENT,
                 BREAK_FREE,
                 BOAT_VIEW_360,

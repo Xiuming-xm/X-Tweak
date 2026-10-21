@@ -256,6 +256,106 @@ public class PersonalConfig
                 COLOR, PENETRATE, OUTLINE, FACE, CLEAR_ALL);
     }
 
+    /**
+     * <b>「高亮方式」的子设置</b> —— 统一设置三类高亮框的外观。
+     *
+     * <h2>三种语义</h2>
+     *
+     * <p>本模组有四类世界内高亮（范围填充 / 容器填充 / 活塞破坏 / 睡眠怪物），
+     * 它们原本各自写死颜色常量：框选范围是白框、够得着的目标是蓝框、
+     * 失败或够不着的目标是橙框。想改一次颜色得改四个文件。</p>
+     *
+     * <p>现在收进这一组，每种语义四项：颜色、边框粗细、是否穿透渲染、是否渲染面。</p>
+     *
+     * <h2>「统一高亮外观」开关关闭时 = 完全保持原样</h2>
+     *
+     * <p>总开关 {@code highlightStyle} 关闭时，这一组设置<b>不生效</b>：
+     * 各高亮回到自己原本写死的外观与渲染路径（连「渲染面」都按原样）。
+     * 所以这个开关是「关掉即原版」，不会因为它把任何高亮弄坏。</p>
+     */
+    public static class HighlightStyle
+    {
+        // ------------------------------------------------------------------
+        // 框选范围（白框）
+        // ------------------------------------------------------------------
+
+        /** 框选范围的边框颜色（默认不透明白）。 */
+        public static final ConfigColor SELECTION_COLOR = new ConfigColor(
+                "highlightSelectionColor", "#FFFFFFFF",
+                "框选范围[白框] —— 边框颜色（ARGB）").apply("xtweak.config");
+
+        /** 框选范围的边框粗细（像素）。 */
+        public static final ConfigDouble SELECTION_WIDTH = new ConfigDouble(
+                "highlightSelectionWidth", 2.0D, 0.5D, 10.0D,
+                "框选范围[白框] —— 边框粗细（像素）").apply("xtweak.config");
+
+        /** 框选范围是否穿透渲染（忽略深度测试）。 */
+        public static final ConfigBoolean SELECTION_PENETRATE = new ConfigBoolean(
+                "highlightSelectionPenetrate", false,
+                "框选范围[白框] —— 穿透渲染：忽略深度测试，被地形挡住也照样画出来（穿墙可见）")
+                .apply("xtweak.config");
+
+        /** 框选范围是否渲染面（半透明填充）。 */
+        public static final ConfigBoolean SELECTION_FACE = new ConfigBoolean(
+                "highlightSelectionFace", false,
+                "框选范围[白框] —— 渲染面：同时画出框内 6 个面（半透明填充）").apply("xtweak.config");
+
+        // ------------------------------------------------------------------
+        // 正在工作（蓝框）
+        // ------------------------------------------------------------------
+
+        /** 正在工作的目标框颜色（默认不透明青）。 */
+        public static final ConfigColor WORKING_COLOR = new ConfigColor(
+                "highlightWorkingColor", "#FF00E5FF",
+                "正在工作[蓝框] —— 边框颜色（ARGB）").apply("xtweak.config");
+
+        /** 正在工作的目标框粗细（像素）。 */
+        public static final ConfigDouble WORKING_WIDTH = new ConfigDouble(
+                "highlightWorkingWidth", 2.0D, 0.5D, 10.0D,
+                "正在工作[蓝框] —— 边框粗细（像素）").apply("xtweak.config");
+
+        /** 正在工作的目标框是否穿透渲染。 */
+        public static final ConfigBoolean WORKING_PENETRATE = new ConfigBoolean(
+                "highlightWorkingPenetrate", false,
+                "正在工作[蓝框] —— 穿透渲染：忽略深度测试，被地形挡住也照样画出来（穿墙可见）")
+                .apply("xtweak.config");
+
+        /** 正在工作的目标框是否渲染面。 */
+        public static final ConfigBoolean WORKING_FACE = new ConfigBoolean(
+                "highlightWorkingFace", false,
+                "正在工作[蓝框] —— 渲染面：同时画出 6 个面（半透明填充）").apply("xtweak.config");
+
+        // ------------------------------------------------------------------
+        // 错误（橙框）
+        // ------------------------------------------------------------------
+
+        /** 错误的目标框颜色（默认不透明橙）。 */
+        public static final ConfigColor ERROR_COLOR = new ConfigColor(
+                "highlightErrorColor", "#FFFF8C00",
+                "错误[橙框] —— 边框颜色（ARGB）").apply("xtweak.config");
+
+        /** 错误的目标框粗细（像素）。 */
+        public static final ConfigDouble ERROR_WIDTH = new ConfigDouble(
+                "highlightErrorWidth", 2.0D, 0.5D, 10.0D,
+                "错误[橙框] —— 边框粗细（像素）").apply("xtweak.config");
+
+        /** 错误的目标框是否穿透渲染。 */
+        public static final ConfigBoolean ERROR_PENETRATE = new ConfigBoolean(
+                "highlightErrorPenetrate", false,
+                "错误[橙框] —— 穿透渲染：忽略深度测试，被地形挡住也照样画出来（穿墙可见）")
+                .apply("xtweak.config");
+
+        /** 错误的目标框是否渲染面。 */
+        public static final ConfigBoolean ERROR_FACE = new ConfigBoolean(
+                "highlightErrorFace", false,
+                "错误[橙框] —— 渲染面：同时画出 6 个面（半透明填充）").apply("xtweak.config");
+
+        public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
+                SELECTION_COLOR, SELECTION_WIDTH, SELECTION_PENETRATE, SELECTION_FACE,
+                WORKING_COLOR, WORKING_WIDTH, WORKING_PENETRATE, WORKING_FACE,
+                ERROR_COLOR, ERROR_WIDTH, ERROR_PENETRATE, ERROR_FACE);
+    }
+
     /** 快速界面滚动子设置 */
     public static class FasterGuiScrolling
     {

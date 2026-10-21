@@ -12,7 +12,7 @@ import ink.xiuming.xtweak.options.ModRequirements;
 import net.minecraft.client.renderer.RenderPipelines;
 
 /**
- * <b>光影兼容（高亮/选区）</b> —— 把本模组与 MaLiLib 系模组用的原版渲染管线，
+ * <b>Iris 调试管线兼容</b> —— 把本模组与 MaLiLib 系模组用的原版渲染管线，
  * 映射到光影包实际实现的 program 上。
  *
  * <h2>问题</h2>
@@ -153,7 +153,7 @@ public final class IrisDebugPipelineCompat
             if (assigned + already > 0)
             {
                 INSTALLED.set(true);
-                XtweakLog.info("光影兼容", "注册管线",
+                XtweakLog.info("Iris 调试管线兼容", "注册管线",
                         "已把 {} 条原版调试/线框渲染管线映射到 Iris 的 BASIC program"
                                 + "（修复 Missing program minecraft:pipeline/debug_filled_box 与 LINES）；"
                                 + "其中 {} 条此前已由 Iris 自己建立过映射，跳过",
@@ -166,7 +166,7 @@ public final class IrisDebugPipelineCompat
                 if (!warned)
                 {
                     warned = true;
-                    XtweakLog.warn("光影兼容", "注册失败",
+                    XtweakLog.warn("Iris 调试管线兼容", "注册失败",
                             "Iris API 可用，但 {} 条管线的映射全部失败"
                                     + "（Iris 版本内部结构可能变了）；"
                                     + "本次不再重试，光影下的调试框可能不显示（不影响游戏）",
@@ -179,7 +179,7 @@ public final class IrisDebugPipelineCompat
             if (!warned)
             {
                 warned = true;
-                XtweakLog.warn("光影兼容", "注册失败",
+                XtweakLog.warn("Iris 调试管线兼容", "注册失败",
                         "Iris API 不可用或版本不兼容，本次不注册调试管线（不影响游戏，仅调试框可能不显示）",
                         throwable);
             }
@@ -235,7 +235,7 @@ public final class IrisDebugPipelineCompat
             if (!pollWarned)
             {
                 pollWarned = true;
-                XtweakLog.warn("光影兼容", "状态探测",
+                XtweakLog.warn("Iris 调试管线兼容", "状态探测",
                         "Iris 的 isShaderPackInUse() 取不到，光影包是否启用无法判断；"
                                 + "本功能不会自动注册管线（不影响游戏）");
             }
@@ -246,7 +246,7 @@ public final class IrisDebugPipelineCompat
             if (!pollWarned)
             {
                 pollWarned = true;
-                XtweakLog.warn("光影兼容", "状态探测",
+                XtweakLog.warn("Iris 调试管线兼容", "状态探测",
                         "Iris 的 isShaderPackInUse() 调用失败，光影包是否启用无法判断；"
                                 + "本功能不会自动注册管线（不影响游戏）");
             }

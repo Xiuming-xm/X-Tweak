@@ -43,9 +43,18 @@ import ink.xiuming.xtweak.feature.XtweakLog;
  */
 public final class FeatureCategories
 {
-    /** 九个功能分类；声明顺序 = 配置界面页签顺序。 */
+    /** 功能分类；声明顺序 = 配置界面页签顺序。 */
     public enum Category
     {
+        /**
+         * 通用 —— <b>不属于任何单个功能</b>，而是多个功能共用的外观与参数。
+         *
+         * <p>目前只有「高亮方式」：范围填充 / 容器填充 / 活塞破坏 / 睡眠怪物
+         * 这几类高亮框的颜色、粗细、是否穿透渲染、是否渲染面，
+         * 原本是各写各的常量（白框 / 蓝框 / 橙框），想改一次得改四处。
+         * 收进「通用」后，玩家在一处就能统一调。</p>
+         */
+        GENERAL,
         /** 轻自动化 —— 在某个时刻自动替玩家完成一次操作。 */
         AUTO,
         /** 移动 —— 改变玩家怎么走、怎么跳、怎么爬，以及方块/状态对移动的拖慢。 */
@@ -96,6 +105,12 @@ public final class FeatureCategories
     private static Map<Category, ImmutableList<String>> build()
     {
         Map<Category, ImmutableList<String>> map = new LinkedHashMap<>();
+
+        map.put(Category.GENERAL, ImmutableList.of(
+                // 高亮方式：统一设置三类高亮框（框选白框 / 工作蓝框 / 错误橙框）的
+                // 颜色、粗细、是否穿透渲染、是否渲染面
+                "highlightStyle"
+        ));
 
         map.put(Category.AUTO, ImmutableList.of(
                 // 客户端收割：右键成熟的作物直接收割并补种
@@ -200,7 +215,17 @@ public final class FeatureCategories
                 "forceCrit",
                 // 阈值挖掘：客户端进度到阈值就提前发 STOP（原版要挖满 100%）。
                 // 这是改写「挖掘完成判定」的独立能力，不替玩家做任何决策，所以归「特殊」。
-                "thresholdMining"
+                "thresholdMining",
+                // ↓ 2026-10-21 从「性能」挪来：这四项都是「改变与服务器的连接行为」，
+                //   本质是改网络语义而不是省帧数，放在「性能」页签里名不副实。
+                // 禁用连接超时：服务端一时没响应时不再因读超时断开连接
+                "disableConnectionTimeout",
+                // 禁用数据包踢出：无法解码的数据包只丢弃、不让整条连接断开
+                "disablePacketKick",
+                // 强制进入服务器：跳过 Fabric 注册表同步
+                "forceJoinServer",
+                // 禁用网络协议错误：单个数据包处理失败时只记录日志、不触发断开
+                "disableNetworkProtocolError"
         ));
 
         map.put(Category.DEBUG, ImmutableList.of(
@@ -224,14 +249,6 @@ public final class FeatureCategories
                 "textureOptimization",
                 // 展示框渲染优化：跳过地图/物品的每帧模型解析与提交
                 "itemFrameOptimization",
-                // 禁用连接超时：服务端一时没响应时不因读超时断开
-                "disableConnectionTimeout",
-                // 禁用数据包踢出：解不出的包丢弃，不断开连接
-                "disablePacketKick",
-                // 强制进入服务器：跳过 Fabric 注册表同步（默认关）
-                "forceJoinServer",
-                // 禁用网络协议错误：单包处理失败只记日志
-                "disableNetworkProtocolError",
                 // MiniHUD 掉帧优化：HUD 行重建挪到后台线程（软依赖）
                 "optMiniHud",
                 // 多线程投影加载：Litematica 数据加载挪到后台线程（软依赖，默认关）

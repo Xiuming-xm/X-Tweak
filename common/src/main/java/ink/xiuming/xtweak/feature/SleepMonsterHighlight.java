@@ -11,6 +11,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import fi.dy.masa.malilib.config.IConfigOptionListEntry;
 import ink.xiuming.xtweak.config.ConfigEnums;
 import ink.xiuming.xtweak.feature.fix.GeometrySources;
+import ink.xiuming.xtweak.feature.highlight.HighlightStyles;
 import ink.xiuming.xtweak.config.PersonalConfig;
 import ink.xiuming.xtweak.config.XTweakConfigs;
 import net.minecraft.client.Minecraft;
@@ -19,7 +20,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.LevelRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentContents;
@@ -668,41 +669,50 @@ public final class SleepMonsterHighlight
             double offsetZ = box.minZ - cameraPos.z;
             VoxelShape shape = Shapes.create(box.move(-box.minX, -box.minY, -box.minZ));
 
+            // 颜色 / 粗细 / 穿透 取自「高亮方式」的错误组（统一开关关闭时用本功能原色）
+            int color = HighlightStyles.color(HighlightStyles.Kind.ERROR, BOX_COLOR);
+            float width = HighlightStyles.width(HighlightStyles.Kind.ERROR, BOX_LINE_WIDTH);
+            boolean penetrate = HighlightStyles.penetrate(HighlightStyles.Kind.ERROR);
+
+            RenderType lineType = HighlightStyles.linesType(penetrate);
+            int lineMask = HighlightStyles.maskOf(lineType);
+
             // 登记「这条管线刚刚是本功能在用」——渲染崩溃时用它做归因
-            GeometrySources.markAt("睡眠怪物高亮", RenderTypes.lines(),
+            GeometrySources.markAt("睡眠怪物高亮", lineType,
                     entity.getX(), entity.getY(), entity.getZ());
 
-            collector.submitCustomGeometry(poseStack, RenderTypes.lines(),
-                    (pose, consumer) -> writeBoxEdges(consumer, pose, shape, offsetX, offsetY, offsetZ));
+            collector.submitCustomGeometry(poseStack, lineType,
+                    (pose, consumer) -> writeBoxEdges(consumer, pose, shape, offsetX, offsetY, offsetZ,
+                            color, width, lineMask));
         }
     }
 
     /**
      * 逐条边写出线框顶点 —— 与 {@code ShapeRenderer} 私有边写法一致
-     * （{@code method_62299} 字节码：法线 = 终点-起点单位向量，
-     * {@code addVertex(pose, x, y, z) → setColor(int) → setNormal(pose, 法线) → setLineWidth(float)}）。
+     * （{@code method_62299} 字节码：法线 = 终点-起点单位向量）。
+     *
+     * <p>法线与线宽按<b>管线要求的顶点元素</b>写（{@code mask}）——
+     * 穿透渲染用的是 {@code POSITION_COLOR} 管线，没有法线与线宽，
+     * 无条件写就会在缓冲刷新时抛「Missing elements」。</p>
      */
     private static void writeBoxEdges(VertexConsumer consumer,
                                       PoseStack.Pose pose,
                                       VoxelShape shape,
-                                      double offsetX, double offsetY, double offsetZ)
+                                      double offsetX, double offsetY, double offsetZ,
+                                      int color, float lineWidth, int mask)
     {
         shape.forAllEdges((x1, y1, z1, x2, y2, z2) ->
         {
             Vector3f normal = new Vector3f(
                     (float) (x2 - x1), (float) (y2 - y1), (float) (z2 - z1)).normalize();
 
-            consumer.addVertex(pose,
-                            (float) (x1 + offsetX), (float) (y1 + offsetY), (float) (z1 + offsetZ))
-                    .setColor(BOX_COLOR)
-                    .setNormal(pose, normal)
-                    .setLineWidth(BOX_LINE_WIDTH);
+            HighlightStyles.vertex(consumer, pose, color, mask, lineWidth,
+                    normal.x, normal.y, normal.z,
+                    (float) (x1 + offsetX), (float) (y1 + offsetY), (float) (z1 + offsetZ));
 
-            consumer.addVertex(pose,
-                            (float) (x2 + offsetX), (float) (y2 + offsetY), (float) (z2 + offsetZ))
-                    .setColor(BOX_COLOR)
-                    .setNormal(pose, normal)
-                    .setLineWidth(BOX_LINE_WIDTH);
+            HighlightStyles.vertex(consumer, pose, color, mask, lineWidth,
+                    normal.x, normal.y, normal.z,
+                    (float) (x2 + offsetX), (float) (y2 + offsetY), (float) (z2 + offsetZ));
         });
     }
 }

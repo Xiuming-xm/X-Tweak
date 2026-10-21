@@ -310,8 +310,29 @@ public final class MiningTimeDisplay
                 }
 
                 float divisor = b.correctTool ? DIVISOR_CORRECT_TOOL : DIVISOR_WRONG_TOOL;
-                float progress = (speed > 0.0F && b.hardness > 0.0F)
-                        ? speed / b.hardness / divisor : -1.0F;
+
+                // 硬度的三种语义（1.21.11 BlockBehaviour.BlockStateBase#getDestroySpeed）：
+                //   > 0  正常方块，耗时 = hardness * divisor / speed
+                //   = 0  秒破方块（进度与工具无关，瞬间破坏）⇒ 进度直接算满
+                //   < 0  不可破坏（基岩之类），多快都挖不动 ⇒ 无法估算
+                //
+                // 2026-10-21 修正：原来写成 `hardness > 0` 才算，
+                // 于是「硬度 0」被归进了「无法估算」—— 但硬度 0 是<b>秒破</b>，
+                // 真正「不可破坏」的是<b>负</b>硬度。这两种情况的耗时天差地别。
+                float progress;
+
+                if (b.hardness < 0.0F)
+                {
+                    progress = -1.0F;
+                }
+                else if (b.hardness == 0.0F)
+                {
+                    progress = 1.0F;
+                }
+                else
+                {
+                    progress = speed > 0.0F ? speed / b.hardness / divisor : -1.0F;
+                }
 
                 if (b.airborne && progress > 0.0F)
                 {
@@ -381,9 +402,19 @@ public final class MiningTimeDisplay
                 + "（硬度 " + num(b.hardness)
                 + (b.correctTool ? "，工具正确" : "，工具不对") + "）");
 
-        if (b.hardness <= 0.0F)
+        if (b.hardness < 0.0F)
         {
-            out.add("  硬度为 0 / 不可破坏，无法估算");
+            // 负硬度 = 不可破坏（基岩之类）。另外「读取失败」时也会落到这里
+            // （见 breakdown() 的 catch 分支），所以文案不能把话说死。
+            out.add("  硬度为负 —— 不可破坏或无法读取，无法估算");
+
+            return out;
+        }
+
+        if (b.hardness == 0.0F)
+        {
+            // 硬度 0 = 秒破：进度与工具无关，瞬间破坏，不耗时。
+            out.add("  硬度为 0 —— 秒破（瞬间破坏），不耗时");
 
             return out;
         }

@@ -1,13 +1,13 @@
 package ink.xiuming.xtweak.feature.containerfill;
 
 import ink.xiuming.xtweak.feature.fix.GeometrySources;
+import ink.xiuming.xtweak.feature.highlight.HighlightStyles;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.LevelRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
@@ -101,22 +101,25 @@ public final class ContainerFillHighlight
 
         if (activePos != null && dimension.equals(activeDim))
         {
-            submitBox(poseStack, collector, cameraPos, activePos, ACTIVE_COLOR, ACTIVE_WIDTH);
+            submitBox(poseStack, collector, cameraPos, activePos,
+                    HighlightStyles.Kind.WORKING, ACTIVE_COLOR, ACTIVE_WIDTH);
         }
 
         if (failedPos != null && dimension.equals(failedDim))
         {
-            submitBox(poseStack, collector, cameraPos, failedPos, FAILED_COLOR, FAILED_WIDTH);
+            submitBox(poseStack, collector, cameraPos, failedPos,
+                    HighlightStyles.Kind.ERROR, FAILED_COLOR, FAILED_WIDTH);
         }
 
         if (secondaryFailedPos != null && dimension.equals(secondaryFailedDim))
         {
-            submitBox(poseStack, collector, cameraPos, secondaryFailedPos, FAILED_COLOR, FAILED_WIDTH);
+            submitBox(poseStack, collector, cameraPos, secondaryFailedPos,
+                    HighlightStyles.Kind.ERROR, FAILED_COLOR, FAILED_WIDTH);
         }
     }
 
     private static void submitBox(PoseStack poseStack, SubmitNodeCollector collector, Vec3 camera, BlockPos pos,
-            int color, float lineWidth)
+            HighlightStyles.Kind kind, int fallback, float fallbackWidth)
     {
         double cx = camera.x;
         double cy = camera.y;
@@ -133,49 +136,33 @@ public final class ContainerFillHighlight
             return;
         }
 
+        int color = HighlightStyles.color(kind, fallback);
+        float width = HighlightStyles.width(kind, fallbackWidth);
+        boolean penetrate = HighlightStyles.penetrate(kind);
+        boolean face = HighlightStyles.face(kind, false);
+
+        RenderType lineType = HighlightStyles.linesType(penetrate);
+        RenderType fillType = HighlightStyles.filledBoxType(penetrate);
+        int lineMask = HighlightStyles.maskOf(lineType);
+        int fillMask = HighlightStyles.maskOf(fillType);
+
         // 登记「这条管线刚刚是本功能在用」——渲染崩溃时用它做归因
-        GeometrySources.markAt("容器填充", RenderTypes.lines(),
+        GeometrySources.markAt("容器填充", lineType,
                 pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
 
-        collector.submitCustomGeometry(poseStack, RenderTypes.lines(),
-                (pose, consumer) -> writeEdges(consumer, pose, color, lineWidth, x0, y0, z0, x1, y1, z1));
-    }
-
-    private static void writeEdges(VertexConsumer consumer, PoseStack.Pose pose, int color, float width,
-            double x0, double y0, double z0, double x1, double y1, double z1)
-    {
-        edge(consumer, pose, color, width, x0, y0, z0, x1, y0, z0);
-        edge(consumer, pose, color, width, x1, y0, z0, x1, y0, z1);
-        edge(consumer, pose, color, width, x1, y0, z1, x0, y0, z1);
-        edge(consumer, pose, color, width, x0, y0, z1, x0, y0, z0);
-        edge(consumer, pose, color, width, x0, y1, z0, x1, y1, z0);
-        edge(consumer, pose, color, width, x1, y1, z0, x1, y1, z1);
-        edge(consumer, pose, color, width, x1, y1, z1, x0, y1, z1);
-        edge(consumer, pose, color, width, x0, y1, z1, x0, y1, z0);
-        edge(consumer, pose, color, width, x0, y0, z0, x0, y1, z0);
-        edge(consumer, pose, color, width, x1, y0, z0, x1, y1, z0);
-        edge(consumer, pose, color, width, x1, y0, z1, x1, y1, z1);
-        edge(consumer, pose, color, width, x0, y0, z1, x0, y1, z1);
-    }
-
-    private static void edge(VertexConsumer consumer, PoseStack.Pose pose, int color, float width,
-            double x0, double y0, double z0, double x1, double y1, double z1)
-    {
-        float nx = (float) (x1 - x0);
-        float ny = (float) (y1 - y0);
-        float nz = (float) (z1 - z0);
-        float length = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
-
-        if (length > 0.0F)
+        if (face)
         {
-            nx /= length;
-            ny /= length;
-            nz /= length;
+            GeometrySources.markAt("容器填充", fillType,
+                    pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
+
+            collector.submitCustomGeometry(poseStack, fillType,
+                    (pose, consumer) -> HighlightStyles.writeUnitCubeFaces(consumer, pose, color, fillMask,
+                            x0, y0, z0));
         }
 
-        consumer.addVertex(pose, (float) x0, (float) y0, (float) z0).setColor(color).setNormal(nx, ny, nz)
-                .setLineWidth(width);
-        consumer.addVertex(pose, (float) x1, (float) y1, (float) z1).setColor(color).setNormal(nx, ny, nz)
-                .setLineWidth(width);
+        collector.submitCustomGeometry(poseStack, lineType,
+                (pose, consumer) -> HighlightStyles.writeBoxEdges(consumer, pose, color, width, lineMask,
+                        x0, y0, z0, x1, y1, z1));
     }
+
 }

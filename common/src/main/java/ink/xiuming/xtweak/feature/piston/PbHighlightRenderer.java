@@ -1,15 +1,15 @@
 package ink.xiuming.xtweak.feature.piston;
 
 import ink.xiuming.xtweak.feature.fix.GeometrySources;
+import ink.xiuming.xtweak.feature.highlight.HighlightStyles;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.LevelRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
@@ -107,10 +107,11 @@ public final class PbHighlightRenderer
 
         float breath = breath();
         boolean reachable = player.isWithinBlockInteractionRange(targetPos, 1.0D);
-        int targetLineColor = reachable ? TARGET_NEAR_COLOR : TARGET_FAR_COLOR;
+        HighlightStyles.Kind kind = reachable ? HighlightStyles.Kind.WORKING : HighlightStyles.Kind.ERROR;
+        int targetLineColor = HighlightStyles.color(kind, reachable ? TARGET_NEAR_COLOR : TARGET_FAR_COLOR);
         int targetFillColor = withPulseAlpha(targetLineColor, 0x22, 0x18, breath);
 
-        emitBox(poseStack, collector, cameraPos, targetPos, targetLineColor, targetFillColor,
+        emitBox(poseStack, collector, cameraPos, targetPos, kind, targetLineColor, targetFillColor,
                 TARGET_LINE_WIDTH);
     }
 
@@ -132,33 +133,21 @@ public final class PbHighlightRenderer
         double y1 = box.maxY - cameraPos.y;
         double z1 = box.maxZ - cameraPos.z;
 
+        int color = HighlightStyles.color(HighlightStyles.Kind.SELECTION, 0xFFFFFFFF);
+        float width = HighlightStyles.width(HighlightStyles.Kind.SELECTION, 2.0F);
+        boolean penetrate = HighlightStyles.penetrate(HighlightStyles.Kind.SELECTION);
+        RenderType lineType = HighlightStyles.linesType(penetrate);
+        int lineMask = HighlightStyles.maskOf(lineType);
+
         // 登记「这条管线刚刚是本功能在用」——渲染崩溃时用它做归因
-        GeometrySources.markAt("活塞破坏（选区）", RenderTypes.lines(),
+        GeometrySources.markAt("活塞破坏（选区）", lineType,
                 min.getX() + 0.5D, min.getY() + 0.5D, min.getZ() + 0.5D);
 
-        collector.submitCustomGeometry(poseStack, RenderTypes.lines(),
-                (pose, consumer) -> writeSelectionEdges(consumer, pose, 0xFFFFFFFF, 2.0F, x0, y0, z0, x1, y1, z1));
+        collector.submitCustomGeometry(poseStack, lineType,
+                (pose, consumer) -> HighlightStyles.writeBoxEdges(consumer, pose, color, width, lineMask,
+                        x0, y0, z0, x1, y1, z1));
     }
 
-    private static void writeSelectionEdges(VertexConsumer consumer, PoseStack.Pose pose, int color,
-            float lineWidth, double x0, double y0, double z0, double x1, double y1, double z1)
-    {
-        float ax0 = (float) x0, ay0 = (float) y0, az0 = (float) z0;
-        float ax1 = (float) x1, ay1 = (float) y1, az1 = (float) z1;
-
-        edge(consumer, pose, color, lineWidth, ax0, ay0, az0, ax1, ay0, az0);
-        edge(consumer, pose, color, lineWidth, ax1, ay0, az0, ax1, ay0, az1);
-        edge(consumer, pose, color, lineWidth, ax1, ay0, az1, ax0, ay0, az1);
-        edge(consumer, pose, color, lineWidth, ax0, ay0, az1, ax0, ay0, az0);
-        edge(consumer, pose, color, lineWidth, ax0, ay1, az0, ax1, ay1, az0);
-        edge(consumer, pose, color, lineWidth, ax1, ay1, az0, ax1, ay1, az1);
-        edge(consumer, pose, color, lineWidth, ax1, ay1, az1, ax0, ay1, az1);
-        edge(consumer, pose, color, lineWidth, ax0, ay1, az1, ax0, ay1, az0);
-        edge(consumer, pose, color, lineWidth, ax0, ay0, az0, ax0, ay1, az0);
-        edge(consumer, pose, color, lineWidth, ax1, ay0, az0, ax1, ay1, az0);
-        edge(consumer, pose, color, lineWidth, ax1, ay0, az1, ax1, ay1, az1);
-        edge(consumer, pose, color, lineWidth, ax0, ay0, az1, ax0, ay1, az1);
-    }
     private static float breath()
     {
         return (float) (0.5D + 0.5D * Math.sin(Util.getMillis() / BREATH_PERIOD_MS * Math.PI * 2.0D));
@@ -173,7 +162,7 @@ public final class PbHighlightRenderer
     }
 
     private static void emitBox(PoseStack poseStack, SubmitNodeCollector collector, Vec3 cameraPos,
-            BlockPos pos, int lineColor, int fillColor, float lineWidth)
+            BlockPos pos, HighlightStyles.Kind kind, int lineColor, int fillColor, float lineWidth)
     {
         Vec3 center = Vec3.atCenterOf(pos);
 
@@ -187,92 +176,32 @@ public final class PbHighlightRenderer
         double oy = box.minY - cameraPos.y;
         double oz = box.minZ - cameraPos.z;
 
+        float width = HighlightStyles.width(kind, lineWidth);
+        boolean penetrate = HighlightStyles.penetrate(kind);
+        // 本功能原本就画填充面，所以统一开关关闭时兜底仍是 true
+        boolean face = HighlightStyles.face(kind, true);
+
+        RenderType lineType = HighlightStyles.linesType(penetrate);
+        RenderType fillType = HighlightStyles.filledBoxType(penetrate);
+        int lineMask = HighlightStyles.maskOf(lineType);
+        int fillMask = HighlightStyles.maskOf(fillType);
+
         // 登记「这条管线刚刚是本功能在用」——渲染崩溃时用它做归因
-        GeometrySources.markAt("活塞破坏", RenderTypes.lines(),
+        GeometrySources.markAt("活塞破坏", lineType,
                 pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
 
-        collector.submitCustomGeometry(poseStack, RenderTypes.debugFilledBox(),
-                (pose, consumer) -> writeFaces(consumer, pose, fillColor, ox, oy, oz));
-
-        collector.submitCustomGeometry(poseStack, RenderTypes.lines(),
-                (pose, consumer) -> writeEdges(consumer, pose, lineColor, lineWidth, ox, oy, oz));
-    }
-
-    /** 半透明填充：单位立方体的 6 个面（相机相对坐标）。 */
-    private static void writeFaces(VertexConsumer consumer, PoseStack.Pose pose, int color,
-            double ox, double oy, double oz)
-    {
-        float x0 = (float) ox;
-        float y0 = (float) oy;
-        float z0 = (float) oz;
-        float x1 = x0 + 1.0F;
-        float y1 = y0 + 1.0F;
-        float z1 = z0 + 1.0F;
-
-        // 下 / 上
-        quad(consumer, pose, color, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1);
-        quad(consumer, pose, color, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0);
-        // 北 / 南
-        quad(consumer, pose, color, x0, y0, z0, x0, y1, z0, x1, y1, z0, x1, y0, z0);
-        quad(consumer, pose, color, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1);
-        // 西 / 东
-        quad(consumer, pose, color, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0);
-        quad(consumer, pose, color, x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1);
-    }
-
-    private static void quad(VertexConsumer consumer, PoseStack.Pose pose, int color,
-            float ax, float ay, float az, float bx, float by, float bz,
-            float cx, float cy, float cz, float dx, float dy, float dz)
-    {
-        consumer.addVertex(pose, ax, ay, az).setColor(color);
-        consumer.addVertex(pose, bx, by, bz).setColor(color);
-        consumer.addVertex(pose, cx, cy, cz).setColor(color);
-        consumer.addVertex(pose, dx, dy, dz).setColor(color);
-    }
-
-    /** 描边：单位立方体的 12 条边，法线用边方向（与工程既有线框写法一致）。 */
-    private static void writeEdges(VertexConsumer consumer, PoseStack.Pose pose, int color,
-            float lineWidth, double ox, double oy, double oz)
-    {
-        float x0 = (float) ox;
-        float y0 = (float) oy;
-        float z0 = (float) oz;
-        float x1 = x0 + 1.0F;
-        float y1 = y0 + 1.0F;
-        float z1 = z0 + 1.0F;
-
-        edge(consumer, pose, color, lineWidth, x0, y0, z0, x1, y0, z0);
-        edge(consumer, pose, color, lineWidth, x1, y0, z0, x1, y0, z1);
-        edge(consumer, pose, color, lineWidth, x1, y0, z1, x0, y0, z1);
-        edge(consumer, pose, color, lineWidth, x0, y0, z1, x0, y0, z0);
-
-        edge(consumer, pose, color, lineWidth, x0, y1, z0, x1, y1, z0);
-        edge(consumer, pose, color, lineWidth, x1, y1, z0, x1, y1, z1);
-        edge(consumer, pose, color, lineWidth, x1, y1, z1, x0, y1, z1);
-        edge(consumer, pose, color, lineWidth, x0, y1, z1, x0, y1, z0);
-
-        edge(consumer, pose, color, lineWidth, x0, y0, z0, x0, y1, z0);
-        edge(consumer, pose, color, lineWidth, x1, y0, z0, x1, y1, z0);
-        edge(consumer, pose, color, lineWidth, x1, y0, z1, x1, y1, z1);
-        edge(consumer, pose, color, lineWidth, x0, y0, z1, x0, y1, z1);
-    }
-
-    private static void edge(VertexConsumer consumer, PoseStack.Pose pose, int color, float lineWidth,
-            float ax, float ay, float az, float bx, float by, float bz)
-    {
-        float nx = bx - ax;
-        float ny = by - ay;
-        float nz = bz - az;
-        float length = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
-
-        if (length > 1.0E-5F)
+        if (face)
         {
-            nx /= length;
-            ny /= length;
-            nz /= length;
+            GeometrySources.markAt("活塞破坏", fillType,
+                    pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
+
+            collector.submitCustomGeometry(poseStack, fillType,
+                    (pose, consumer) -> HighlightStyles.writeUnitCubeFaces(consumer, pose, fillColor, fillMask,
+                            ox, oy, oz));
         }
 
-        consumer.addVertex(pose, ax, ay, az).setColor(color).setNormal(pose, nx, ny, nz).setLineWidth(lineWidth);
-        consumer.addVertex(pose, bx, by, bz).setColor(color).setNormal(pose, nx, ny, nz).setLineWidth(lineWidth);
+        collector.submitCustomGeometry(poseStack, lineType,
+                (pose, consumer) -> HighlightStyles.writeUnitCubeEdges(consumer, pose, lineColor, width,
+                        lineMask, ox, oy, oz));
     }
 }
