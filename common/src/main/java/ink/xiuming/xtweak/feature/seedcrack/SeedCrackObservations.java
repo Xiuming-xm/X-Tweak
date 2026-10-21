@@ -58,6 +58,9 @@ public final class SeedCrackObservations
     /** 服务端下发的种子值（登录 / 重生包），没采到时为 {@code null}。 */
     private static volatile Long serverSeed;
 
+    /** 采到种子值时的服务器标识（换服时才知道该不该清）。 */
+    private static volatile String serverSeedKey;
+
     /** 采到种子值时的维度名（仅用于显示）。 */
     private static volatile String serverSeedSource;
 
@@ -93,16 +96,23 @@ public final class SeedCrackObservations
     }
 
     /** 记录服务端下发的种子值。 */
-    public static void setServerSeed(long seed, String source)
+    public static void setServerSeed(long seed, String source, String serverKey)
     {
         serverSeed = seed;
         serverSeedSource = source;
+        serverSeedKey = serverKey;
     }
 
     /** 服务端下发的种子值（没采到时为 {@code null}）。 */
     public static Long serverSeed()
     {
         return serverSeed;
+    }
+
+    /** 种子值所属的服务器标识。 */
+    public static String serverSeedKey()
+    {
+        return serverSeedKey;
     }
 
     /** 种子值的来源描述。 */
@@ -134,15 +144,27 @@ public final class SeedCrackObservations
         return out;
     }
 
-    /** 清空全部观测（换世界 / 换服务器时调用）。 */
+    /**
+     * 清空结构观测（<b>保留</b>服务端下发的种子值）。
+     *
+     * <p>2026-10-22 修：原来换服时调 {@link #clear()}，把登录包里抓到的
+     * 「服务端种子值」一起清了 —— 而那个值很可能<b>就是答案本身</b>。
+     * 现在分两个：{@link #clear()} 只清结构观测，{@link #clearAll()} 才全清。</p>
+     */
     public static void clear()
     {
         synchronized (STRUCTURES)
         {
             STRUCTURES.clear();
         }
+    }
 
+    /** 全清（结构观测 + 服务端种子值）。 */
+    public static void clearAll()
+    {
+        clear();
         serverSeed = null;
+        serverSeedKey = null;
         serverSeedSource = null;
     }
 }

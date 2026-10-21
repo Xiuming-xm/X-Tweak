@@ -199,6 +199,60 @@ public final class StructureSets
     }
 
     /**
+     * <b>这条观测与给定种子是否自洽</b>。
+     *
+     * <p><b>为什么要在 3×3 邻域里找</b>：调试订阅给的是<b>模板包围盒</b>的最小角，
+     * 而结构是放在「区域格 × spacing + 格内偏移」那个区块上的。模板原点不一定落在
+     * 放置区块的起点上（模板自身可能带偏移），所以「包围盒最小角所在区块」与
+     * 「放置区块」可能差 1。</p>
+     *
+     * <p>于是这里在包围盒区块的 3×3 邻域里找那个「能让预测偏移与实际偏移一致」的
+     * 放置区块。邻域放大了命中机会（9 倍），但判据本身仍然很严：
+     * 实际偏移必须落在 {@code [0, offset)} 内，且必须与预测<b>完全相等</b>。</p>
+     *
+     * @param worldSeed64 完整 64 位世界种子
+     * @param chunkX      观测到的区块 X（包围盒最小角所在区块）
+     * @param chunkZ      观测到的区块 Z
+     * @param type        结构集参数
+     * @return 是否自洽
+     */
+    public static boolean matchesObservation(long worldSeed64, int chunkX, int chunkZ, Type type)
+    {
+        if (type.spread != Spread.LINEAR)
+        {
+            return false;
+        }
+
+        int offset = type.offset();
+
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            for (int dz = -1; dz <= 1; dz++)
+            {
+                int px = chunkX + dx;
+                int pz = chunkZ + dz;
+                int[] region = regionOf(px, pz, type);
+                int actualX = px - region[0] * type.spacing;
+                int actualZ = pz - region[1] * type.spacing;
+
+                if (actualX < 0 || actualX >= offset || actualZ < 0 || actualZ >= offset)
+                {
+                    continue;
+                }
+
+                int[] predicted = predictOffsets(worldSeed64, region[0], region[1], type);
+
+                if (predicted != null && predicted[0] == actualX && predicted[1] == actualZ)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * 正向验证：给定世界种子与结构集参数，算出该区域格里的结构所在区块。
      *
      * @param worldSeed64 完整 64 位世界种子

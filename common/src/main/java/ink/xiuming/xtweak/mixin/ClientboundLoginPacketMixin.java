@@ -41,7 +41,8 @@ public abstract class ClientboundLoginPacketMixin
         {
             long seed = ((ClientboundLoginPacket) (Object) this).commonPlayerSpawnInfo().seed();
 
-            SeedCrackObservations.setServerSeed(seed, "登录包");
+            SeedCrackObservations.setServerSeed(seed, "登录包",
+                    ink.xiuming.xtweak.feature.seedcrack.SeedCrackServer.currentKey());
         }
         catch (RuntimeException | LinkageError ignored)
         {

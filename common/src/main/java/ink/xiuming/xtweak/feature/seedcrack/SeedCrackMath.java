@@ -56,16 +56,21 @@ public final class SeedCrackMath
     public static final long REGION_Z_MULT = 132897987541L;
 
     /**
-     * {@code 2^17 * MULTIPLIER mod 2^48} = {@code 1603071501 * 2^17}。
+     * {@code 2^17 * MULTIPLIER mod 2^48} 再右移 17 位得到的「高 31 位仿射系数」。
      *
-     * <p>推导：{@code MULTIPLIER = 11 * 2^31 + 1603071501}，
-     * 所以 {@code 2^17 * MULTIPLIER mod 2^48 = 1603071501 * 2^17}。
-     * 于是「取 48 位状态的低 17 位后，{@code next(31)} 的高 31 位
-     * 等于 {@code (S31 * 1603071501 + c) mod 2^31}」——
-     * <b>关于高 31 位是仿射的</b>，而 1603071501 是奇数 ⇒ 仿射映射是<b>双射</b>。
-     * 这是本求解器能做到「按区间过滤」而不是「全 48 位暴力」的根基。</p>
+     * <p>推导：{@code next(31) = (S31 * K + c) mod 2^31}，其中
+     * {@code K = ((2^17 * MULTIPLIER) mod 2^48) >> 17}。</p>
+     *
+     * <h2>⚠ 2026-10-22 修正：这里原来<b>手写</b>成了 1603071501，是错的</h2>
+     *
+     * <p>正确值是 {@code (MULTIPLIER >>> 17) 的等价展开}：
+     * {@code 25214903917 = 11 * 2^31 + 1592583789}，所以 {@code K = 1592583789}。
+     * 系数写错 ⇒ 算出的 {@code next(31)} 全错 ⇒ 结构通道<b>永远</b>找不到候选
+     * （日志里就是「候选 0 个」）。</p>
+     *
+     * <p><b>现在改成运行时推导</b>，不再手写常量 —— 这类错误不可能再犯。</p>
      */
-    public static final long HIGH_MULTIPLIER = 1603071501L;
+    public static final long HIGH_MULTIPLIER = ((MULTIPLIER << 17) & MASK) >>> 17;
 
     /** {@code MULTIPLIER} 的低 17 位（{@code setSeed} 异或用）。 */
     public static final int MULT_LOW = (int) (MULTIPLIER & 0x1FFFFL);
@@ -169,6 +174,57 @@ public final class SeedCrackMath
     public static long next31(long state)
     {
         return next(state, 31);
+    }
+
+    /**
+     * 给定 48 位状态的<b>低 17 位</b>，算 {@code next(31)} 的高 31 位里
+     * 「由低 17 位贡献的常数项」{@code c}。
+     *
+     * <p>推导：设状态 = {@code S31 * 2^17 + S17}，
+     * 则 {@code state*MULT + INC = S31*(2^17*MULT mod 2^48) + (S17*MULT + INC)}，
+     * 去掉低 17 位后，{@code next(31) = (S31*HIGH_MULTIPLIER + c) mod 2^31}，
+     * 其中 {@code c = (((S17*MULT + INC) & MASK) >>> 17)}。</p>
+     */
+    public static int highContribution(int stateLow17)
+    {
+        long low = ((long) stateLow17 * MULTIPLIER + INCREMENT) & MASK;
+
+        return (int) (low >>> 17);
+    }
+
+    /**
+     * <b>自检</b>：验证「仿射展开」与「直接 LCG」完全一致。
+     *
+     * <p>2026-10-22 的「候选恒为 0」就是因为仿射系数手写错了。
+     * 系数改成运行时推导之后不会再错，但这里仍然保留一道自检 ——
+     * 万一将来 MC 改了 LCG 参数，这里会立刻发现，而不是让求解器静默返回 0 个候选。</p>
+     *
+     * @return {@code null} 表示通过；否则是错误描述
+     */
+    public static String selfTest()
+    {
+        java.util.Random random = new java.util.Random(0x5EEDL);
+
+        for (int i = 0; i < 256; i++)
+        {
+            long seed48 = random.nextLong() & MASK;
+            long regionSeed = (seed48 + (random.nextInt() & 0xFFFFFFFFL)) & MASK;
+            long state = regionSeed ^ MULTIPLIER;
+
+            long direct = next31(state);
+
+            int high = (int) ((state >>> 17) & 0x7FFFFFFFL);
+            int low = (int) (state & 0x1FFFFL);
+            long affine = ((long) high * HIGH_MULTIPLIER + highContribution(low)) & 0x7FFFFFFFL;
+
+            if (direct != affine)
+            {
+                return "仿射展开与直接 LCG 不一致（direct=" + direct + "，affine=" + affine
+                        + "）—— 求解结果不可信";
+            }
+        }
+
+        return null;
     }
 
     /**

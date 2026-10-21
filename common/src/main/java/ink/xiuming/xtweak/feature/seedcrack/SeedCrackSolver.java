@@ -57,8 +57,8 @@ public final class SeedCrackSolver
     /** 求解结果。 */
     public static final class Result
     {
-        /** 命中的 48 位候选（低 48 位）。 */
-        public final List<Long> candidates48 = new ArrayList<>();
+        /** 命中的 48 位候选（低 48 位）。多线程求解时用同步列表。 */
+        public final List<Long> candidates48 = java.util.Collections.synchronizedList(new ArrayList<>());
 
         /** 命中的 64 位候选（经 seed 值终审确认）。 */
         public final List<Long> candidates64 = new ArrayList<>();
@@ -72,6 +72,11 @@ public final class SeedCrackSolver
 
     /** 取消标志。 */
     private final AtomicBoolean cancelled = new AtomicBoolean(false);
+
+    /**
+     * 共享的截止时刻（毫秒）。并行求解时由发起方设置，所有 worker 共用同一个预算。
+     */
+    private volatile long sharedDeadline;
 
     /** 已完成的单位数（进度）。 */
     private final AtomicLong progress = new AtomicLong();
@@ -110,8 +115,30 @@ public final class SeedCrackSolver
     public Result solveStructureSeed(List<SeedCrackObservations.StructureObservation> observations,
             StructureSets.Type type, long budgetMillis, Progress callback)
     {
+        return solveStructureSeed(observations, type, budgetMillis, callback, 0, 1);
+    }
+
+    /**
+     * 实际求解（可并行：把低 17 位的枚举空间切成若干块，每块一个线程）。
+     *
+     * @param blockIndex 本线程负责的块序号
+     * @param blockCount 总块数
+     */
+    private Result solveStructureSeed(List<SeedCrackObservations.StructureObservation> observations,
+            StructureSets.Type type, long budgetMillis, Progress callback, int blockIndex, int blockCount)
+    {
         Result result = new Result();
         int offset = type.offset();
+
+        // 自检：仿射展开必须与直接 LCG 一致（2026-10-22 的「候选恒为 0」就是系数写错）
+        String selfTest = SeedCrackMath.selfTest();
+
+        if (selfTest != null)
+        {
+            result.notes.add("自检未通过：" + selfTest);
+
+            return result;
+        }
 
         if (observations.size() < 2)
         {
@@ -162,13 +189,17 @@ public final class SeedCrackSolver
         long km = SeedCrackMath.HIGH_MULTIPLIER;
         int multHigh = SeedCrackMath.MULT_HIGH;
         int multLow = SeedCrackMath.MULT_LOW;
+        long inner = 0L;
 
         // 第一条观测的 next(31) 取值集合
         long lo = SeedCrackMath.nextIntLowerBound(ox[0], offset);
         long hi = SeedCrackMath.nextIntUpperBound(ox[0], offset);
         long step = SeedCrackMath.nextIntStep(offset);
 
-        for (long b17 = 0; b17 < total; b17++)
+        // 共享截止时刻：并行时所有 worker 用同一个预算
+        long deadline = sharedDeadline > 0L ? sharedDeadline : start + budgetMillis;
+
+        for (long b17 = blockIndex; b17 < total; b17 += blockCount)
         {
             if (cancelled.get())
             {
@@ -179,13 +210,12 @@ public final class SeedCrackSolver
             if (((b17 & 0x3FFL) == 0) && callback != null)
             {
                 callback.onProgress(b17, total, "枚举低 17 位…");
+            }
 
-                if (System.currentTimeMillis() - start > budgetMillis)
-                {
-                    result.notes.add("时间预算用尽，已停止（已找到 " + result.candidates48.size() + " 个候选）");
-
-                    break;
-                }
+            if (System.currentTimeMillis() > deadline)
+            {
+                result.cancelled = true;
+                break;
             }
 
             // 每个观测的低位常量（随 b17 变化）
@@ -211,6 +241,18 @@ public final class SeedCrackSolver
                 {
                     result.cancelled = true;
                     break;
+                }
+
+                // 2026-10-22 修：预算/取消检查原本只放在外层（低 17 位）循环里，
+                // 而内层一次就是 2^31/offset ≈ 1 亿次判定 ⇒ 永远等不到下一次检查，
+                // 求解会「一直跑、永远不出结果」。现在每 4096 个候选检查一次。
+                if ((++inner & 0xFFF) == 0)
+                {
+                    if (System.currentTimeMillis() > deadline)
+                    {
+                        result.cancelled = true;
+                        break;
+                    }
                 }
 
                 int s0 = SeedCrackMath.invertHigh((int) n1, d31First[0]);
@@ -254,27 +296,228 @@ public final class SeedCrackSolver
                 {
                     long candidate = ((a31 << 17) | b17) & SeedCrackMath.MASK;
 
-                    if (result.candidates48.contains(candidate) == false)
+                    // 二次确认：用<b>直接 LCG</b>（不用仿射展开）复核一遍。
+                    // 仿射展开只用来「高效地找到候选」，判定一律以直接 LCG 为准 ——
+                    // 这样即使展开式有细节偏差，也不会放进假候选。
+                    if (verifyDirect(candidate, observations, type))
                     {
-                        result.candidates48.add(candidate);
+                        synchronized (result.candidates48)
+                        {
+                            if (result.candidates48.contains(candidate) == false)
+                            {
+                                result.candidates48.add(candidate);
+                            }
+                        }
                     }
                 }
+            }
+
+            // 内层因预算/取消退出时，外层也要跟着停
+            if (result.cancelled)
+            {
+                break;
             }
         }
 
         progress.set(total);
         result.notes.add("结构通道：候选 " + result.candidates48.size() + " 个"
-                + "（用时 " + (System.currentTimeMillis() - start) + " ms）");
+                + "（用时 " + (System.currentTimeMillis() - start) + " ms"
+                + (result.cancelled ? "，预算用尽已停止" : "") + "）");
 
         return result;
+    }
+
+    /**
+     * <b>对所有可解的结构集类型分别求解</b>（可用观测多的优先）。
+     *
+     * <p>观测里没有结构类型，而不同结构集的 spacing / separation / salt 都不同，
+     * 所以「先猜一个类型再解」会漏掉真正的那一个。这里把每个类型的观测子集
+     * 都解一遍，预算按类型数平分。</p>
+     *
+     * @param budgetMillis 总时间预算（毫秒）
+     * @param callback     进度回调（可空）
+     */
+    public Result solveAllTypes(long budgetMillis, Progress callback)
+    {
+        Result result = new Result();
+        List<StructureSets.Type> types = new ArrayList<>();
+
+        for (StructureSets.Type type : StructureSets.solvable())
+        {
+            if (observationsFor(type).size() >= 2)
+            {
+                types.add(type);
+            }
+        }
+
+        types.sort((a, b) -> Integer.compare(observationsFor(b).size(), observationsFor(a).size()));
+
+        if (types.isEmpty())
+        {
+            result.notes.add("没有任何结构集类型攒够 2 条观测，无法求解");
+
+            return result;
+        }
+
+        long perType = Math.max(1000L, budgetMillis / types.size());
+        int threads = Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors() - 2));
+
+        for (StructureSets.Type type : types)
+        {
+            // 共享截止时刻：所有 worker 共用这一份预算
+            sharedDeadline = System.currentTimeMillis() + perType;
+
+            List<Thread> workers = new ArrayList<>();
+            Result[] parts = new Result[threads];
+
+            for (int t = 0; t < threads; t++)
+            {
+                final int index = t;
+                final StructureSets.Type current = type;
+
+                Thread worker = new Thread(() ->
+                {
+                    parts[index] = solveStructureSeed(observationsFor(current), current, perType,
+                            callback, index, threads);
+                }, "X-Tweak-SeedCrack-" + type.id + "-" + index);
+
+                worker.setDaemon(true);
+                workers.add(worker);
+                worker.start();
+            }
+
+            for (Thread worker : workers)
+            {
+                try
+                {
+                    worker.join();
+                }
+                catch (InterruptedException ignored)
+                {
+                    Thread.currentThread().interrupt();
+                }
+            }
+
+            for (Result part : parts)
+            {
+                if (part == null)
+                {
+                    continue;
+                }
+
+                synchronized (result.candidates48)
+                {
+                    for (long candidate : part.candidates48)
+                    {
+                        if (result.candidates48.contains(candidate) == false)
+                        {
+                            result.candidates48.add(candidate);
+                        }
+                    }
+                }
+
+                if (part.cancelled)
+                {
+                    result.cancelled = true;
+                }
+            }
+
+            result.notes.add("[" + type.id + "] 本轮候选 " + result.candidates48.size() + " 个"
+                    + (result.cancelled ? "（预算用尽，已停止）" : ""));
+
+            if (result.cancelled)
+            {
+                break;
+            }
+        }
+
+        return result;
+    }
+
+    /** 某结构集类型可用的观测（尺寸不超过它的 spacing）。 */
+    private static List<SeedCrackObservations.StructureObservation> observationsFor(StructureSets.Type type)
+    {
+        List<SeedCrackObservations.StructureObservation> out = new ArrayList<>();
+
+        for (SeedCrackObservations.StructureObservation observation : SeedCrackObservations.structures())
+        {
+            if (observation.sizeX <= type.spacing && observation.sizeZ <= type.spacing)
+            {
+                out.add(observation);
+            }
+        }
+
+        return out;
     }
 
     /** 低 17 位对高 31 位贡献的常数项（{@code next(31)} 展开式里的 c）。 */
     private static long highContribution(long low17)
     {
-        long d = (low17 * SeedCrackMath.MULTIPLIER + SeedCrackMath.INCREMENT) & SeedCrackMath.MASK;
+        return SeedCrackMath.highContribution((int) (low17 & 0x1FFFFL));
+    }
 
-        return d >>> 17;
+    /**
+     * <b>直接 LCG 复核</b>：给定 48 位候选，按原版公式重算每条观测的偏移并比对。
+     *
+     * <p>这是最终判定 —— 仿射展开只用来「高效地找到候选」，判定一律以这里为准。</p>
+     */
+    private static boolean verifyDirect(long candidate48,
+            List<SeedCrackObservations.StructureObservation> observations, StructureSets.Type type)
+    {
+        for (SeedCrackObservations.StructureObservation observation : observations)
+        {
+            long full = candidate48; // 只需要低 48 位
+
+            if (matchesDirect(full, observation, type) == false)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * 直接 LCG 复核单条观测（3×3 邻域内找放置区块）。
+     */
+    private static boolean matchesDirect(long candidate48,
+            SeedCrackObservations.StructureObservation observation, StructureSets.Type type)
+    {
+        int offset = type.offset();
+
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            for (int dz = -1; dz <= 1; dz++)
+            {
+                int px = observation.chunkX + dx;
+                int pz = observation.chunkZ + dz;
+                int[] region = StructureSets.regionOf(px, pz, type);
+                int actualX = px - region[0] * type.spacing;
+                int actualZ = pz - region[1] * type.spacing;
+
+                if (actualX < 0 || actualX >= offset || actualZ < 0 || actualZ >= offset)
+                {
+                    continue;
+                }
+
+                long regionSeed = SeedCrackMath.regionSeed(candidate48, region[0], region[1], type.salt);
+                long state = SeedCrackMath.setSeed(regionSeed);
+
+                long n1 = SeedCrackMath.next31(state);
+                int ox = SeedCrackMath.nextIntValue(n1, offset);
+
+                long state2 = (state * SeedCrackMath.MULTIPLIER + SeedCrackMath.INCREMENT) & SeedCrackMath.MASK;
+                long n2 = SeedCrackMath.next31(state2);
+                int oz = SeedCrackMath.nextIntValue(n2, offset);
+
+                if (ox == actualX && oz == actualZ)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /** {@code kLo + b17} 是否产生进位（进位会加到高 31 位上）。 */
@@ -358,13 +601,37 @@ public final class SeedCrackSolver
     public Result verifySeed(long worldSeed64)
     {
         Result result = new Result();
-        Map<String, Integer> matched = new LinkedHashMap<>();
-        Map<String, Integer> mismatched = new LinkedHashMap<>();
+        List<SeedCrackObservations.StructureObservation> observations = SeedCrackObservations.structures();
 
-        for (SeedCrackObservations.StructureObservation observation : SeedCrackObservations.structures())
+        if (observations.isEmpty())
         {
-            for (StructureSets.Type type : StructureSets.all())
+            result.notes.add("正向验证：还没有任何结构观测，无法验证");
+
+            return result;
+        }
+
+        String bestType = null;
+        int bestHit = 0;
+        int bestTotal = 0;
+
+        for (StructureSets.Type type : StructureSets.all())
+        {
+            int hit = 0;
+            int total = 0;
+
+            if (type.spread != StructureSets.Spread.LINEAR)
             {
+                continue;
+            }
+
+            for (SeedCrackObservations.StructureObservation observation : observations)
+            {
+                // 只看「尺寸可能属于该类型」的观测
+                if (observation.sizeX > type.spacing || observation.sizeZ > type.spacing)
+                {
+                    continue;
+                }
+
                 int[] region = StructureSets.regionOf(observation.chunkX, observation.chunkZ, type);
                 int[] predicted = StructureSets.predictOffsets(worldSeed64, region[0], region[1], type);
 
@@ -373,39 +640,42 @@ public final class SeedCrackSolver
                     continue;
                 }
 
-                int[] actual = StructureSets.offsetsOf(observation.chunkX, observation.chunkZ, type);
+                ++total;
 
-                if (predicted[0] == actual[0] && predicted[1] == actual[1])
+                if (StructureSets.matchesObservation(worldSeed64, observation.chunkX, observation.chunkZ, type))
                 {
-                    matched.merge(type.id, 1, Integer::sum);
-                }
-                else
-                {
-                    mismatched.merge(type.id, 1, Integer::sum);
+                    ++hit;
                 }
             }
-        }
 
-        int best = 0;
-        String bestType = null;
-
-        for (Map.Entry<String, Integer> entry : matched.entrySet())
-        {
-            if (entry.getValue() > best)
+            if (total > bestTotal || (total == bestTotal && hit > bestHit))
             {
-                best = entry.getValue();
-                bestType = entry.getKey();
+                bestTotal = total;
+                bestHit = hit;
+                bestType = type.id;
             }
         }
 
         result.notes.add("正向验证：种子 " + worldSeed64
-                + " 命中 " + best + " 条结构观测"
-                + (bestType == null ? "" : "（最可能类型：" + bestType + "）"));
+                + " 在类型「" + bestType + "」下命中 " + bestHit + "/" + bestTotal + " 条观测");
 
-        if (best == 0)
+        if (bestTotal == 0)
+        {
+            result.notes.add("没有任何可用观测可比对");
+        }
+        else if (bestHit >= bestTotal && bestTotal >= 2)
+        {
+            result.notes.add("★ 全部命中 ⇒ 该种子与观测自洽，很可能就是这个世界种子");
+        }
+        else if (bestHit == 0)
         {
             result.notes.add("一条都没命中：这个种子与观测不自洽"
                     + "（或服务端的 spacing / salt 被改过）");
+        }
+        else
+        {
+            result.notes.add("部分命中（" + bestHit + "/" + bestTotal + "）—— "
+                    + "可能是噪声匹配，也可能是该类型的 salt 被改过");
         }
 
         return result;

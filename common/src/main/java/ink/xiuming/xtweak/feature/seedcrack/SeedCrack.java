@@ -119,6 +119,15 @@ public final class SeedCrack
             lastSolvedObservationCount = -1;
             SeedCrackObservations.clear();
             SeedCrackCollector.clear();
+
+            // 服务端下发的种子值只在**它本来就是这个服务器**的时候保留；
+            // 换到别的服务器就作废（否则会把 A 服的种子当成 B 服的）。
+            if (SeedCrackObservations.serverSeedKey() != null
+                    && SeedCrackObservations.serverSeedKey().equals(current) == false)
+            {
+                SeedCrackObservations.clearAll();
+            }
+
             refreshCurrentSeedDisplay();
         }
 
@@ -192,7 +201,6 @@ public final class SeedCrack
         SeedCrackObservations.clear();
         SeedCrackCollector.clear();
     }
-
     // ------------------------------------------------------------------
     // 求解
     // ------------------------------------------------------------------
@@ -285,8 +293,8 @@ public final class SeedCrack
                             .append("；");
                 }
 
-                // ---- 慢路径：结构通道 ----
-                SeedCrackSolver.Result result = newSolver.solveStructureSeed(same, type, budget,
+                // ---- 慢路径：结构通道（对所有类型分别求解）----
+                SeedCrackSolver.Result result = newSolver.solveAllTypes(budget,
                         (done, total, message) -> XtweakLog.debug(LOG_TAG, "进度",
                                 "{} {}/{}（{}%）", message, done, total,
                                 total == 0 ? 0 : done * 100 / total));
