@@ -460,10 +460,17 @@ public final class SeedCrackSolver
     }
 
     /**
-     * 某结构集类型可用的观测（尺寸不超过它的 spacing，<b>且定位精确</b>）。
+     * 某结构集类型可用的观测。
      *
-     * <p><b>只收精确观测</b>：定位不精确的观测（只拿到整体包围盒的最小角）
-     * 对多区块结构会偏出好几格，拿它当约束会把真解筛掉。</p>
+     * <h2>⚠ 2026-10-22 关键修正：必须<b>按类型分组</b></h2>
+     *
+     * <p>观测里没有结构类型，而不同结构集的 spacing / separation / salt 都不同
+     * ⇒ 同一个观测在不同类型下会换算出<b>不同的</b>区域格与偏移。</p>
+     *
+     * <p>之前把所有观测混着用去解每一种类型 ⇒ 约束互相矛盾 ⇒ <b>必然</b> 0 候选。
+     * 现在按<b>包围盒尺寸</b>把观测分到各类型（不同结构的模板大小差别很大）。</p>
+     *
+     * <p>只用「定位精确」的观测：定位不准的（只拿到整体包围盒最小角）会把真解筛掉。</p>
      */
     private static List<SeedCrackObservations.StructureObservation> observationsFor(StructureSets.Type type)
     {
@@ -471,9 +478,44 @@ public final class SeedCrackSolver
 
         for (SeedCrackObservations.StructureObservation observation : SeedCrackObservations.preciseStructures())
         {
-            if (observation.sizeX <= type.spacing && observation.sizeZ <= type.spacing)
+            if (observation.blocksX <= 0 || observation.blocksY <= 0 || observation.blocksZ <= 0)
+            {
+                continue;
+            }
+
+            if (type.matchesSize(observation.blocksX, observation.blocksY, observation.blocksZ))
             {
                 out.add(observation);
+            }
+        }
+
+        return out;
+    }
+
+    /**
+     * 一条结构观测能提供多少位信息。
+     *
+     * <p>每条观测给两次 {@code nextInt(offset)} 的结果，每次约 log2(offset) ≈ 4.7 位
+     * ⇒ 一条约 <b>9.4 位</b>。48 位种子要唯一确定 ⇒ 至少 <b>6 条</b>同类型观测。</p>
+     */
+    public static final int MIN_OBSERVATIONS = 6;
+
+    /**
+     * 每个类型现在攒了多少条观测（用来告诉玩家「还差几条」）。
+     *
+     * @return 类型 id → 观测条数
+     */
+    public static Map<String, Integer> observationCounts()
+    {
+        Map<String, Integer> out = new LinkedHashMap<>();
+
+        for (StructureSets.Type type : StructureSets.solvable())
+        {
+            int count = observationsFor(type).size();
+
+            if (count > 0)
+            {
+                out.put(type.id, count);
             }
         }
 

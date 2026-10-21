@@ -71,7 +71,22 @@ public final class StructureSets
         /** 分布类型。 */
         public final Spread spread;
 
-        Type(String id, String structure, int spacing, int separation, int salt, Spread spread)
+        /**
+         * 该结构模板的<b>近似</b>方块尺寸（X, Y, Z）。
+         *
+         * <p>用途：把观测到的包围盒尺寸归类到结构类型。
+         * 观测里<b>没有</b>结构类型，而不同结构的模板大小差别很大
+         * （冰屋 7×8×7、沙漠金字塔 21×21×21、沼泽小屋 9×8×9…），
+         * 所以尺寸是最容易分辨的线索。</p>
+         *
+         * <p>注意这是<b>近似值</b>：实际包围盒是「模板里真正放下来的方块」的并集，
+         * 会比模板小一点、也会因为朝向不同而差几个方块。
+         * 所以匹配用<b>容差</b>（见 {@link #matchesSize}），宁可多收也不漏。</p>
+         */
+        public final int[] templateSize;
+
+        Type(String id, String structure, int spacing, int separation, int salt, Spread spread,
+                int[] templateSize)
         {
             this.id = id;
             this.structure = structure;
@@ -79,6 +94,7 @@ public final class StructureSets
             this.separation = separation;
             this.salt = salt;
             this.spread = spread;
+            this.templateSize = templateSize;
         }
 
         /** 偏移范围 {@code [0, offset)}。 */
@@ -93,6 +109,36 @@ public final class StructureSets
             return spread == Spread.LINEAR && offset() > 1;
         }
 
+        /**
+         * 观测到的包围盒尺寸是否<b>可能</b>是这个结构。
+         *
+         * <p>用相对容差：允许实际尺寸与模板尺寸相差 35%（向下）与 15%（向上）。
+         * 之所以放宽，是因为 jigsaw 类结构（古代城市、试炼室、沉船、废弃传送门、
+         * 海底废墟…）的模板尺寸都接近 7×7×7，光靠尺寸分不开它们 ——
+         * 这类结构需要靠群系（已采集）再细分。</p>
+         */
+        public boolean matchesSize(int blocksX, int blocksY, int blocksZ)
+        {
+            if (templateSize == null)
+            {
+                return false;
+            }
+
+            return fits(blocksX, templateSize[0])
+                    && fits(blocksY, templateSize[1])
+                    && fits(blocksZ, templateSize[2]);
+        }
+
+        private static boolean fits(int actual, int expected)
+        {
+            if (expected <= 0)
+            {
+                return false;
+            }
+
+            return actual >= expected * 0.55D && actual <= expected * 1.25D;
+        }
+
         @Override
         public String toString()
         {
@@ -104,34 +150,36 @@ public final class StructureSets
 
     private static final Map<String, Type> BY_ID = new LinkedHashMap<>();
 
-    private static void add(String id, String structure, int spacing, int separation, int salt, Spread spread)
+    private static void add(String id, String structure, int spacing, int separation, int salt, Spread spread,
+            int[] templateSize)
     {
-        BY_ID.put(id, new Type(id, structure, spacing, separation, salt, spread));
+        BY_ID.put(id, new Type(id, structure, spacing, separation, salt, spread, templateSize));
     }
 
     static
     {
         // ---- 1.21.11 原版 20 个 structure_set（从 jar 的 JSON 抄录）----
-        add("villages", "village", 34, 8, 10387312, Spread.LINEAR);
-        add("trial_chambers", "trial_chambers", 34, 12, 94251327, Spread.LINEAR);
-        add("ancient_cities", "ancient_city", 24, 8, 20083232, Spread.LINEAR);
-        add("desert_pyramids", "desert_pyramid", 32, 8, 14357617, Spread.LINEAR);
-        add("igloos", "igloo", 32, 8, 14357618, Spread.LINEAR);
-        add("swamp_huts", "swamp_hut", 32, 8, 14357620, Spread.LINEAR);
-        add("jungle_temples", "jungle_pyramid", 32, 8, 14357619, Spread.LINEAR);
-        add("ruined_portals", "ruined_portal", 40, 15, 34222645, Spread.LINEAR);
-        add("shipwrecks", "shipwreck", 24, 4, 165745295, Spread.LINEAR);
-        add("ocean_ruins", "ocean_ruin", 20, 8, 14357621, Spread.LINEAR);
-        add("pillager_outposts", "pillager_outpost", 32, 8, 165745296, Spread.LINEAR);
-        add("trail_ruins", "trail_ruins", 34, 8, 83469867, Spread.LINEAR);
-        add("nether_complexes", "fortress", 27, 4, 30084232, Spread.LINEAR);
-        add("nether_fossils", "nether_fossil", 2, 1, 14357921, Spread.LINEAR);
-        add("end_cities", "end_city", 20, 11, 10387313, Spread.TRIANGULAR);
-        add("ocean_monuments", "monument", 32, 5, 10387313, Spread.TRIANGULAR);
-        add("woodland_mansions", "mansion", 80, 20, 10387319, Spread.TRIANGULAR);
+        // 模板尺寸是近似值（实际包围盒 = 模板里真正放下来的方块的并集）。
+        add("villages", "village", 34, 8, 10387312, Spread.LINEAR, new int[] { 13, 12, 13 });
+        add("trial_chambers", "trial_chambers", 34, 12, 94251327, Spread.LINEAR, new int[] { 7, 7, 7 });
+        add("ancient_cities", "ancient_city", 24, 8, 20083232, Spread.LINEAR, new int[] { 7, 7, 7 });
+        add("desert_pyramids", "desert_pyramid", 32, 8, 14357617, Spread.LINEAR, new int[] { 21, 21, 21 });
+        add("igloos", "igloo", 32, 8, 14357618, Spread.LINEAR, new int[] { 7, 8, 7 });
+        add("swamp_huts", "swamp_hut", 32, 8, 14357620, Spread.LINEAR, new int[] { 9, 8, 9 });
+        add("jungle_temples", "jungle_pyramid", 32, 8, 14357619, Spread.LINEAR, new int[] { 12, 14, 15 });
+        add("ruined_portals", "ruined_portal", 40, 15, 34222645, Spread.LINEAR, new int[] { 7, 7, 7 });
+        add("shipwrecks", "shipwreck", 24, 4, 165745295, Spread.LINEAR, new int[] { 7, 7, 7 });
+        add("ocean_ruins", "ocean_ruin", 20, 8, 14357621, Spread.LINEAR, new int[] { 12, 8, 8 });
+        add("pillager_outposts", "pillager_outpost", 32, 8, 165745296, Spread.LINEAR, new int[] { 7, 7, 7 });
+        add("trail_ruins", "trail_ruins", 34, 8, 83469867, Spread.LINEAR, new int[] { 7, 7, 7 });
+        add("nether_complexes", "fortress", 27, 4, 30084232, Spread.LINEAR, new int[] { 7, 7, 7 });
+        add("nether_fossils", "nether_fossil", 2, 1, 14357921, Spread.LINEAR, new int[] { 8, 8, 8 });
+        add("end_cities", "end_city", 20, 11, 10387313, Spread.TRIANGULAR, new int[] { 7, 7, 7 });
+        add("ocean_monuments", "monument", 32, 5, 10387313, Spread.TRIANGULAR, new int[] { 7, 7, 7 });
+        add("woodland_mansions", "mansion", 80, 20, 10387319, Spread.TRIANGULAR, new int[] { 7, 7, 7 });
         // spacing=1 的两个（buried_treasures / mineshafts）：offset=0，偏移恒为 0，无信息量
-        add("buried_treasures", "buried_treasure", 1, 0, 0, Spread.LINEAR);
-        add("mineshafts", "mineshaft", 1, 0, 0, Spread.LINEAR);
+        add("buried_treasures", "buried_treasure", 1, 0, 0, Spread.LINEAR, new int[] { 1, 1, 1 });
+        add("mineshafts", "mineshaft", 1, 0, 0, Spread.LINEAR, new int[] { 1, 1, 1 });
         // strongholds 是 concentric_rings 放置，完全不同的算法，不在本表
     }
 

@@ -192,6 +192,17 @@ public final class SeedCrackObservations
         serverSeedKey = serverKey;
     }
 
+    /**
+     * 把已采集的种子指纹绑定到当前服务器。
+     *
+     * <p>登录包到达时连接可能还没建好，{@code currentKey()} 往往是 {@code unknown}；
+     * 等地址稳定后再补一次绑定，这样换服时才能正确判断「这个指纹是不是别的服的」。</p>
+     */
+    public static void bindServerKey(String serverKey)
+    {
+        serverSeedKey = serverKey;
+    }
+
     /** 服务端下发的种子值（没采到时为 {@code null}）。 */
     public static Long serverSeed()
     {

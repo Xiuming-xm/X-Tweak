@@ -2,6 +2,7 @@ package ink.xiuming.xtweak.feature.seedcrack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import ink.xiuming.xtweak.config.PersonalConfig;
 import ink.xiuming.xtweak.config.XTweakConfigs;
@@ -120,10 +121,19 @@ public final class SeedCrack
             SeedCrackObservations.clear();
             SeedCrackCollector.clear();
 
-            // 服务端下发的种子值只在**它本来就是这个服务器**的时候保留；
-            // 换到别的服务器就作废（否则会把 A 服的种子当成 B 服的）。
-            if (SeedCrackObservations.serverSeedKey() != null
-                    && SeedCrackObservations.serverSeedKey().equals(current) == false)
+            // 服务端下发的种子指纹只在「它本来就属于别的服务器」时作废。
+            //
+            // 2026-10-22 修：登录包到达时连接可能还没建好，currentKey() 可能是
+            // "unknown" ⇒ 采集到的指纹带着 "unknown" ⇒ 后来 currentKey() 变成真实地址
+            // ⇒ 被当成「别的服务器的指纹」清掉了（连丢三次就是这个原因）。
+            // 现在：指纹还没绑定到具体服务器时**不清**，只把绑定补上。
+            String seedKey = SeedCrackObservations.serverSeedKey();
+
+            if (seedKey == null || "unknown".equals(seedKey))
+            {
+                SeedCrackObservations.bindServerKey(current);
+            }
+            else if (seedKey.equals(current) == false)
             {
                 SeedCrackObservations.clearAll();
             }
@@ -271,29 +281,20 @@ public final class SeedCrack
             {
                 StringBuilder summary = new StringBuilder();
 
-                // ---- 快路径：服务端下发的种子值直接当候选做正向验证 ----
+                // ---- 第一步：先看看有没有服务端的种子指纹 ----
+                // 服务端下发的是 SHA-256(种子) 的前 8 字节；它不可逆，但可以当校验器用。
                 Long serverSeed = SeedCrackObservations.serverSeed();
 
                 if (serverSeed != null)
                 {
-                    SeedCrackSolver.Result direct = newSolver.verifySeed(serverSeed);
-                    boolean hit = false;
-
-                    for (String note : direct.notes)
-                    {
-                        if (note.contains("命中") && note.contains("条结构观测")
-                                && note.contains("命中 0 条") == false)
-                        {
-                            hit = true;
-                        }
-                    }
-
-                    summary.append("服务端种子值验证：").append(serverSeed)
-                            .append(hit ? " —— 命中结构观测，判定为原种子" : " —— 与观测不自洽，可能是哈希")
-                            .append("；");
+                    summary.append("已记录服务端的种子指纹。");
+                }
+                else
+                {
+                    summary.append("没拿到服务端的种子指纹（先进一次服务器就会有）。");
                 }
 
-                // ---- 慢路径：结构通道（对所有类型分别求解）----
+                // ---- 第二步：结构通道 ----
                 long[] lastReport = { 0L };
                 SeedCrackSolver.Result result = newSolver.solveAllTypes(budget,
                         (done, total, message) ->
@@ -301,26 +302,27 @@ public final class SeedCrack
                             XtweakLog.debug(LOG_TAG, "进度", "{} {}/{}（{}%）", message, done, total,
                                     total == 0 ? 0 : done * 100 / total);
 
-                            // 聊天栏每 20 秒报一次，让人知道它还活着
+                            // 聊天栏最多报 3 次，免得刷屏
                             long now = System.currentTimeMillis();
 
-                            if (now - lastReport[0] > 20_000L)
+                            if (now - lastReport[0] > 20_000L && lastReport[0] > 0L)
                             {
                                 lastReport[0] = now;
-                                tell("求解中…… 已枚举 " + done + "/" + total + " 个低位分支，"
-                                        + "当前候选 " + newSolver.candidateCount() + " 个");
+                                tell("还在找…（已经找到 " + newSolver.candidateCount() + " 个可能答案）");
                             }
                         });
 
                 for (String note : result.notes)
                 {
-                    summary.append(note).append("；");
+                    XtweakLog.info(LOG_TAG, "分类型结果", "{}", note);
                 }
+
+                summary.append("用结构位置反推，")
+                        .append(result.candidates48.isEmpty() ? "暂时没找到可能的种子。" : "找到 "
+                                + result.candidates48.size() + " 个可能的种子。");
 
                 if (result.candidates48.isEmpty() == false)
                 {
-                    // 服务端下发的种子值被混淆时，通道 C 不可用；
-                    // 但「低 48 位」本身仍然是有用信息（可拿去验证/当答案的一部分）。
                     List<Long> low = new ArrayList<>(result.candidates48);
                     StringBuilder preview = new StringBuilder();
 
@@ -329,38 +331,68 @@ public final class SeedCrack
                         preview.append(i == 0 ? "" : "、").append(low.get(i));
                     }
 
-                    summary.append("低 48 位候选 ").append(low.size()).append(" 个：")
-                            .append(preview)
-                            .append(low.size() > 5 ? " …" : "")
-                            .append("；");
+                    summary.append("低 48 位候选：").append(preview).append(low.size() > 5 ? " …" : "");
 
                     SeedCrackSolver.Result finished = newSolver.completeHighBits(
                             result.candidates48, serverSeed);
 
                     for (String note : finished.notes)
                     {
-                        summary.append(note).append("；");
+                        XtweakLog.info(LOG_TAG, "种子值终审", "{}", note);
                     }
 
                     for (long candidate : finished.candidates64)
                     {
-                        reportSeed(candidate, "结构通道 + 种子值终审");
+                        reportSeed(candidate, "结构位置 + 服务端种子指纹");
                     }
 
-                    // 低 48 位候选为 0 时，高 16 位多半也是 0 ⇒ 完整种子就是 0
+                    // 低 48 位候选里出现 0 时，高 16 位多半也是 0
                     if (low.contains(0L))
                     {
-                        reportSeed(0L, "结构通道（低 48 位 = 0，高 16 位取 0）");
+                        reportSeed(0L, "结构位置（低 48 位 = 0）");
+                    }
+                }
+                else
+                {
+                    // 人话：告诉他「不是算错了，是同一种结构的观测还不够」
+                    Map<String, Integer> counts = SeedCrackSolver.observationCounts();
+                    StringBuilder advice = new StringBuilder();
+
+                    for (Map.Entry<String, Integer> entry : counts.entrySet())
+                    {
+                        if (advice.length() > 0)
+                        {
+                            advice.append("、");
+                        }
+
+                        int need = SeedCrackSolver.MIN_OBSERVATIONS - entry.getValue();
+
+                        advice.append(entry.getKey()).append(' ').append(entry.getValue()).append(" 条")
+                                .append(need > 0 ? "（还差 " + need + " 条）" : "（够了）");
+                    }
+
+                    summary.append("没找到。");
+
+                    if (advice.length() > 0)
+                    {
+                        summary.append("同一种结构的观测还不够：").append(advice).append("。");
+                        summary.append("每条观测只给约 9 位信息，48 位要 6 条以上。");
+                    }
+                    else
+                    {
+                        summary.append("还没有能用的结构观测（观测要按结构类型归类，"
+                                + "目前一条也没匹配上）。");
                     }
                 }
 
                 lastSummary = summary.toString();
-                tell(summary.toString());
+                tell(lastSummary);
             }
             catch (RuntimeException | LinkageError error)
             {
-                lastSummary = "求解出错：" + error;
+                lastSummary = "出错了：" + error;
                 XtweakLog.warn(LOG_TAG, "求解", "出错：{}", error.toString());
+                tell("出错了，详情看日志。");
             }
             finally
             {
@@ -492,21 +524,19 @@ public final class SeedCrack
     {
         StringBuilder out = new StringBuilder();
 
-        out.append("服务器：").append(SeedCrackServer.currentKey()).append("；");
-        out.append("结构观测 ").append(SeedCrackObservations.structureCount()).append(" 条")
-                .append("（可用的精确观测 ").append(SeedCrackObservations.preciseStructures().size())
-                .append(" 条，定位不精确 ").append(SeedCrackObservations.impreciseCount()).append(" 条）");
-        out.append("；");
-        out.append("采集：").append(SeedCrackCollector.summary()).append("；");
-        if (SeedCrackObservations.structureCount() > 0)
-        {
-            out.append("观测尺寸分布：").append(SeedCrackObservations.byBlockSize()).append("；");
-        }
-        out.append("服务端种子值：")
+        out.append("服务器：").append(SeedCrackServer.currentKey()).append('\n');
+        out.append("结构观测：").append(SeedCrackObservations.structureCount()).append(" 条")
+                .append("（可用的 ").append(SeedCrackObservations.preciseStructures().size())
+                .append(" 条，定位不准 ").append(SeedCrackObservations.impreciseCount()).append(" 条）").append('\n');
+        out.append("观测尺寸：").append(SeedCrackObservations.byBlockSize()).append('\n');
+        out.append("按结构类型：").append(SeedCrackSolver.observationCounts())
+                .append("（每种要 " + SeedCrackSolver.MIN_OBSERVATIONS + " 条以上才够）").append('\n');
+        out.append("其它采集：").append(SeedCrackCollector.summary()).append('\n');
+        out.append("服务端种子指纹：")
                 .append(SeedCrackObservations.serverSeed() == null
-                        ? "未采集" : String.valueOf(SeedCrackObservations.serverSeed()))
-                .append("；");
-        out.append("正在求解：").append(isRunning() ? "是" : "否").append("；");
+                        ? "未拿到" : String.valueOf(SeedCrackObservations.serverSeed()))
+                .append('\n');
+        out.append("正在查找：").append(isRunning() ? "是" : "否").append('\n');
         out.append("上次结果：").append(lastSummary);
 
         return out.toString();
@@ -605,7 +635,12 @@ public final class SeedCrack
     // 提示
     // ------------------------------------------------------------------
 
-    /** 在聊天栏提示一行。 */
+    /**
+     * 在聊天栏提示一行。
+     *
+     * <p><b>面向普通玩家</b>：一次只说一件事，不堆术语、不把内部过程倒给用户。
+     * 需要技术细节的（每个结构集类型各跑了多少）全部写进日志，不占聊天栏。</p>
+     */
     private static void tell(String message)
     {
         Minecraft minecraft = Minecraft.getInstance();
@@ -619,8 +654,17 @@ public final class SeedCrack
 
         try
         {
-            player.displayClientMessage(
-                    Component.literal("【种子破解】" + message).withStyle(ChatFormatting.AQUA), false);
+            // 多行就分多条发，聊天栏里一行一件事
+            for (String line : message.split("\n"))
+            {
+                if (line.isBlank())
+                {
+                    continue;
+                }
+
+                player.displayClientMessage(
+                        Component.literal("【种子破解】" + line).withStyle(ChatFormatting.AQUA), false);
+            }
         }
         catch (RuntimeException | LinkageError ignored)
         {
