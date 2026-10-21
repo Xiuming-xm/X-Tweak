@@ -1070,7 +1070,7 @@
   "xtweak.config.comment.seedCrackSeed": "填进去后按「验证种子」热键，会预测结构位置并与观测比对、同时反推各结构集的 salt",
   "xtweak.config.name.seedCrackBudgetMs": "单次求解的时间预算",
   "xtweak.config.prettyName.seedCrackBudgetMs": "单次求解的时间预算",
-  "xtweak.config.comment.seedCrackBudgetMs": "结构通道是暴力算法，预算用完就停并报告已找到的候选[单位：毫秒；默认 30 秒]",
+  "xtweak.config.comment.seedCrackBudgetMs": "单次求解的时间预算[毫秒] —— 填 0 = 不限时(一直算到出结果或按取消热键停止)；填其它值则到点就停并报告已找到的候选[默认 5 分钟；「预算用尽」只说明没枚举完，不代表算不出来]",
   "xtweak.config.name.seedCrackSolve": "启动求解",
   "xtweak.config.prettyName.seedCrackSolve": "启动求解",
   "xtweak.config.comment.seedCrackSolve": "用已采集的结构观测反推世界种子的低 48 位[暴力算法，可能跑不满预算]",

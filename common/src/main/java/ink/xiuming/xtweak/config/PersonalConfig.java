@@ -334,11 +334,13 @@ public class PersonalConfig
                 "要验证的世界种子 —— 填进去后按「验证种子」热键，"
                         + "会预测结构位置并与观测比对、同时反推各结构集的 salt").apply("xtweak.config");
 
-        /** 单次求解的时间预算（毫秒）。 */
+        /** 单次求解的时间预算（毫秒）；0 = 不限时。 */
         public static final ConfigInteger BUDGET_MS = new ConfigInteger(
-                "seedCrackBudgetMs", 30000, 1000, 600000,
-                "单次求解的时间预算[毫秒] —— 结构通道是暴力算法，"
-                        + "预算用完就停并报告已找到的候选[默认 30 秒]").apply("xtweak.config");
+                "seedCrackBudgetMs", 300000, 0, 1800000,
+                "单次求解的时间预算[毫秒] —— 填 0 = 不限时（一直算到出结果或按取消热键停止）；"
+                        + "填其它值则到点就停并报告已找到的候选[默认 5 分钟；"
+                        + "「预算用尽」只说明没枚举完，不代表算不出来]")
+                .apply("xtweak.config");
 
         /** 启动结构通道求解（选哪个结构集由热键决定）。 */
         public static final ConfigHotkey SOLVE = new ConfigHotkey(

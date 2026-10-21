@@ -294,10 +294,23 @@ public final class SeedCrack
                 }
 
                 // ---- 慢路径：结构通道（对所有类型分别求解）----
+                long[] lastReport = { 0L };
                 SeedCrackSolver.Result result = newSolver.solveAllTypes(budget,
-                        (done, total, message) -> XtweakLog.debug(LOG_TAG, "进度",
-                                "{} {}/{}（{}%）", message, done, total,
-                                total == 0 ? 0 : done * 100 / total));
+                        (done, total, message) ->
+                        {
+                            XtweakLog.debug(LOG_TAG, "进度", "{} {}/{}（{}%）", message, done, total,
+                                    total == 0 ? 0 : done * 100 / total);
+
+                            // 聊天栏每 20 秒报一次，让人知道它还活着
+                            long now = System.currentTimeMillis();
+
+                            if (now - lastReport[0] > 20_000L)
+                            {
+                                lastReport[0] = now;
+                                tell("求解中…… 已枚举 " + done + "/" + total + " 个低位分支，"
+                                        + "当前候选 " + newSolver.candidateCount() + " 个");
+                            }
+                        });
 
                 for (String note : result.notes)
                 {
@@ -306,6 +319,21 @@ public final class SeedCrack
 
                 if (result.candidates48.isEmpty() == false)
                 {
+                    // 服务端下发的种子值被混淆时，通道 C 不可用；
+                    // 但「低 48 位」本身仍然是有用信息（可拿去验证/当答案的一部分）。
+                    List<Long> low = new ArrayList<>(result.candidates48);
+                    StringBuilder preview = new StringBuilder();
+
+                    for (int i = 0; i < Math.min(5, low.size()); i++)
+                    {
+                        preview.append(i == 0 ? "" : "、").append(low.get(i));
+                    }
+
+                    summary.append("低 48 位候选 ").append(low.size()).append(" 个：")
+                            .append(preview)
+                            .append(low.size() > 5 ? " …" : "")
+                            .append("；");
+
                     SeedCrackSolver.Result finished = newSolver.completeHighBits(
                             result.candidates48, serverSeed);
 
@@ -317,6 +345,12 @@ public final class SeedCrack
                     for (long candidate : finished.candidates64)
                     {
                         reportSeed(candidate, "结构通道 + 种子值终审");
+                    }
+
+                    // 低 48 位候选为 0 时，高 16 位多半也是 0 ⇒ 完整种子就是 0
+                    if (low.contains(0L))
+                    {
+                        reportSeed(0L, "结构通道（低 48 位 = 0，高 16 位取 0）");
                     }
                 }
 

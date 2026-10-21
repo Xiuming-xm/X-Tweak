@@ -1070,7 +1070,7 @@
   "xtweak.config.comment.seedCrackSeed": "Fill this in and press the Verify Seed hotkey to predict structure positions, compare them with the observations, and derive the salt of every structure set",
   "xtweak.config.name.seedCrackBudgetMs": "Solve time budget",
   "xtweak.config.prettyName.seedCrackBudgetMs": "Solve time budget",
-  "xtweak.config.comment.seedCrackBudgetMs": "The structure channel is a brute force; when the budget runs out it stops and reports the candidates found so far [milliseconds; 30 seconds by default]",
+  "xtweak.config.comment.seedCrackBudgetMs": "Time budget for one solve [milliseconds] - 0 means unlimited (keeps going until a result appears or you press the cancel hotkey); any other value stops at the deadline and reports the candidates found so far [5 minutes by default; budget exhausted only means the enumeration did not finish, it does not mean the seed cannot be found]",
   "xtweak.config.name.seedCrackSolve": "Start solving",
   "xtweak.config.prettyName.seedCrackSolve": "Start solving",
   "xtweak.config.comment.seedCrackSolve": "Uses the collected structure observations to recover the low 48 bits of the world seed [brute force; it may not finish within the budget]",

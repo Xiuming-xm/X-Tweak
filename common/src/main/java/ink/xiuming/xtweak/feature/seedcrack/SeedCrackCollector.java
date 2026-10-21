@@ -63,6 +63,14 @@ public final class SeedCrackCollector
     /** 采样轮转游标。 */
     private static int cursor;
 
+    /**
+     * 每个维度最多记多少条基岩观测。
+     *
+     * <p>2026-10-22 加：原先没有上限，跑一会儿就是几万条（内存一直涨）。
+     * 超过上限后<b>停止记基岩</b>（其它通道继续采）—— 宁可少一点也不要把内存吃光。</p>
+     */
+    private static final int BEDROCK_LIMIT_PER_DIMENSION = 8000;
+
     /** tick 计数。 */
     private static int ticks;
 
@@ -225,8 +233,13 @@ public final class SeedCrackCollector
 
                 if (id.endsWith("bedrock"))
                 {
-                    BEDROCK.computeIfAbsent(dimension, d -> new LinkedHashMap<>())
-                            .merge(pos.asLong(), 1, Integer::sum);
+                    Map<Long, Integer> bedrock = BEDROCK.computeIfAbsent(dimension,
+                            d -> new LinkedHashMap<>());
+
+                    if (bedrock.size() < BEDROCK_LIMIT_PER_DIMENSION)
+                    {
+                        bedrock.merge(pos.asLong(), 1, Integer::sum);
+                    }
                 }
                 else if (bedrockOnly == false)
                 {

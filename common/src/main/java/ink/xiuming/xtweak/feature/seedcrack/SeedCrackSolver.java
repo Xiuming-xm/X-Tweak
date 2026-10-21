@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -99,6 +100,15 @@ public final class SeedCrackSolver
         return progress.get();
     }
 
+    /** 当前已找到的候选数（进度提示用）。 */
+    public int candidateCount()
+    {
+        return candidateCount.get();
+    }
+
+    /** 已找到的候选数（原子计数，避免多线程下反复加锁）。 */
+    private final AtomicInteger candidateCount = new AtomicInteger(0);
+
     // ==================================================================
     // 通道A：结构观测 → 48 位候选
     // ==================================================================
@@ -117,7 +127,6 @@ public final class SeedCrackSolver
     {
         return solveStructureSeed(observations, type, budgetMillis, callback, 0, 1);
     }
-
     /**
      * 实际求解（可并行：把低 17 位的枚举空间切成若干块，每块一个线程）。
      *
@@ -197,7 +206,10 @@ public final class SeedCrackSolver
         long step = SeedCrackMath.nextIntStep(offset);
 
         // 共享截止时刻：并行时所有 worker 用同一个预算
-        long deadline = sharedDeadline > 0L ? sharedDeadline : start + budgetMillis;
+        // 预算 <= 0 ⇒ 不限时（一直算到有结果或用户按取消）
+        long deadline = sharedDeadline > 0L
+                ? sharedDeadline
+                : (budgetMillis <= 0L ? Long.MAX_VALUE : start + budgetMillis);
 
         for (long b17 = blockIndex; b17 < total; b17 += blockCount)
         {
@@ -306,6 +318,7 @@ public final class SeedCrackSolver
                             if (result.candidates48.contains(candidate) == false)
                             {
                                 result.candidates48.add(candidate);
+                                candidateCount.incrementAndGet();
                             }
                         }
                     }
@@ -328,11 +341,16 @@ public final class SeedCrackSolver
     }
 
     /**
-     * <b>对所有可解的结构集类型分别求解</b>（可用观测多的优先）。
+     * <b>对所有可解的结构集类型分别求解</b>。
      *
-     * <p>观测里没有结构类型，而不同结构集的 spacing / separation / salt 都不同，
-     * 所以「先猜一个类型再解」会漏掉真正的那一个。这里把每个类型的观测子集
-     * 都解一遍，预算按类型数平分。</p>
+     * <p><b>2026-10-22 改：按类型并行，而不是「一个类型一个类型顺序跑」。</b></p>
+     *
+     * <p>原来的做法把总预算<b>平分</b>给各类型，且某个类型用尽预算后就把
+     * <b>整个循环</b> break 掉 ⇒ 后面的类型根本没跑；而每个类型分到的几秒
+     * 连「低 17 位 = 0」这一个分支（约 4.6 秒）都跑不完 ⇒ 候选恒为 0。</p>
+     *
+     * <p>现在：每个类型一个 worker，<b>各自用完整预算</b>（共享同一个截止时刻），
+     * 谁先出结果谁先报 —— 正确的类型通常几秒就有结果，不必等其它类型熬完。</p>
      *
      * @param budgetMillis 总时间预算（毫秒）
      * @param callback     进度回调（可空）
@@ -359,55 +377,50 @@ public final class SeedCrackSolver
             return result;
         }
 
-        long perType = Math.max(1000L, budgetMillis / types.size());
-        int threads = Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors() - 2));
+        // 共享截止时刻：所有类型共用这一份总预算
+        // 预算 <= 0 ⇒ 不限时（一直算到某个类型出候选，或用户按取消）
+        sharedDeadline = budgetMillis <= 0L ? Long.MAX_VALUE : System.currentTimeMillis() + budgetMillis;
 
-        for (StructureSets.Type type : types)
+        int threads = Math.max(1, Math.min(types.size(), Runtime.getRuntime().availableProcessors() - 2));
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors
+                .newFixedThreadPool(threads, runnable ->
+                {
+                    Thread thread = new Thread(runnable, "X-Tweak-SeedCrack");
+                    thread.setDaemon(true);
+                    thread.setPriority(Thread.MIN_PRIORITY);
+                    return thread;
+                });
+
+        try
         {
-            // 共享截止时刻：所有 worker 共用这一份预算
-            sharedDeadline = System.currentTimeMillis() + perType;
+            // 用 CompletionService：**按完成顺序**取结果 —— 正确的类型先出结果时，
+            // 能立刻停掉其它类型（按提交顺序 get() 会被第一个慢类型挡住）。
+            java.util.concurrent.CompletionService<SeedCrackSolver.Result> service =
+                    new java.util.concurrent.ExecutorCompletionService<>(pool);
 
-            List<Thread> workers = new ArrayList<>();
-            Result[] parts = new Result[threads];
+            java.util.Map<java.util.concurrent.Future<SeedCrackSolver.Result>, StructureSets.Type> pending =
+                    new java.util.LinkedHashMap<>();
 
-            for (int t = 0; t < threads; t++)
+            for (StructureSets.Type type : types)
             {
-                final int index = t;
-                final StructureSets.Type current = type;
-
-                Thread worker = new Thread(() ->
+                pending.put(service.submit(() ->
                 {
-                    parts[index] = solveStructureSeed(observationsFor(current), current, perType,
-                            callback, index, threads);
-                }, "X-Tweak-SeedCrack-" + type.id + "-" + index);
-
-                worker.setDaemon(true);
-                workers.add(worker);
-                worker.start();
+                    Result one = solveStructureSeed(observationsFor(type), type, budgetMillis, callback);
+                    one.notes.clear();
+                    return one;
+                }), type);
             }
 
-            for (Thread worker : workers)
+            for (int i = 0; i < pending.size(); i++)
             {
-                try
-                {
-                    worker.join();
-                }
-                catch (InterruptedException ignored)
-                {
-                    Thread.currentThread().interrupt();
-                }
-            }
+                java.util.concurrent.Future<SeedCrackSolver.Result> future = service.take();
+                StructureSets.Type type = pending.get(future);
 
-            for (Result part : parts)
-            {
-                if (part == null)
-                {
-                    continue;
-                }
+                Result one = future.get();
 
                 synchronized (result.candidates48)
                 {
-                    for (long candidate : part.candidates48)
+                    for (long candidate : one.candidates48)
                     {
                         if (result.candidates48.contains(candidate) == false)
                         {
@@ -416,19 +429,31 @@ public final class SeedCrackSolver
                     }
                 }
 
-                if (part.cancelled)
+                result.notes.add("[" + type.id + "] 候选 " + one.candidates48.size() + " 个"
+                        + (one.cancelled ? "（预算用尽，已停止；把「单次求解的时间预算」调大可以跑更久）" : ""));
+
+                if (one.cancelled == false && one.candidates48.isEmpty() == false)
                 {
-                    result.cancelled = true;
+                    result.notes.add("★ 类型「" + type.id + "」有解 —— 观测属于这种结构");
+
+                    // 错误类型几乎不可能产出候选（偏移是随机的），
+                    // 所以「某个类型有候选」就基本等于「找对了类型」⇒
+                    // 立刻停掉其它类型，别让它们白烧预算。
+                    cancel();
                 }
             }
-
-            result.notes.add("[" + type.id + "] 本轮候选 " + result.candidates48.size() + " 个"
-                    + (result.cancelled ? "（预算用尽，已停止）" : ""));
-
-            if (result.cancelled)
-            {
-                break;
-            }
+        }
+        catch (InterruptedException interrupted)
+        {
+            Thread.currentThread().interrupt();
+        }
+        catch (Exception error)
+        {
+            result.notes.add("求解异常：" + error);
+        }
+        finally
+        {
+            pool.shutdownNow();
         }
 
         return result;
