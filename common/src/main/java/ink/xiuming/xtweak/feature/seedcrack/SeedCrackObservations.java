@@ -47,6 +47,15 @@ public final class SeedCrackObservations
         public final int blocksZ;
 
         /**
+         * 结构所在位置的<b>群系</b> id（如 {@code minecraft:desert}）；取不到时为 null。
+         *
+         * <p>用途：判定结构类型。不同结构的地形要求差别极大（冰屋只在 snowy_taiga、
+         * 沼泽小屋只在 swamp、沙漠金字塔只在 desert、海底废墟只在海洋群系），
+         * 所以「观测位置的群系」是比尺寸更可靠的结构类型判据。</p>
+         */
+        public final String biome;
+
+        /**
          * 定位是否<b>精确</b>。
          *
          * <p>true = 区块坐标取自<b>起始片</b>（{@code DebugStructureInfo.Piece.isStart()}），
@@ -60,11 +69,11 @@ public final class SeedCrackObservations
 
         public StructureObservation(int chunkX, int chunkZ, int sizeX, int sizeZ, boolean precise)
         {
-            this(chunkX, chunkZ, sizeX, sizeZ, 0, 0, 0, precise);
+            this(chunkX, chunkZ, sizeX, sizeZ, 0, 0, 0, precise, null);
         }
 
         public StructureObservation(int chunkX, int chunkZ, int sizeX, int sizeZ,
-                int blocksX, int blocksY, int blocksZ, boolean precise)
+                int blocksX, int blocksY, int blocksZ, boolean precise, String biome)
         {
             this.chunkX = chunkX;
             this.chunkZ = chunkZ;
@@ -74,6 +83,7 @@ public final class SeedCrackObservations
             this.blocksY = blocksY;
             this.blocksZ = blocksZ;
             this.precise = precise;
+            this.biome = biome;
         }
 
         public StructureObservation(int chunkX, int chunkZ, int sizeX, int sizeZ)
@@ -115,10 +125,17 @@ public final class SeedCrackObservations
     public static void addStructure(int chunkX, int chunkZ, int sizeX, int sizeZ,
             int blocksX, int blocksY, int blocksZ, boolean precise)
     {
+        addStructure(chunkX, chunkZ, sizeX, sizeZ, blocksX, blocksY, blocksZ, precise, null);
+    }
+
+    /** 记录一条结构观测（含方块级包围盒尺寸与所在群系）。 */
+    public static void addStructure(int chunkX, int chunkZ, int sizeX, int sizeZ,
+            int blocksX, int blocksY, int blocksZ, boolean precise, String biome)
+    {
         synchronized (STRUCTURES)
         {
             STRUCTURES.add(new StructureObservation(chunkX, chunkZ, sizeX, sizeZ,
-                    blocksX, blocksY, blocksZ, precise));
+                    blocksX, blocksY, blocksZ, precise, biome));
         }
     }
 

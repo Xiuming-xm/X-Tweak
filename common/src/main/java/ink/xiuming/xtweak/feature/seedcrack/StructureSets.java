@@ -72,6 +72,18 @@ public final class StructureSets
         public final Spread spread;
 
         /**
+         * 该结构允许出现的<b>群系</b>（原版 {@code has_structure} 标签展开后的全集）。
+         *
+         * <p>用途：观测里没有结构类型，而不同结构的<b>地形要求</b>差别极大 ——
+         * 冰屋只在 snowy_taiga、沼泽小屋只在 swamp、沙漠金字塔只在 desert、
+         * 海底废墟只在海洋群系。而观测位置的群系客户端是知道的（区块数据里带）。
+         * ⇒ 于是「群系匹配」就是最可靠的结构类型判据，比尺寸准得多。</p>
+         *
+         * <p>为空表示「原版没限制群系」（例如废弃传送门）⇒ 不作限制。</p>
+         */
+        public final java.util.Set<String> biomes;
+
+        /**
          * 该结构模板的<b>近似</b>方块尺寸（X, Y, Z）。
          *
          * <p>用途：把观测到的包围盒尺寸归类到结构类型。
@@ -86,7 +98,7 @@ public final class StructureSets
         public final int[] templateSize;
 
         Type(String id, String structure, int spacing, int separation, int salt, Spread spread,
-                int[] templateSize)
+                int[] templateSize, java.util.Set<String> biomes)
         {
             this.id = id;
             this.structure = structure;
@@ -95,6 +107,23 @@ public final class StructureSets
             this.salt = salt;
             this.spread = spread;
             this.templateSize = templateSize;
+            this.biomes = biomes == null ? java.util.Set.of() : biomes;
+        }
+
+        /**
+         * 这个结构是否可能出现在该群系。
+         *
+         * @param biomeId 群系 id（如 {@code minecraft:desert}）
+         * @return true = 可能（该结构没限制群系，或该群系在允许列表里）
+         */
+        public boolean allowsBiome(String biomeId)
+        {
+            if (this.biomes.isEmpty())
+            {
+                return true;
+            }
+
+            return biomeId != null && this.biomes.contains(biomeId);
         }
 
         /** 偏移范围 {@code [0, offset)}。 */
@@ -153,7 +182,81 @@ public final class StructureSets
     private static void add(String id, String structure, int spacing, int separation, int salt, Spread spread,
             int[] templateSize)
     {
-        BY_ID.put(id, new Type(id, structure, spacing, separation, salt, spread, templateSize));
+        BY_ID.put(id, new Type(id, structure, spacing, separation, salt, spread, templateSize, null));
+    }
+
+    /**
+     * 从打包的 {@code assets/xtweak/seedcrack/structure_sets.json} 读入各结构集的允许群系。
+     *
+     * <p>那份 JSON 是从游戏 jar 的 {@code worldgen/structure_set/*.json} +
+     * {@code worldgen/structure/*.json} + {@code tags/worldgen/biome/has_structure/*.json}
+     * 抽出来并<b>递归展开标签</b>得到的（生成工具见工程文档）。</p>
+     *
+     * <p><b>懒加载</b>：不在静态块里读资源，避免类初始化时机问题。</p>
+     */
+    private static volatile boolean biomesLoaded;
+
+    private static void ensureBiomesLoaded()
+    {
+        if (biomesLoaded)
+        {
+            return;
+        }
+
+        synchronized (StructureSets.class)
+        {
+            if (biomesLoaded)
+            {
+                return;
+            }
+
+            biomesLoaded = true;
+
+            try (java.io.InputStream in = StructureSets.class.getResourceAsStream(
+                    "/assets/xtweak/seedcrack/structure_sets.json"))
+            {
+                if (in == null)
+                {
+                    return;
+                }
+
+                com.google.gson.JsonObject root = com.google.gson.JsonParser
+                        .parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8))
+                        .getAsJsonObject();
+
+                for (Map.Entry<String, com.google.gson.JsonElement> entry : root.entrySet())
+                {
+                    Type type = BY_ID.get(entry.getKey());
+
+                    if (type == null)
+                    {
+                        continue;
+                    }
+
+                    com.google.gson.JsonArray list = entry.getValue().getAsJsonObject()
+                            .getAsJsonArray("biomes");
+
+                    if (list == null)
+                    {
+                        continue;
+                    }
+
+                    java.util.Set<String> biomes = new java.util.LinkedHashSet<>();
+
+                    for (com.google.gson.JsonElement biome : list)
+                    {
+                        biomes.add(biome.getAsString());
+                    }
+
+                    BY_ID.put(type.id, new Type(type.id, type.structure, type.spacing, type.separation,
+                            type.salt, type.spread, type.templateSize, biomes));
+                }
+            }
+            catch (Exception | LinkageError ignored)
+            {
+                // 读不到就用空列表（= 不限制群系）
+            }
+        }
     }
 
     static
@@ -190,18 +293,24 @@ public final class StructureSets
     /** 按结构集 id 取参数。 */
     public static Type byId(String id)
     {
+        ensureBiomesLoaded();
+
         return BY_ID.get(id);
     }
 
     /** 全部结构集（按声明顺序）。 */
     public static Iterable<Type> all()
     {
+        ensureBiomesLoaded();
+
         return BY_ID.values();
     }
 
     /** 可用于 {@code nextInt} 约束求解的类型。 */
     public static Iterable<Type> solvable()
     {
+        ensureBiomesLoaded();
+
         java.util.List<Type> out = new java.util.ArrayList<>();
 
         for (Type type : BY_ID.values())

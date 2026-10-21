@@ -483,7 +483,8 @@ public final class SeedCrackSolver
                 continue;
             }
 
-            if (type.matchesSize(observation.blocksX, observation.blocksY, observation.blocksZ))
+            if (type.matchesSize(observation.blocksX, observation.blocksY, observation.blocksZ)
+                    && type.allowsBiome(observation.biome))
             {
                 out.add(observation);
             }

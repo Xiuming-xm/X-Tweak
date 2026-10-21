@@ -120,7 +120,7 @@ public abstract class ClientboundDebugChunkValuePacketMixin
                                     startBox.maxX() - startBox.minX() + 1,
                                     startBox.maxY() - startBox.minY() + 1,
                                     startBox.maxZ() - startBox.minZ() + 1,
-                                    true);
+                                    true, biomeAt(startBox));
                         }
                         else
                         {
@@ -132,7 +132,7 @@ public abstract class ClientboundDebugChunkValuePacketMixin
                                     box.maxX() - box.minX() + 1,
                                     box.maxY() - box.minY() + 1,
                                     box.maxZ() - box.minZ() + 1,
-                                    false);
+                                    false, biomeAt(box));
                         }
                     }
                 }
@@ -141,6 +141,47 @@ public abstract class ClientboundDebugChunkValuePacketMixin
         catch (RuntimeException | LinkageError ignored)
         {
             // 采集失败不影响游戏
+        }
+    }
+
+    /**
+     * 取包围盒中心所在位置的<b>群系</b> id（取不到返回 null）。
+     *
+     * <p>用途：判定结构类型。不同结构的地形要求差别极大（冰屋只在 snowy_taiga、
+     * 沼泽小屋只在 swamp、沙漠金字塔只在 desert、海底废墟只在海洋群系），
+     * 而群系客户端是知道的（区块数据里带）⇒ 这是比包围盒尺寸更可靠的判据。</p>
+     */
+    private static String biomeAt(net.minecraft.world.level.levelgen.structure.BoundingBox box)
+    {
+        try
+        {
+            net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+
+            if (minecraft == null || minecraft.level == null)
+            {
+                return null;
+            }
+
+            net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(
+                    (box.minX() + box.maxX()) / 2,
+                    (box.minY() + box.maxY()) / 2,
+                    (box.minZ() + box.maxZ()) / 2);
+
+            net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> holder =
+                    minecraft.level.getBiome(pos);
+
+            if (holder == null)
+            {
+                return null;
+            }
+
+            return holder.unwrapKey()
+                    .map(key -> key.identifier().toString())
+                    .orElse(null);
+        }
+        catch (RuntimeException | LinkageError ignored)
+        {
+            return null;
         }
     }
 }
