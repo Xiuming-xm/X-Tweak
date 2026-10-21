@@ -53,7 +53,22 @@ public final class SeedCrackObservations
          * 沼泽小屋只在 swamp、沙漠金字塔只在 desert、海底废墟只在海洋群系），
          * 所以「观测位置的群系」是比尺寸更可靠的结构类型判据。</p>
          */
-        public final String biome;
+        public String biome;
+
+        /**
+         * 补填群系（<b>2026-10-22 新增</b>）。
+         *
+         * <p>调试包到达时，结构所在区块<b>往往还没加载</b> ⇒ 那时取群系拿不到
+         * （{@code null}）⇒ 只能靠尺寸猜类型 ⇒ 沉船会被判成村庄（用户实测）。
+         * 等到玩家真的走近了、区块加载了，再补一次群系就准了。</p>
+         */
+        public void setBiome(String value)
+        {
+            if (this.biome == null || this.biome.isEmpty())
+            {
+                this.biome = value;
+            }
+        }
 
         /**
          * 定位是否<b>精确</b>。

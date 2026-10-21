@@ -172,76 +172,182 @@ public final class SeedCrackLift
     }
 
     /**
-     * 把「观测 + 结构集类型」展开成约束。
+     * 把「观测 + 候选类型」展开成约束。
+     *
+     * <p><b>⚠ 一条观测只生成一个 {@link Obs}</b>，里面装它所有可能的
+     * 「位置 × 类型」组合 —— 这是<b>析取</b>（任一成立即可）。</p>
+     *
+     * <h2>为什么必须是析取而不是合取（2026-10-22 修的真 bug）</h2>
+     *
+     * <p>早先的写法是「每种类型各生成一条 Obs」，也就是<b>合取</b>：
+     * 「这条观测必须同时满足村庄的公式和沉船的公式」。但不同类型的
+     * salt / spacing / offset 完全不同 ⇒ 约束<b>互相矛盾</b> ⇒ 必然 0 候选。</p>
+     *
+     * <p>这不是理论问题，是真实发生的：跑图碰到 6 个沉船，界面却提示
+     * 「villages」，而且怎么算都算不出来。原因是尺寸容差太宽 ——
+     * 沉船模板 7×7×7、村庄 13×12×13，而实测包围盒 8×8×8
+     * <b>同时</b>落在两者「0.55~1.25 倍」的容差区间里。</p>
      *
      * @param observations 观测
-     * @param type        该观测可能对应的结构集类型（可以传多个类型，产出多个候选）
-     * @param out         收集约束的列表
+     * @param types        这些观测各自可能的结构集类型
+     * @param out          收集约束的列表
      */
     public static void expand(List<SeedCrackObservations.StructureObservation> observations,
-            StructureSets.Type type, List<Obs> out)
+            List<Obs> out)
     {
-        int bound = type.offset();
-
-        if (bound <= 1)
-        {
-            return;
-        }
-
-        int logJ = 0;
-        int b = bound;
-
-        while ((b & 1) == 0)
-        {
-            b >>= 1;
-            logJ++;
-        }
-
-        // ⚠ bound 是 2 的幂时，原版走的是「取 next(31) 的<b>高位</b>」分支
-        //   （(bound * next(31)) >> 31），约束落在状态的高位上，
-        //   与低位无关 ⇒ <b>不能</b>参与低位提升，只能留到全量复核。
-        if (SeedCrackMath.isPowerOfTwo(bound))
-        {
-            logJ = 0;
-        }
-
-        boolean triangular = type.spread == StructureSets.Spread.TRIANGULAR;
-
         for (SeedCrackObservations.StructureObservation observation : observations)
         {
+            if (observation.blocksX <= 0 || observation.blocksY <= 0 || observation.blocksZ <= 0)
+            {
+                continue;
+            }
+
             Obs obs = new Obs();
 
-            // 精确观测只有 1 个候选；不精确观测在 ±1 区块的邻域里找。
-            int radius = observation.precise ? 0 : 1;
-
-            for (int dx = -radius; dx <= radius; dx++)
+            for (StructureSets.Type type : StructureSets.candidateTypes(observation))
             {
-                for (int dz = -radius; dz <= radius; dz++)
+                int bound = type.offset();
+
+                if (bound <= 1)
                 {
-                    int px = observation.chunkX + dx;
-                    int pz = observation.chunkZ + dz;
-                    int regionX = Math.floorDiv(px, type.spacing);
-                    int regionZ = Math.floorDiv(pz, type.spacing);
-                    int offX = px - regionX * type.spacing;
-                    int offZ = pz - regionZ * type.spacing;
+                    continue;
+                }
 
-                    // nextInt 的结果必然落在 [0, spacing-separation)，
-                    // 所以「区块内偏移 ≥ bound」的候选直接不可能成立。
-                    if (offX < 0 || offX >= bound || offZ < 0 || offZ >= bound)
+                int logJ = logJOf(bound);
+                boolean triangular = type.spread == StructureSets.Spread.TRIANGULAR;
+
+                // 精确观测只有 1 个候选；不精确观测在 ±1 区块的邻域里找。
+                int radius = observation.precise ? 0 : 1;
+
+                for (int dx = -radius; dx <= radius; dx++)
+                {
+                    for (int dz = -radius; dz <= radius; dz++)
                     {
-                        continue;
-                    }
+                        int px = observation.chunkX + dx;
+                        int pz = observation.chunkZ + dz;
+                        int regionX = Math.floorDiv(px, type.spacing);
+                        int regionZ = Math.floorDiv(pz, type.spacing);
+                        int offX = px - regionX * type.spacing;
+                        int offZ = pz - regionZ * type.spacing;
 
-                    obs.alts.add(new Alt(regionX, regionZ, offX, offZ, bound, triangular, type.salt, logJ));
+                        // nextInt 的结果必然落在 [0, spacing-separation)，
+                        // 所以「区块内偏移 ≥ bound」的候选直接不可能成立。
+                        if (offX < 0 || offX >= bound || offZ < 0 || offZ >= bound)
+                        {
+                            continue;
+                        }
+
+                        obs.alts.add(new Alt(regionX, regionZ, offX, offZ, bound, triangular, type.salt, logJ));
+                    }
                 }
             }
 
             if (obs.alts.isEmpty() == false)
             {
-                obs.maxLogJ = logJ;
-                obs.liftable = logJ >= 1;
+                int maxLogJ = 0;
+
+                for (Alt alt : obs.alts)
+                {
+                    maxLogJ = Math.max(maxLogJ, alt.logJ);
+                }
+
+                obs.maxLogJ = maxLogJ;
+                obs.liftable = maxLogJ >= 1;
                 out.add(obs);
-            }        }
+            }
+        }
+    }
+
+    /**
+     * {@code bound} 的 2-adic 指数（{@code bound = 2^logJ * 奇数}）。
+     *
+     * <p>⚠ {@code bound} 是 2 的幂时原版走的是「取 next(31) 高位」分支，
+     * 约束落在状态高位上 ⇒ <b>不能</b>参与低位提升 ⇒ 这里返回 0。</p>
+     */
+    private static int logJOf(int bound)
+    {
+        if (SeedCrackMath.isPowerOfTwo(bound))
+        {
+            return 0;
+        }
+
+        int logJ = 0;
+        int rest = bound;
+
+        while ((rest & 1) == 0)
+        {
+            rest >>= 1;
+            logJ++;
+        }
+
+        return logJ;
+    }
+
+    /**
+     * 把「观测 + 结构集类型」展开成约束（单类型版本，保留给按类型分开求解的老路径）。
+     */
+    public static void expand(List<SeedCrackObservations.StructureObservation> observations,
+            StructureSets.Type type, List<Obs> out)
+    {
+        List<Obs> tmp = new java.util.ArrayList<>();
+        expand(observations, tmp);
+
+        for (Obs obs : tmp)
+        {
+            for (Alt alt : obs.alts)
+            {
+                if (alt.salt == type.salt && alt.bound == type.offset())
+                {
+                    Obs single = new Obs();
+                    single.alts.add(alt);
+                    single.maxLogJ = alt.logJ;
+                    single.liftable = alt.logJ >= 1;
+                    out.add(single);
+                    break;
+                }
+            }
+        }
+    }
+
+    /**
+     * 只保留「最像这个类型」的观测（按类型分开求解时用）。
+     */
+    public static List<SeedCrackObservations.StructureObservation> observationsOfType(
+            List<SeedCrackObservations.StructureObservation> observations, StructureSets.Type type)
+    {
+        List<SeedCrackObservations.StructureObservation> out = new java.util.ArrayList<>();
+
+        for (SeedCrackObservations.StructureObservation observation : observations)
+        {
+            if (observation.blocksX <= 0 || observation.blocksY <= 0 || observation.blocksZ <= 0)
+            {
+                continue;
+            }
+
+            java.util.List<StructureSets.Type> candidates = StructureSets.candidateTypes(observation);
+
+            if (candidates.isEmpty())
+            {
+                continue;
+            }
+
+            if (candidates.size() == 1)
+            {
+                if (candidates.get(0) == type)
+                {
+                    out.add(observation);
+                }
+
+                continue;
+            }
+
+            if (StructureSets.bestBySize(observation, candidates) == type)
+            {
+                out.add(observation);
+            }
+        }
+
+        return out;
     }
 
     /**

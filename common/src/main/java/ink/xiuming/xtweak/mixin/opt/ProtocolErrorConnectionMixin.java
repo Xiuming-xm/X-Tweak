@@ -27,18 +27,34 @@ public abstract class ProtocolErrorConnectionMixin
     private static void xtweak$swallowHandlerException(Packet<?> packet, PacketListener listener,
             Operation<Void> original)
     {
+        String packetClass = packet == null ? "unknown" : packet.getClass().getName();
+
+        // 已被屏蔽的包类型 ⇒ 直接丢弃：客户端流畅、连接不断、也不再刷异常。
+        if (ProtocolErrorGuard.isEnabled() && ProtocolErrorGuard.isBlocked(packetClass))
+        {
+            return;
+        }
+
         try
         {
             original.call(packet, listener);
         }
         catch (Throwable throwable)
         {
-            if (!ProtocolErrorGuard.isEnabled() || ProtocolErrorGuard.isRescheduleSignal(throwable))
+            if (ProtocolErrorGuard.isRescheduleSignal(throwable))
+            {
+                // 原版「包在非主线程到达 ⇒ 重新调度到主线程」的正常信号。
+                // 必须原样抛出（吞掉 = 静默丢包），顺便记一下是哪种包在大量涌入。
+                ProtocolErrorGuard.noteRescheduled(packetClass);
+                throw rethrow(throwable);
+            }
+
+            if (!ProtocolErrorGuard.isEnabled())
             {
                 throw rethrow(throwable);
             }
 
-            ProtocolErrorGuard.onIgnored("包处理", throwable);
+            ProtocolErrorGuard.onPacketError(packetClass, throwable);
         }
     }
 

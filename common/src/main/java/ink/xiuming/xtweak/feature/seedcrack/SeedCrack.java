@@ -143,6 +143,11 @@ public final class SeedCrack
 
         subscribeIfNeeded(player);
         SeedCrackCollector.onClientTick();
+
+        // 补填结构观测的群系：调试包到达时区块往往还没加载，那会儿取不到群系
+        // ⇒ 只能靠尺寸猜类型（用户实测：6 个沉船被判成村庄）。走近了再补一次就准了。
+        SeedCrackCollector.resolveObservationBiomes(minecraft.level);
+
         autoSolve();
     }
 

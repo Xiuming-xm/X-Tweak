@@ -27,8 +27,191 @@ public final class ProtocolErrorGuard
     private static int ignored;
     private static final ConcurrentHashMap<String, Integer> EXCEPTION_COUNTS = new ConcurrentHashMap<>();
 
+    /** 每种「包类型」的处理异常次数。 */
+    private static final ConcurrentHashMap<String, Integer> PACKET_ERRORS = new ConcurrentHashMap<>();
+
+    /** 已被屏蔽的包类型（类名 → 原因）。 */
+    private static final ConcurrentHashMap<String, String> BLOCKED = new ConcurrentHashMap<>();
+
+    /** 每种包类型的「重调度」次数（诊断用：看哪些包在大量涌入）。 */
+    private static final ConcurrentHashMap<String, Integer> RESCHEDULED = new ConcurrentHashMap<>();
+
+    /** 同一包类型出错多少次就把它屏蔽掉。 */
+    public static final int BLOCK_THRESHOLD = 3;
+
+    /** 已记录的「重调度包类型」种数（诊断日志的输出上限）。 */
+    public static final int RESCHEDULE_LOG_LIMIT = 20;
+
     private ProtocolErrorGuard()
     {
+    }
+
+    /**
+     * 这个包类型是不是已经被屏蔽了（屏蔽后直接丢弃，不再进原版处理）。
+     */
+    public static boolean isBlocked(String packetClass)
+    {
+        return BLOCKED.containsKey(packetClass);
+    }
+
+    /** 已被屏蔽的包类型（供界面显示）。 */
+    public static Map<String, String> blockedPackets()
+    {
+        return new java.util.LinkedHashMap<>(BLOCKED);
+    }
+
+    /**
+     * 记一次「这个包类型处理出错」。
+     *
+     * <p>同一类型连续错 {@link #BLOCK_THRESHOLD} 次 ⇒ <b>把它屏蔽掉</b>：
+     * 之后这类包直接丢弃（不抛异常、不进主线程）⇒ 客户端流畅；
+     * 同时连接保持不断（这是本功能存在的意义）。</p>
+     */
+    public static void onPacketError(String packetClass, Throwable cause)
+    {
+        int count = PACKET_ERRORS.merge(packetClass, 1, Integer::sum);
+        onIgnored("包处理", cause);
+
+        if (count == BLOCK_THRESHOLD && BLOCKED.putIfAbsent(packetClass,
+                cause.getClass().getName()) == null)
+        {
+            ink.xiuming.xtweak.feature.XtweakLog.warn("禁用网络协议错误", "屏蔽",
+                    "同一种包连续出错 {} 次 ⇒ 已屏蔽：{}（{}）。之后这类包会被直接丢弃，连接不断。",
+                    count, packetClass, describe(packetClass));
+        }
+    }
+
+    /**
+     * 记一次「包在非主线程到达，被原版重新调度」。
+     *
+     * <p>这不是错误，只是<b>诊断</b>：能看出服务器到底在灌什么包
+     * （实体移动？方块更新？区块？），量大的那些才是客户端变卡的真凶。</p>
+     */
+    public static void noteRescheduled(String packetClass)
+    {
+        int count = RESCHEDULED.merge(packetClass, 1, Integer::sum);
+
+        if (count == 1 && RESCHEDULED.size() <= RESCHEDULE_LOG_LIMIT)
+        {
+            ink.xiuming.xtweak.feature.XtweakLog.info("禁用网络协议错误", "包涌入",
+                    "{}（{}）开始大量在非主线程到达 ⇒ 原版会把它重新调度到主线程处理。",
+                    packetClass, describe(packetClass));
+        }
+    }
+
+    /** 重调度包类型的统计（供界面显示）。 */
+    public static Map<String, Integer> rescheduledPackets()
+    {
+        return new java.util.LinkedHashMap<>(RESCHEDULED);
+    }
+
+    /**
+     * 把包类名翻译成人话（用户要看的是「这些包是干什么的」）。
+     */
+    public static String describe(String packetClass)
+    {
+        String simple = packetClass;
+
+        int dot = simple.lastIndexOf('.');
+
+        if (dot >= 0)
+        {
+            simple = simple.substring(dot + 1);
+        }
+
+        String lower = simple.toLowerCase(java.util.Locale.ROOT);
+
+        if (lower.contains("moveentity"))
+        {
+            return "实体移动";
+        }
+
+        if (lower.contains("teleportentity"))
+        {
+            return "实体传送";
+        }
+
+        if (lower.contains("setentitydata"))
+        {
+            return "实体数据同步（名字/装备/效果）";
+        }
+
+        if (lower.contains("removeentities"))
+        {
+            return "实体移除";
+        }
+
+        if (lower.contains("addentity"))
+        {
+            return "实体生成";
+        }
+
+        if (lower.contains("setentitymotion"))
+        {
+            return "实体速度";
+        }
+
+        if (lower.contains("updateattributes"))
+        {
+            return "实体属性更新";
+        }
+
+        if (lower.contains("entityevent"))
+        {
+            return "实体事件（受伤/死亡等）";
+        }
+
+        if (lower.contains("sectionblocksupdate") || lower.contains("blockupdate"))
+        {
+            return "方块更新";
+        }
+
+        if (lower.contains("levelchunk"))
+        {
+            return "区块数据";
+        }
+
+        if (lower.contains("lightupdate"))
+        {
+            return "光照更新";
+        }
+
+        if (lower.contains("setchunkcachecenter"))
+        {
+            return "视口中心";
+        }
+
+        if (lower.contains("setequipment"))
+        {
+            return "装备同步";
+        }
+
+        if (lower.contains("setpassengers"))
+        {
+            return "乘客同步";
+        }
+
+        if (lower.contains("container"))
+        {
+            return "容器/界面同步";
+        }
+
+        if (lower.contains("bossbar"))
+        {
+            return "Boss 血条";
+        }
+
+        if (lower.contains("particle"))
+        {
+            return "粒子效果";
+        }
+
+        if (lower.contains("sound"))
+        {
+            return "音效";
+        }
+
+        return "（未收录的包类型）";
     }
 
     /** 总开关（{@code disableNetworkProtocolError}）。 */

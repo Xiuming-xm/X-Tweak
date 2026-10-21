@@ -384,8 +384,6 @@ public final class SeedCrackSolver
 
             typeCount++;
             observationCount += observations.size();
-
-            SeedCrackLift.expand(observations, type, constraints);
         }
 
         if (observationCount < 2)
@@ -394,6 +392,11 @@ public final class SeedCrackSolver
 
             return result;
         }
+
+        // ⚠ 关键：把**所有**观测一起喂进去（每条观测自带它可能的类型 ⇒ 析取），
+        // 不同类型的观测合在一起才能把低位钉死（信息量合并）。
+        List<SeedCrackObservations.StructureObservation> all = SeedCrackObservations.preciseStructures();
+        SeedCrackLift.expand(all, constraints);
 
         long deadline = budgetMillis <= 0L ? Long.MAX_VALUE : System.currentTimeMillis() + budgetMillis;
         long start = System.currentTimeMillis();
@@ -416,6 +419,72 @@ public final class SeedCrackSolver
                 + (System.currentTimeMillis() - start) + " ms，候选 " + found.size() + " 个");
 
         return result;
+    }
+
+    /**
+     * <b>一条观测可能是哪些结构集类型</b>（按尺寸 + 群系）。
+     *
+     * <p>⚠ 一条观测可能同时匹配多个类型（尺寸容差 0.55~1.25 倍，模板尺寸
+     * 7×7×7 的沉船和 13×12×13 的村庄区间是重叠的）。
+     * <b>这不是错误</b>：真实结构类型要靠群系和尺寸一起判断，
+     * 客户端拿不到服务端的确切类型。</p>
+     */
+    public static List<StructureSets.Type> candidateTypes(
+            SeedCrackObservations.StructureObservation observation)
+    {
+        return StructureSets.candidateTypes(observation);
+    }
+
+    /**
+     * <b>把观测归到「最像的那个」类型</b>（只用于显示和按类型分组求解）。
+     *
+     * <p>判据：尺寸越接近模板越好；群系能排除的先排除。</p>
+     */
+    public static StructureSets.Type classify(SeedCrackObservations.StructureObservation observation)
+    {
+        List<StructureSets.Type> candidates = candidateTypes(observation);
+
+        if (candidates.isEmpty())
+        {
+            return null;
+        }
+
+        if (candidates.size() == 1)
+        {
+            return candidates.get(0);
+        }
+
+        return StructureSets.bestBySize(observation, candidates);
+    }
+
+    /** 观测尺寸与模板尺寸的最大相对偏差。 */
+    private static double sizeDeviation(SeedCrackObservations.StructureObservation observation,
+            StructureSets.Type type)
+    {
+        int[] expected = type.templateSize;
+
+        if (expected == null || expected.length < 3)
+        {
+            return Double.MAX_VALUE;
+        }
+
+        double worst = 0.0D;
+
+        int[] actual = { observation.blocksX, observation.blocksY, observation.blocksZ };
+
+        for (int i = 0; i < 3; i++)
+        {
+            if (expected[i] <= 0)
+            {
+                return Double.MAX_VALUE;
+            }
+
+            double deviation = Math.abs(actual[i] - expected[i]) / (double) expected[i];
+
+            worst = Math.max(worst, deviation);
+        }
+
+        return worst;
     }
 
     public Result solveAllTypes(long budgetMillis, Progress callback)
@@ -559,11 +628,16 @@ public final class SeedCrackSolver
                 continue;
             }
 
-            if (type.matchesSize(observation.blocksX, observation.blocksY, observation.blocksZ)
-                    && type.allowsBiome(observation.biome))
+            // ⚠ 只把「最像这个类型」的观测算进来。
+            // 以前是「尺寸对得上就算」⇒ 一条沉船观测会同时进村庄和沉船两个表，
+            // 两套 salt/spacing 互相矛盾 ⇒ 必然 0 候选（用户实测：6 个沉船，
+            // 界面提示 villages，且怎么算都算不出来）。
+            if (classify(observation) != type)
             {
-                out.add(observation);
+                continue;
             }
+
+            out.add(observation);
         }
 
         return out;
@@ -586,14 +660,22 @@ public final class SeedCrackSolver
     {
         Map<String, Integer> out = new LinkedHashMap<>();
 
-        for (StructureSets.Type type : StructureSets.solvable())
+        for (SeedCrackObservations.StructureObservation observation : SeedCrackObservations.preciseStructures())
         {
-            int count = observationsFor(type).size();
-
-            if (count > 0)
+            if (observation.blocksX <= 0 || observation.blocksY <= 0 || observation.blocksZ <= 0)
             {
-                out.put(type.id, count);
+                continue;
             }
+
+            StructureSets.Type type = classify(observation);
+
+            if (type == null)
+            {
+                out.merge("（类型不明）", 1, Integer::sum);
+                continue;
+            }
+
+            out.merge(type.id, 1, Integer::sum);
         }
 
         return out;

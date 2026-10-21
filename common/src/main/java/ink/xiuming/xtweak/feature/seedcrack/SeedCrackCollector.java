@@ -325,6 +325,54 @@ public final class SeedCrackCollector
         }
     }
 
+    /**
+     * <b>给已记录的结构观测补填群系</b>（主线程调用）。
+     *
+     * <p>⚠ 2026-10-22 新增：调试包到达时结构所在区块通常还没加载 ⇒ 那时取群系
+     * 拿不到 ⇒ 只能靠尺寸猜类型（用户实测：6 个沉船被判成村庄，永远解不出来）。
+     * 等玩家走近、区块加载之后再补一次，就准了。</p>
+     */
+    public static void resolveObservationBiomes(ClientLevel level)
+    {
+        if (level == null)
+        {
+            return;
+        }
+
+        for (SeedCrackObservations.StructureObservation observation : SeedCrackObservations.structures())
+        {
+            if (observation.biome != null && observation.biome.isEmpty() == false)
+            {
+                continue;
+            }
+
+            int chunkX = observation.chunkX;
+            int chunkZ = observation.chunkZ;
+
+            if (level.getChunkSource().hasChunk(chunkX, chunkZ) == false)
+            {
+                continue;
+            }
+
+            try
+            {
+                BlockPos pos = new BlockPos(chunkX << 4, midHeight(level), chunkZ << 4);
+                Holder<Biome> holder = level.getBiome(pos);
+
+                if (holder == null)
+                {
+                    continue;
+                }
+
+                holder.unwrapKey().ifPresent(key -> observation.setBiome(key.identifier().toString()));
+            }
+            catch (RuntimeException | LinkageError ignored)
+            {
+                // 补不上就继续用尺寸判
+            }
+        }
+    }
+
     /** 末地柱基岩帽。 */
     private static void scanEndSpikes(ClientLevel level, int chunkX, int chunkZ, int y)
     {

@@ -165,7 +165,12 @@ public final class StructureSets
                 return false;
             }
 
-            return actual >= expected * 0.55D && actual <= expected * 1.25D;
+            // ⚠ 2026-10-22 放宽：观测记的是**包围盒**（所有 piece 的并集），
+            // 而模板尺寸只是「名义大小」。jigsaw 结构（村庄/古代城市…）的包围盒
+            // 远大于名义大小 —— 原来 1.25 倍的上限会把**正确类型**排除掉，
+            // 沉船（名义 7×7×7、实测 9×9×9）就是这么被判成村庄的。
+            // 现在放宽到 0.45~2.2 倍，多出来的歧义由「析取」和群系来兜。
+            return actual >= expected * 0.45D && actual <= expected * 2.2D;
         }
 
         @Override
@@ -332,6 +337,130 @@ public final class StructureSets
      * @param type   结构集参数
      * @return {@code long[2]} = { regionX, regionZ }；偏移另行由 {@link #offsetsOf} 给出
      */
+    /**
+     * <b>一条结构观测可能是哪些结构集类型</b>。
+     *
+     * <h2>判据顺序</h2>
+     * <ol>
+     *   <li><b>群系</b>（最可靠）：沉船只可能在海洋/河流，村庄在平原/沙漠/针叶林…
+     *       客户端知道区块的群系 ⇒ 这是最硬的判据；</li>
+     *   <li><b>尺寸</b>（次要）：包围盒大小只能当参考，因为 jigsaw 结构的包围盒
+     *       远大于名义大小。</li>
+     * </ol>
+     *
+     * <p>⚠ 2026-10-22：调试包里<b>没有</b>结构 id（{@code DebugStructureInfo}
+     * 只有包围盒和 piece 列表）⇒ 类型只能这样推断。
+     * 而且<b>一条观测可能同时匹配多个类型</b> —— 这是正常的，
+     * 求解时按「析取」处理即可（见 {@code SeedCrackLift}）。</p>
+     */
+    public static java.util.List<Type> candidateTypes(
+            SeedCrackObservations.StructureObservation observation)
+    {
+        java.util.List<Type> out = new java.util.ArrayList<>();
+        boolean biomeKnown = observation.biome != null && observation.biome.isEmpty() == false;
+
+        for (Type type : solvable())
+        {
+            if (biomeKnown && type.allowsBiome(observation.biome) == false)
+            {
+                continue;
+            }
+
+            if (type.matchesSize(observation.blocksX, observation.blocksY, observation.blocksZ) == false)
+            {
+                continue;
+            }
+
+            out.add(type);
+        }
+
+        if (out.size() > 1 && biomeKnown == false)
+        {
+            // 群系未知 ⇒ 只能靠尺寸。**不能**只留一个（选错类型 = 整条约束全错 = 必然 0 候选），
+            // 但候选太多会让求解慢十倍 ⇒ 保留尺寸最像的前 3 个（求解时按「析取」处理）。
+            out = bestFewBySize(observation, out, 3);
+        }
+
+        return out;
+    }
+
+    /** 按尺寸接近度排序，取前 {@code limit} 个。 */
+    public static java.util.List<Type> bestFewBySize(SeedCrackObservations.StructureObservation observation,
+            java.util.List<Type> candidates, int limit)
+    {
+        java.util.List<Type> sorted = new java.util.ArrayList<>(candidates);
+        int[] actual = { observation.blocksX, observation.blocksY, observation.blocksZ };
+
+        sorted.sort((a, b) -> Double.compare(deviation(actual, a), deviation(actual, b)));
+
+        return sorted.size() <= limit ? sorted : sorted.subList(0, limit);
+    }
+
+    /** 尺寸偏差（越小越像）。 */
+    private static double deviation(int[] actual, Type type)
+    {
+        int[] expected = type.templateSize;
+
+        if (expected == null || expected.length < 3)
+        {
+            return Double.MAX_VALUE;
+        }
+
+        double worst = 0.0D;
+
+        for (int i = 0; i < 3; i++)
+        {
+            if (expected[i] <= 0)
+            {
+                return Double.MAX_VALUE;
+            }
+
+            worst = Math.max(worst, Math.abs(actual[i] - expected[i]) / (double) expected[i]);
+        }
+
+        return worst;
+    }
+
+    /** 按「尺寸最接近模板」挑一个类型。 */
+    public static Type bestBySize(SeedCrackObservations.StructureObservation observation,
+            java.util.List<Type> candidates)
+    {
+        Type best = null;
+        double bestDeviation = Double.MAX_VALUE;
+        int[] actual = { observation.blocksX, observation.blocksY, observation.blocksZ };
+
+        for (Type type : candidates)
+        {
+            int[] expected = type.templateSize;
+
+            if (expected == null || expected.length < 3)
+            {
+                continue;
+            }
+
+            double worst = 0.0D;
+
+            for (int i = 0; i < 3; i++)
+            {
+                if (expected[i] <= 0)
+                {
+                    worst = Double.MAX_VALUE;
+                    break;
+                }
+
+                worst = Math.max(worst, Math.abs(actual[i] - expected[i]) / (double) expected[i]);
+            }
+
+            if (worst < bestDeviation)
+            {
+                bestDeviation = worst;
+                best = type;
+            }
+        }
+
+        return best == null ? (candidates.isEmpty() ? null : candidates.get(0)) : best;
+    }
+
     public static int[] regionOf(int chunkX, int chunkZ, Type type)
     {
         return new int[] {
