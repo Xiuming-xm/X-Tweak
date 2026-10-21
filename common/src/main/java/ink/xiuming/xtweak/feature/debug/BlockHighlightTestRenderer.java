@@ -5,6 +5,8 @@ import java.util.Set;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormatElement;
 
 import fi.dy.masa.malilib.render.MaLiLibPipelines;
 import ink.xiuming.xtweak.config.PersonalConfig;
@@ -54,8 +56,29 @@ import net.minecraft.world.phys.Vec3;
  * 本模组本来就依赖 MaLiLib，直接复用是零风险的选择。</p>
  *
  * <p>代价：MaLiLib 的线框管线顶点格式是 {@code POSITION_COLOR}（没有法线与线宽），
- * 所以穿透模式下线是 1px 的细线，比原版 {@code lines()} 的 2px 略细 ——
- * 这也是上表「顶点」一列分成两种写法的原因（{@link #writeEdges} 的 {@code withNormals} 参数）。</p>
+ * 所以穿透模式下线是 1px 的细线，比原版 {@code lines()} 的 2px 略细。</p>
+ *
+ * <h2>顶点怎么写：由管线的顶点格式决定（2026-10-21 修复）</h2>
+ *
+ * <p>上表「顶点」那一列<b>不是</b>写死的事实，而是要照着它写的义务 ——
+ * 少写一个元素，缓冲刷新时就抛
+ * {@code IllegalStateException: Missing elements in vertex: Normal, LineWidth}。</p>
+ *
+ * <p>原版 1.21.11 的实际顶点格式（javap 实测 {@code RenderPipelines} 静态块）：</p>
+ * <ul>
+ *   <li>{@code LINES} ← {@code LINES_SNIPPET} =
+ *       {@code POSITION_COLOR_NORMAL_LINE_WIDTH}，<b>要</b> Normal 与 LineWidth；</li>
+ *   <li>{@code DEBUG_FILLED_BOX} ← {@code DEBUG_FILLED_SNIPPET} =
+ *       {@code POSITION_COLOR}，<b>不要</b> Normal 与 LineWidth。</li>
+ * </ul>
+ *
+ * <p><b>这一版踩过的坑</b>：原来用一个手写布尔量 {@code flatVertices = penetrate}
+ * 来决定「要不要写法线与法线」，却把它传进了名为 {@code withNormals} 的形参 ——
+ * 两个名字语义正好相反。于是「关闭穿透渲染」时只写了颜色，却把顶点塞进
+ * {@code RenderTypes.lines()} ⇒ 缺 Normal 与 LineWidth ⇒ 崩。</p>
+ *
+ * <p><b>现在的做法</b>：不再手写布尔量，而是用 {@link RenderType#format()} 问这条管线
+ * 到底要哪些元素（{@link #elementMask}），要什么写什么。换管线、换 MaLiLib 版本都不用改代码。</p>
  *
  * <h2>性能</h2>
  *
@@ -148,8 +171,18 @@ public final class BlockHighlightTestRenderer
         }
 
         int fillColor = withFillAlpha(color);
-        // 穿透模式的管线是 POSITION_COLOR：没有法线、没有线宽，顶点写法要退化
-        boolean flatVertices = penetrate;
+
+        // 顶点里要写哪些元素，由【管线的顶点格式】说了算（见 elementMask 的说明）。
+        //
+        // 2026-10-21 踩过的坑：原来这里写的是 `boolean flatVertices = penetrate`，
+        // 然后把它当成 `withNormals` 传进 writeEdges —— 两个布尔量语义正好相反。
+        // 结果「关闭穿透渲染」时只写了颜色，却把顶点塞进 RenderTypes.lines()
+        // （顶点格式 POSITION_COLOR_NORMAL_LINE_WIDTH，缺 Normal 与 LineWidth），
+        // 缓冲一刷新就抛：IllegalStateException: Missing elements in vertex: Normal, LineWidth。
+        //
+        // 现在不再靠手写布尔量推，直接问管线要什么就写什么。
+        int lineMask = lineType == null ? 0 : elementMask(lineType);
+        int fillMask = fillType == null ? 0 : elementMask(fillType);
 
         for (BlockPos pos : targets)
         {
@@ -167,16 +200,63 @@ public final class BlockHighlightTestRenderer
             if (face && fillType != null)
             {
                 collector.submitCustomGeometry(poseStack, fillType,
-                        (pose, consumer) -> writeFaces(consumer, pose, fillColor, ox, oy, oz));
+                        (pose, consumer) -> writeFaces(consumer, pose, fillColor, fillMask, ox, oy, oz));
             }
 
             if (outline && lineType != null)
             {
                 collector.submitCustomGeometry(poseStack, lineType,
-                        (pose, consumer) -> writeEdges(consumer, pose, color, LINE_WIDTH, flatVertices,
+                        (pose, consumer) -> writeEdges(consumer, pose, color, LINE_WIDTH, lineMask,
                                 ox, oy, oz));
             }
         }
+    }
+
+    // ==================================================================
+    // 顶点元素：按管线的顶点格式决定写什么
+    // ==================================================================
+
+    /** 掩码第 0 位：这条管线要 {@code Normal}（法线）。 */
+    private static final int MASK_NORMAL = 0x1;
+
+    /** 掩码第 1 位：这条管线要 {@code LineWidth}（线宽）。 */
+    private static final int MASK_LINE_WIDTH = 0x2;
+
+    /**
+     * 读出这条管线的顶点格式里【有哪些元素】，交给写出函数按需填写。
+     *
+     * <h2>为什么不能手写布尔量</h2>
+     *
+     * <p>顶点格式是<b>管线</b>的属性，而管线有原版的、有 MaLiLib 的、以后还可能有别的；
+     * 谁在什么位置用了哪条管线，是会变的。手写「这条要不要写线宽」等于把管线的事实
+     * 抄一份到代码里，抄错一次就是启动即崩（缺元素）或画面错乱（多元素）。</p>
+     *
+     * <p>{@link RenderType#format()} 直接给出这条 RenderType 用的顶点格式，
+     * {@link VertexFormat#contains(VertexFormatElement)} 逐个元素问一遍即可 ——
+     * 换管线、换 MaLiLib 版本都不用改这里。</p>
+     */
+    private static int elementMask(RenderType type)
+    {
+        VertexFormat format = type.format();
+
+        if (format == null)
+        {
+            return 0;
+        }
+
+        int mask = 0;
+
+        if (format.contains(VertexFormatElement.NORMAL))
+        {
+            mask |= MASK_NORMAL;
+        }
+
+        if (format.contains(VertexFormatElement.LINE_WIDTH))
+        {
+            mask |= MASK_LINE_WIDTH;
+        }
+
+        return mask;
     }
 
     // ==================================================================
@@ -256,7 +336,7 @@ public final class BlockHighlightTestRenderer
 
     /** 半透明填充：单位立方体的 6 个面（相机相对坐标）。 */
     private static void writeFaces(VertexConsumer consumer, PoseStack.Pose pose, int color,
-            double ox, double oy, double oz)
+            int mask, double ox, double oy, double oz)
     {
         float x0 = (float) ox;
         float y0 = (float) oy;
@@ -266,35 +346,63 @@ public final class BlockHighlightTestRenderer
         float z1 = z0 + 1.0F;
 
         // 下 / 上
-        quad(consumer, pose, color, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1);
-        quad(consumer, pose, color, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0);
+        quad(consumer, pose, color, mask, 0.0F, -1.0F, 0.0F,
+                x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1);
+        quad(consumer, pose, color, mask, 0.0F, 1.0F, 0.0F,
+                x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0);
         // 北 / 南
-        quad(consumer, pose, color, x0, y0, z0, x0, y1, z0, x1, y1, z0, x1, y0, z0);
-        quad(consumer, pose, color, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1);
+        quad(consumer, pose, color, mask, 0.0F, 0.0F, -1.0F,
+                x0, y0, z0, x0, y1, z0, x1, y1, z0, x1, y0, z0);
+        quad(consumer, pose, color, mask, 0.0F, 0.0F, 1.0F,
+                x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1);
         // 西 / 东
-        quad(consumer, pose, color, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0);
-        quad(consumer, pose, color, x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1);
+        quad(consumer, pose, color, mask, -1.0F, 0.0F, 0.0F,
+                x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0);
+        quad(consumer, pose, color, mask, 1.0F, 0.0F, 0.0F,
+                x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1);
     }
 
-    private static void quad(VertexConsumer consumer, PoseStack.Pose pose, int color,
+    private static void quad(VertexConsumer consumer, PoseStack.Pose pose, int color, int mask,
+            float nx, float ny, float nz,
             float ax, float ay, float az, float bx, float by, float bz,
             float cx, float cy, float cz, float dx, float dy, float dz)
     {
-        consumer.addVertex(pose, ax, ay, az).setColor(color);
-        consumer.addVertex(pose, bx, by, bz).setColor(color);
-        consumer.addVertex(pose, cx, cy, cz).setColor(color);
-        consumer.addVertex(pose, dx, dy, dz).setColor(color);
+        vertex(consumer, pose, color, mask, LINE_WIDTH, nx, ny, nz, ax, ay, az);
+        vertex(consumer, pose, color, mask, LINE_WIDTH, nx, ny, nz, bx, by, bz);
+        vertex(consumer, pose, color, mask, LINE_WIDTH, nx, ny, nz, cx, cy, cz);
+        vertex(consumer, pose, color, mask, LINE_WIDTH, nx, ny, nz, dx, dy, dz);
+    }
+
+    /**
+     * 写一个顶点：颜色必写；法线与线宽<b>按管线的顶点格式要求</b>写。
+     *
+     * <p>少了任何一个「管线要求但没写」的元素，缓冲刷新时就会抛
+     * {@code IllegalStateException: Missing elements in vertex: ...} ——
+     * 那是最难查的一类崩，因为写顶点的地方和抛异常的地方隔了整整一帧。</p>
+     */
+    private static void vertex(VertexConsumer consumer, PoseStack.Pose pose, int color, int mask,
+            float lineWidth, float nx, float ny, float nz, float x, float y, float z)
+    {
+        VertexConsumer vertex = consumer.addVertex(pose, x, y, z).setColor(color);
+
+        if ((mask & MASK_NORMAL) != 0)
+        {
+            vertex = vertex.setNormal(pose, nx, ny, nz);
+        }
+
+        if ((mask & MASK_LINE_WIDTH) != 0)
+        {
+            vertex = vertex.setLineWidth(lineWidth);
+        }
     }
 
     /**
      * 描边：单位立方体的 12 条边。
      *
-     * @param withNormals {@code true} = 原版 {@code lines()} 的顶点格式
-     *                    （POSITION_COLOR_NORMAL，法线用边方向、带线宽）；
-     *                    {@code false} = MaLiLib 无深度管线的顶点格式（POSITION_COLOR）。
+     * @param mask 这条管线的顶点格式要求（见 {@link #elementMask}）
      */
     private static void writeEdges(VertexConsumer consumer, PoseStack.Pose pose, int color,
-            float lineWidth, boolean withNormals, double ox, double oy, double oz)
+            float lineWidth, int mask, double ox, double oy, double oz)
     {
         float x0 = (float) ox;
         float y0 = (float) oy;
@@ -303,32 +411,25 @@ public final class BlockHighlightTestRenderer
         float y1 = y0 + 1.0F;
         float z1 = z0 + 1.0F;
 
-        edge(consumer, pose, color, lineWidth, withNormals, x0, y0, z0, x1, y0, z0);
-        edge(consumer, pose, color, lineWidth, withNormals, x1, y0, z0, x1, y0, z1);
-        edge(consumer, pose, color, lineWidth, withNormals, x1, y0, z1, x0, y0, z1);
-        edge(consumer, pose, color, lineWidth, withNormals, x0, y0, z1, x0, y0, z0);
+        edge(consumer, pose, color, lineWidth, mask, x0, y0, z0, x1, y0, z0);
+        edge(consumer, pose, color, lineWidth, mask, x1, y0, z0, x1, y0, z1);
+        edge(consumer, pose, color, lineWidth, mask, x1, y0, z1, x0, y0, z1);
+        edge(consumer, pose, color, lineWidth, mask, x0, y0, z1, x0, y0, z0);
 
-        edge(consumer, pose, color, lineWidth, withNormals, x0, y1, z0, x1, y1, z0);
-        edge(consumer, pose, color, lineWidth, withNormals, x1, y1, z0, x1, y1, z1);
-        edge(consumer, pose, color, lineWidth, withNormals, x1, y1, z1, x0, y1, z1);
-        edge(consumer, pose, color, lineWidth, withNormals, x0, y1, z1, x0, y1, z0);
+        edge(consumer, pose, color, lineWidth, mask, x0, y1, z0, x1, y1, z0);
+        edge(consumer, pose, color, lineWidth, mask, x1, y1, z0, x1, y1, z1);
+        edge(consumer, pose, color, lineWidth, mask, x1, y1, z1, x0, y1, z1);
+        edge(consumer, pose, color, lineWidth, mask, x0, y1, z1, x0, y1, z0);
 
-        edge(consumer, pose, color, lineWidth, withNormals, x0, y0, z0, x0, y1, z0);
-        edge(consumer, pose, color, lineWidth, withNormals, x1, y0, z0, x1, y1, z0);
-        edge(consumer, pose, color, lineWidth, withNormals, x1, y0, z1, x1, y1, z1);
-        edge(consumer, pose, color, lineWidth, withNormals, x0, y0, z1, x0, y1, z1);
+        edge(consumer, pose, color, lineWidth, mask, x0, y0, z0, x0, y1, z0);
+        edge(consumer, pose, color, lineWidth, mask, x1, y0, z0, x1, y1, z0);
+        edge(consumer, pose, color, lineWidth, mask, x1, y0, z1, x1, y1, z1);
+        edge(consumer, pose, color, lineWidth, mask, x0, y0, z1, x0, y1, z1);
     }
 
     private static void edge(VertexConsumer consumer, PoseStack.Pose pose, int color, float lineWidth,
-            boolean withNormals, float ax, float ay, float az, float bx, float by, float bz)
+            int mask, float ax, float ay, float az, float bx, float by, float bz)
     {
-        if (withNormals == false)
-        {
-            consumer.addVertex(pose, ax, ay, az).setColor(color);
-            consumer.addVertex(pose, bx, by, bz).setColor(color);
-            return;
-        }
-
         // 法线 = 边方向（与工程里既有的线框写法一致：原版 lines() 的着色器用它把线段扩成四边形）
         float nx = bx - ax;
         float ny = by - ay;
@@ -342,7 +443,7 @@ public final class BlockHighlightTestRenderer
             nz /= length;
         }
 
-        consumer.addVertex(pose, ax, ay, az).setColor(color).setNormal(pose, nx, ny, nz).setLineWidth(lineWidth);
-        consumer.addVertex(pose, bx, by, bz).setColor(color).setNormal(pose, nx, ny, nz).setLineWidth(lineWidth);
+        vertex(consumer, pose, color, mask, lineWidth, nx, ny, nz, ax, ay, az);
+        vertex(consumer, pose, color, mask, lineWidth, nx, ny, nz, bx, by, bz);
     }
 }
