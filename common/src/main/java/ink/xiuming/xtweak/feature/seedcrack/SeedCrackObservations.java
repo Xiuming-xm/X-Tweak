@@ -25,10 +25,10 @@ public final class SeedCrackObservations
     /** 一条结构观测。 */
     public static final class StructureObservation
     {
-        /** 结构起始区块 X。 */
+        /** 结构起始片所在区块 X（= 放置区块）。 */
         public final int chunkX;
 
-        /** 结构起始区块 Z。 */
+        /** 结构起始片所在区块 Z（= 放置区块）。 */
         public final int chunkZ;
 
         /** 包围盒在 X 方向的区块跨度（1 = 单区块结构）。 */
@@ -37,18 +37,37 @@ public final class SeedCrackObservations
         /** 包围盒在 Z 方向的区块跨度。 */
         public final int sizeZ;
 
-        public StructureObservation(int chunkX, int chunkZ, int sizeX, int sizeZ)
+        /**
+         * 定位是否<b>精确</b>。
+         *
+         * <p>true = 区块坐标取自<b>起始片</b>（{@code DebugStructureInfo.Piece.isStart()}），
+         * 也就是服务器真正放置这个结构的那一格 ⇒ 可以直接当求解约束用。</p>
+         *
+         * <p>false = 只能拿到整体包围盒的最小角。对单区块结构（冰屋、沙漠金字塔…）
+         * 它仍落在放置区块附近（±1），但对村庄 / 古代城市这种会往四周长的结构，
+         * 最小角可能偏出好几格 ⇒ 这样的观测<b>不能</b>当约束用，只能当线索。</p>
+         */
+        public final boolean precise;
+
+        public StructureObservation(int chunkX, int chunkZ, int sizeX, int sizeZ, boolean precise)
         {
             this.chunkX = chunkX;
             this.chunkZ = chunkZ;
             this.sizeX = sizeX;
             this.sizeZ = sizeZ;
+            this.precise = precise;
+        }
+
+        public StructureObservation(int chunkX, int chunkZ, int sizeX, int sizeZ)
+        {
+            this(chunkX, chunkZ, sizeX, sizeZ, false);
         }
 
         @Override
         public String toString()
         {
-            return "(" + chunkX + ", " + chunkZ + ") " + sizeX + "x" + sizeZ;
+            return "(" + chunkX + ", " + chunkZ + ") " + sizeX + "x" + sizeZ
+                    + (precise ? "" : " [定位不精确]");
         }
     }
 
@@ -69,12 +88,56 @@ public final class SeedCrackObservations
     }
 
     /** 记录一条结构观测。 */
-    public static void addStructure(int chunkX, int chunkZ, int sizeX, int sizeZ)
+    public static void addStructure(int chunkX, int chunkZ, int sizeX, int sizeZ, boolean precise)
     {
         synchronized (STRUCTURES)
         {
-            STRUCTURES.add(new StructureObservation(chunkX, chunkZ, sizeX, sizeZ));
+            STRUCTURES.add(new StructureObservation(chunkX, chunkZ, sizeX, sizeZ, precise));
         }
+    }
+
+    /** 记录一条结构观测（定位不精确）。 */
+    public static void addStructure(int chunkX, int chunkZ, int sizeX, int sizeZ)
+    {
+        addStructure(chunkX, chunkZ, sizeX, sizeZ, false);
+    }
+
+    /** <b>可以当求解约束用</b>的观测（定位精确的）。 */
+    public static List<StructureObservation> preciseStructures()
+    {
+        List<StructureObservation> out = new ArrayList<>();
+
+        synchronized (STRUCTURES)
+        {
+            for (StructureObservation observation : STRUCTURES)
+            {
+                if (observation.precise)
+                {
+                    out.add(observation);
+                }
+            }
+        }
+
+        return out;
+    }
+
+    /** 定位不精确的观测条数（只能当线索，不能当约束）。 */
+    public static int impreciseCount()
+    {
+        int count = 0;
+
+        synchronized (STRUCTURES)
+        {
+            for (StructureObservation observation : STRUCTURES)
+            {
+                if (observation.precise == false)
+                {
+                    ++count;
+                }
+            }
+        }
+
+        return count;
     }
 
     /** 全部结构观测的快照。 */

@@ -459,12 +459,17 @@ public final class SeedCrackSolver
         return result;
     }
 
-    /** 某结构集类型可用的观测（尺寸不超过它的 spacing）。 */
+    /**
+     * 某结构集类型可用的观测（尺寸不超过它的 spacing，<b>且定位精确</b>）。
+     *
+     * <p><b>只收精确观测</b>：定位不精确的观测（只拿到整体包围盒的最小角）
+     * 对多区块结构会偏出好几格，拿它当约束会把真解筛掉。</p>
+     */
     private static List<SeedCrackObservations.StructureObservation> observationsFor(StructureSets.Type type)
     {
         List<SeedCrackObservations.StructureObservation> out = new ArrayList<>();
 
-        for (SeedCrackObservations.StructureObservation observation : SeedCrackObservations.structures())
+        for (SeedCrackObservations.StructureObservation observation : SeedCrackObservations.preciseStructures())
         {
             if (observation.sizeX <= type.spacing && observation.sizeZ <= type.spacing)
             {

@@ -290,6 +290,20 @@ public class PersonalConfig
                 "seedCrackCollectTerrain", true,
                 "采集地表 —— 记录地表方块种类分布，作为粗比对信号").apply("xtweak.config");
 
+        /** 采集矿物（统计每种矿的数量；客户端无法前向模拟矿位，只能当统计指纹用）。 */
+        public static final ConfigBoolean COLLECT_ORES = new ConfigBoolean(
+                "seedCrackCollectOres", false,
+                "采集矿物 —— 统计每种矿的数量分布[客户端拿不到服务端 worldgen 注册表，"
+                        + "无法前向模拟矿位，所以只能当统计指纹；默认关]").apply("xtweak.config");
+
+        /** 只统计裸露的矿物（过滤假矿插件）。 */
+        public static final ConfigBoolean ONLY_EXPOSED_ORES = new ConfigBoolean(
+                "seedCrackOnlyExposedOres", true,
+                "只计算裸露矿物 —— 只统计旁边就是空气的矿"
+                        + "[有些服务器用假矿插件把地里的真矿换成假的；"
+                        + "裸露的矿玩家本来就看得见，几乎不会被假矿插件动；默认开]")
+                .apply("xtweak.config");
+
         /** 采集末地柱基岩帽。 */
         public static final ConfigBoolean COLLECT_END_SPIKES = new ConfigBoolean(
                 "seedCrackCollectEndSpike", true,
@@ -382,7 +396,7 @@ public class PersonalConfig
 
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
                 COLLECT_STRUCTURES, COLLECT_BIOME, COLLECT_BEDROCK, COLLECT_TERRAIN,
-                COLLECT_END_SPIKES, AUTO_SOLVE, CURRENT_SEED,
+                COLLECT_ORES, ONLY_EXPOSED_ORES, COLLECT_END_SPIKES, AUTO_SOLVE, CURRENT_SEED,
                 AUTO_SUBSCRIBE, SEED, BUDGET_MS, SOLVE, CANCEL, VERIFY, STATUS, CLEAR);
 
         static

@@ -486,7 +486,10 @@ public final class SeedCrack
         StringBuilder out = new StringBuilder();
 
         out.append("服务器：").append(SeedCrackServer.currentKey()).append("；");
-        out.append("结构观测 ").append(SeedCrackObservations.structureCount()).append(" 条；");
+        out.append("结构观测 ").append(SeedCrackObservations.structureCount()).append(" 条")
+                .append("（可用的精确观测 ").append(SeedCrackObservations.preciseStructures().size())
+                .append(" 条，定位不精确 ").append(SeedCrackObservations.impreciseCount()).append(" 条）");
+        out.append("；");
         out.append("采集：").append(SeedCrackCollector.summary()).append("；");
         out.append("服务端种子值：")
                 .append(SeedCrackObservations.serverSeed() == null

@@ -57,6 +57,12 @@ public final class SeedCrackCollector
     /** 维度 → (区块 → 地表方块种类直方图摘要)。 */
     private static final Map<String, Map<Long, String>> TERRAIN = new LinkedHashMap<>();
 
+    /** 维度 → (矿种 → 数量)。 */
+    private static final Map<String, Map<String, Integer>> ORES = new LinkedHashMap<>();
+
+    /** 维度 → (矿种 → 数量，只统计裸露的)。 */
+    private static final Map<String, Map<String, Integer>> EXPOSED_ORES = new LinkedHashMap<>();
+
     /** 末地柱：基岩帽的 (x, y, z)。 */
     private static final List<int[]> END_SPIKES = new ArrayList<>();
 
@@ -73,6 +79,9 @@ public final class SeedCrackCollector
 
     /** tick 计数。 */
     private static int ticks;
+
+    /** 深层矿物扫描的层游标（每轮扫 32 层，轮转覆盖整列）。 */
+    private static int oreLayerCursor;
 
     private SeedCrackCollector()
     {
@@ -190,6 +199,19 @@ public final class SeedCrackCollector
             }
         }
 
+        // 矿物：深层扫描（每轮只扫 32 层，轮转覆盖整列）
+        if (PersonalConfig.SeedCrack.COLLECT_ORES.getBooleanValue())
+        {
+            int layerStart = oreLayerCursor;
+            oreLayerCursor = (oreLayerCursor + 32) % Math.max(32, maxY - minY);
+            int layerEnd = Math.min(maxY, layerStart + 32);
+
+            for (int y = layerStart; y < layerEnd; y++)
+            {
+                scanLayer(level, dimension, chunkX, chunkZ, y, false);
+            }
+        }
+
         // 末地柱：末地维度里 y>60 的基岩
         if (end && PersonalConfig.SeedCrack.COLLECT_END_SPIKES.getBooleanValue())
         {
@@ -239,6 +261,23 @@ public final class SeedCrackCollector
                     if (bedrock.size() < BEDROCK_LIMIT_PER_DIMENSION)
                     {
                         bedrock.merge(pos.asLong(), 1, Integer::sum);
+                    }
+                }
+                else if (isOre(id))
+                {
+                    // 矿物：分「全部」与「只算裸露」两份。
+                    //
+                    // 为什么要分开：有些服务器用**假矿插件**（反 X 射线）把地里的真矿换成
+                    // 假的 —— 统计全量会被污染。而**裸露**的矿（旁边就是空气）
+                    // 几乎不会被假矿插件动（玩家本来就看得见），所以只统计裸露的更可信。
+                    ORES.computeIfAbsent(dimension, d -> new LinkedHashMap<>())
+                            .merge(id, 1, Integer::sum);
+
+                    if (PersonalConfig.SeedCrack.ONLY_EXPOSED_ORES.getBooleanValue() == false
+                            || isExposed(level, pos))
+                    {
+                        EXPOSED_ORES.computeIfAbsent(dimension, d -> new LinkedHashMap<>())
+                                .merge(id, 1, Integer::sum);
                     }
                 }
                 else if (bedrockOnly == false)
@@ -294,6 +333,58 @@ public final class SeedCrackCollector
     // 查询
     // ------------------------------------------------------------------
 
+    /** 是否是「矿」方块（按 id 判定，覆盖原版与数据包加的矿）。 */
+    private static boolean isOre(String id)
+    {
+        return id.endsWith("_ore") || id.contains("_ore_") || id.endsWith("ore");
+    }
+
+    /**
+     * 这个方块<b>裸露</b>吗（六个面里至少有一个是空气/能透光的方块）。
+     *
+     * <p>用于过滤假矿插件：它们替换的是埋在地里、玩家看不见的矿，
+     * 而裸露的矿几乎不会被动。</p>
+     *
+     * <p>邻块所在区块没加载时一律当作「不裸露」（宁可少算，不要把看不见的算进来）。</p>
+     */
+    private static boolean isExposed(ClientLevel level, BlockPos pos)
+    {
+        int[] dx = { 1, -1, 0, 0, 0, 0 };
+        int[] dy = { 0, 0, 1, -1, 0, 0 };
+        int[] dz = { 0, 0, 0, 0, 1, -1 };
+
+        for (int i = 0; i < 6; i++)
+        {
+            BlockPos near = pos.offset(dx[i], dy[i], dz[i]);
+
+            if (level.getChunkSource().hasChunk(near.getX() >> 4, near.getZ() >> 4) == false)
+            {
+                continue;
+            }
+
+            BlockState state = level.getBlockState(near);
+
+            if (state != null && state.isAir())
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** 某维度的矿物统计（全部）。 */
+    public static Map<String, Integer> oresOf(String dimension)
+    {
+        return ORES.getOrDefault(dimension, Map.of());
+    }
+
+    /** 某维度的矿物统计（只算裸露的）。 */
+    public static Map<String, Integer> exposedOresOf(String dimension)
+    {
+        return EXPOSED_ORES.getOrDefault(dimension, Map.of());
+    }
+
     /** 某维度的基岩观测（位置 → 次数）。 */
     public static Map<Long, Integer> bedrockOf(String dimension)
     {
@@ -324,6 +415,8 @@ public final class SeedCrackCollector
         int bedrock = 0;
         int biome = 0;
         int terrain = 0;
+        int ores = 0;
+        int exposed = 0;
 
         for (Map<Long, Integer> map : BEDROCK.values())
         {
@@ -340,8 +433,18 @@ public final class SeedCrackCollector
             terrain += map.size();
         }
 
+        for (Map<String, Integer> map : ORES.values())
+        {
+            ores += map.values().stream().mapToInt(Integer::intValue).sum();
+        }
+
+        for (Map<String, Integer> map : EXPOSED_ORES.values())
+        {
+            exposed += map.values().stream().mapToInt(Integer::intValue).sum();
+        }
+
         return "基岩 " + bedrock + " / 群系 " + biome + " / 地表 " + terrain
-                + " / 末地柱 " + END_SPIKES.size();
+                + " / 矿物 " + ores + "（裸露 " + exposed + "） / 末地柱 " + END_SPIKES.size();
     }
 
     /** 清空全部采集数据（换服务器 / 玩家手动清空时调用）。 */
@@ -350,6 +453,9 @@ public final class SeedCrackCollector
         BEDROCK.clear();
         BIOME.clear();
         TERRAIN.clear();
+        ORES.clear();
+        EXPOSED_ORES.clear();
         END_SPIKES.clear();
+        oreLayerCursor = 0;
     }
 }

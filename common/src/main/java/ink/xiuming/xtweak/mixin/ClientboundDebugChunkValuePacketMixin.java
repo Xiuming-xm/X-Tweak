@@ -89,13 +89,43 @@ public abstract class ClientboundDebugChunkValuePacketMixin
                             continue;
                         }
 
-                        int chunkX = Math.floorDiv(box.minX(), 16);
-                        int chunkZ = Math.floorDiv(box.minZ(), 16);
                         int sizeX = (box.maxX() - box.minX() + 16) / 16;
                         int sizeZ = (box.maxZ() - box.minZ() + 16) / 16;
 
-                        SeedCrackObservations.addStructure(chunkX, chunkZ,
-                                Math.max(1, sizeX), Math.max(1, sizeZ));
+                        // 2026-10-22 关键修正：**用「起始片」定位放置区块**。
+                        //
+                        // 整体包围盒是所有 piece 的并集 —— 村庄 / 古代城市这类会往四周长，
+                        // 它的最小角可能偏出放置区块好几格 ⇒ 用它当约束必然解不出来。
+                        // 而 DebugStructureInfo.Piece 带 isStart() 标志，
+                        // 起始片就在服务器真正放置结构的那一格 ⇒ 精确。
+                        BoundingBox startBox = null;
+
+                        for (Object piece : info.pieces())
+                        {
+                            if (piece instanceof DebugStructureInfo.Piece p
+                                    && p.isStart()
+                                    && p.boundingBox() != null)
+                            {
+                                startBox = p.boundingBox();
+                                break;
+                            }
+                        }
+
+                        if (startBox != null)
+                        {
+                            SeedCrackObservations.addStructure(
+                                    Math.floorDiv(startBox.minX(), 16),
+                                    Math.floorDiv(startBox.minZ(), 16),
+                                    sizeX, sizeZ, true);
+                        }
+                        else
+                        {
+                            // 没有起始片（少数结构）⇒ 只能用整体包围盒，标记为「定位不精确」
+                            SeedCrackObservations.addStructure(
+                                    Math.floorDiv(box.minX(), 16),
+                                    Math.floorDiv(box.minZ(), 16),
+                                    sizeX, sizeZ, false);
+                        }
                     }
                 }
             }
