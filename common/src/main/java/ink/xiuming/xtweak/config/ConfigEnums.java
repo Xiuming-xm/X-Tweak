@@ -168,6 +168,66 @@ public class ConfigEnums
         }
     }
 
+    /**
+     * <b>「种子破解」扫描结构的方式</b>。
+     *
+     * <p>「全种类」：所有结构都参与方块识别；
+     * 「限制结构」：只识别用户自己列出来的那几种（更准、更省事）。</p>
+     */
+    public enum ScanStructureMode implements IConfigOptionListEntry
+    {
+        ALL("all", "全种类结构"),
+        LIMITED("limited", "限制结构（只认我列的那些）");
+
+        private final String value;
+        private final String displayName;
+
+        ScanStructureMode(String value, String displayName)
+        {
+            this.value = value;
+            this.displayName = displayName;
+        }
+
+        @Override
+        public String getStringValue()
+        {
+            return this.value;
+        }
+
+        @Override
+        public String getDisplayName()
+        {
+            return this.displayName;
+        }
+
+        @Override
+        public IConfigOptionListEntry cycle(boolean forward)
+        {
+            int id = this.ordinal();
+            int next = forward ? id + 1 : id - 1;
+            ScanStructureMode[] values = values();
+
+            if (next >= values.length) next = 0;
+            if (next < 0) next = values.length - 1;
+
+            return values[next];
+        }
+
+        @Override
+        public IConfigOptionListEntry fromString(String value)
+        {
+            for (ScanStructureMode mode : values())
+            {
+                if (mode.value.equals(value))
+                {
+                    return mode;
+                }
+            }
+
+            return this;
+        }
+    }
+
     public enum ModifierKey implements IConfigOptionListEntry
     {
         CONTROL("control", "xtweak.config.value.modifierKey.control"),

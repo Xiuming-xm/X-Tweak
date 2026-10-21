@@ -41,7 +41,26 @@ public enum ListEntryKind
     /** 物品注册名。 */
     ITEM,
     /** 方块注册名，或 '#' 开头的方块标签。 */
-    BLOCK_OR_TAG;
+    BLOCK_OR_TAG,
+    /**
+     * <b>结构集</b>（如 {@code minecraft:shipwrecks}）。
+     *
+     * <p>结构没有物品形态 ⇒ <b>不画图标</b>，只显示 id 和译名。</p>
+     */
+    STRUCTURE,
+    /**
+     * <b>实体类型</b>（如 {@code minecraft:zombie}）。
+     *
+     * <p>图标用<b>刷怪蛋</b>；没有刷怪蛋的实体（村民、盔甲架…）退回屏障方块。</p>
+     */
+    ENTITY,
+    /**
+     * <b>粒子效果</b>（如 {@code minecraft:flame}）。
+     *
+     * <p>粒子的贴图在 {@code textures/particle/&lt;名字&gt;.png}，
+     * 不是物品 ⇒ 走「原始贴图」绘制路径。</p>
+     */
+    PARTICLE;
 
     /** 懒建的「全部合法 id」缓存（按字符串排序，保证候选顺序稳定可复现）。 */
     private List<String> idCache;
@@ -92,6 +111,21 @@ public enum ListEntryKind
             return item(id) != null ? id.toString() : null;
         }
 
+        if (this == ENTITY)
+        {
+            return BuiltInRegistries.ENTITY_TYPE.getOptional(id).isPresent() ? id.toString() : null;
+        }
+
+        if (this == PARTICLE)
+        {
+            return BuiltInRegistries.PARTICLE_TYPE.getOptional(id).isPresent() ? id.toString() : null;
+        }
+
+        if (this == STRUCTURE)
+        {
+            return structure(id) != null ? id.toString() : null;
+        }
+
         return block(id) != null ? id.toString() : null;
     }
 
@@ -115,7 +149,27 @@ public enum ListEntryKind
             return false;
         }
 
-        return this == ITEM ? item(parsed) != null : block(parsed) != null;
+        if (this == ITEM)
+        {
+            return item(parsed) != null;
+        }
+
+        if (this == ENTITY)
+        {
+            return BuiltInRegistries.ENTITY_TYPE.getOptional(parsed).isPresent();
+        }
+
+        if (this == PARTICLE)
+        {
+            return BuiltInRegistries.PARTICLE_TYPE.getOptional(parsed).isPresent();
+        }
+
+        if (this == STRUCTURE)
+        {
+            return structure(parsed) != null;
+        }
+
+        return block(parsed) != null;
     }
 
     /**
@@ -148,6 +202,24 @@ public enum ListEntryKind
                 {
                     return resolved.getName().getString();
                 }
+            }
+            else if (this == ENTITY)
+            {
+                // 实体类型的译名键是「entity.minecraft.zombie」这种
+                return net.minecraft.network.chat.Component
+                        .translatable("entity." + parsed.toString()).getString();
+            }
+            else if (this == PARTICLE)
+            {
+                // 粒子的译名键是「particle.minecraft.flame」这种
+                return net.minecraft.network.chat.Component
+                        .translatable("particle." + parsed.toString()).getString();
+            }
+            else if (this == STRUCTURE)
+            {
+                // 结构：显示 id + 译名（结构没有物品形态，只有译名可看）
+                String translated = structureName(parsed);
+                return translated == null ? id : id + "（" + translated + "）";
             }
             else
             {
@@ -184,30 +256,75 @@ public enum ListEntryKind
 
         Identifier parsed = Identifier.tryParse(id);
 
-        if (parsed != null)
+        if (parsed == null)
         {
-            if (this == ITEM)
-            {
-                Item resolved = item(parsed);
+            return Items.BARRIER.getDefaultInstance();
+        }
 
-                if (resolved != null)
-                {
-                    return resolved.getDefaultInstance();
-                }
+        if (this == STRUCTURE)
+        {
+            // 结构没有贴图 ⇒ 空图标（界面上不画，只显示 id 和译名）
+            return ItemStack.EMPTY;
+        }
+
+        if (this == PARTICLE)
+        {
+            // 粒子走原始贴图绘制（见 iconTexture），这里给个空图标
+            return ItemStack.EMPTY;
+        }
+
+        if (this == ENTITY)
+        {
+            // 刷怪蛋当图标；没有刷怪蛋的实体退回屏障
+            Identifier egg = Identifier.withDefaultNamespace(parsed.getPath() + "_spawn_egg");
+            Item spawnEgg = item(egg);
+
+            return spawnEgg == null ? Items.BARRIER.getDefaultInstance() : spawnEgg.getDefaultInstance();
+        }
+
+        if (this == ITEM)
+        {
+            Item resolved = item(parsed);
+
+            if (resolved != null)
+            {
+                return resolved.getDefaultInstance();
             }
-            else
-            {
-                Block resolved = block(parsed);
+        }
+        else
+        {
+            Block resolved = block(parsed);
 
-                if (resolved != null)
-                {
-                    Item asItem = resolved.asItem();
-                    return asItem == Items.AIR ? Items.BARRIER.getDefaultInstance() : asItem.getDefaultInstance();
-                }
+            if (resolved != null)
+            {
+                Item asItem = resolved.asItem();
+                return asItem == Items.AIR ? Items.BARRIER.getDefaultInstance() : asItem.getDefaultInstance();
             }
         }
 
         return Items.BARRIER.getDefaultInstance();
+    }
+
+    /**
+     * 条目的<b>原始贴图</b>（只有粒子用得上：{@code textures/particle/&lt;名字&gt;.png}）。
+     *
+     * @return 贴图路径；这个条目没有贴图时返回 {@code null}
+     */
+    public Identifier iconTexture(String id)
+    {
+        if (this != PARTICLE || id == null || id.isEmpty())
+        {
+            return null;
+        }
+
+        Identifier parsed = Identifier.tryParse(id);
+
+        if (parsed == null)
+        {
+            return null;
+        }
+
+        return Identifier.withDefaultNamespace("textures/particle/" + parsed.getPath() + ".png");
     }
 
     /**
@@ -277,6 +394,27 @@ public enum ListEntryKind
                 ids.add(id.toString());
             }
         }
+        else if (this == ENTITY)
+        {
+            for (Identifier id : BuiltInRegistries.ENTITY_TYPE.keySet())
+            {
+                ids.add(id.toString());
+            }
+        }
+        else if (this == PARTICLE)
+        {
+            for (Identifier id : BuiltInRegistries.PARTICLE_TYPE.keySet())
+            {
+                ids.add(id.toString());
+            }
+        }
+        else if (this == STRUCTURE)
+        {
+            for (String id : structureIds())
+            {
+                ids.add(id);
+            }
+        }
         else
         {
             for (Identifier id : BuiltInRegistries.BLOCK.keySet())
@@ -289,5 +427,60 @@ public enum ListEntryKind
         this.idCache = ids;
 
         return ids;
+    }
+
+    /** 全部结构集 id（{@code minecraft:shipwrecks} 这种）。 */
+    private static List<String> structureIds()
+    {
+        List<String> out = new ArrayList<>();
+
+        try
+        {
+            for (ink.xiuming.xtweak.feature.seedcrack.StructureSets.Type type
+                    : ink.xiuming.xtweak.feature.seedcrack.StructureSets.all())
+            {
+                out.add(Identifier.withDefaultNamespace(type.id).toString());
+            }
+        }
+        catch (RuntimeException | LinkageError ignored)
+        {
+            // 结构集读不到就当没有
+        }
+
+        return out;
+    }
+
+    /** 查一个结构集 id 是否存在。 */
+    private static Object structure(Identifier id)
+    {
+        try
+        {
+            return ink.xiuming.xtweak.feature.seedcrack.StructureSets.byId(id.getPath());
+        }
+        catch (RuntimeException | LinkageError ignored)
+        {
+            return null;
+        }
+    }
+
+    /** 结构的译名（结构集 id → 结构 id → 游戏内译名）。 */
+    private static String structureName(Identifier id)
+    {
+        try
+        {
+            var type = ink.xiuming.xtweak.feature.seedcrack.StructureSets.byId(id.getPath());
+
+            if (type == null)
+            {
+                return null;
+            }
+
+            return net.minecraft.network.chat.Component
+                    .translatable("structure.minecraft." + type.structure).getString();
+        }
+        catch (RuntimeException | LinkageError ignored)
+        {
+            return null;
+        }
     }
 }

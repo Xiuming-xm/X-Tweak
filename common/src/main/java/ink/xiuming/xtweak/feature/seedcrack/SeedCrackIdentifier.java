@@ -142,13 +142,64 @@ public final class SeedCrackIdentifier
         }
     }
 
+    /** 每个方块出现在多少种结构里（辨识度判据）。 */
+    private static volatile Map<String, Integer> seen;
+
+    /** 统计每个方块出现在多少种结构里。 */
+    private static Map<String, Integer> seenCounts()
+    {
+        Map<String, Integer> local = seen;
+
+        if (local != null)
+        {
+            return local;
+        }
+
+        synchronized (SeedCrackIdentifier.class)
+        {
+            if (seen != null)
+            {
+                return seen;
+            }
+
+            local = new HashMap<>();
+
+            for (Map<String, Double> map : tables().values())
+            {
+                for (String block : map.keySet())
+                {
+                    local.merge(block, 1, Integer::sum);
+                }
+            }
+
+            seen = local;
+
+            return local;
+        }
+    }
+
+    /** 某个方块出现在多少种结构里。 */
+    private static int seenCount(String block)
+    {
+        return seenCounts().getOrDefault(block, 1);
+    }
+
+    /**
+     * 用观测到的方块直方图判定结构类型（不限候选类型）。
+     */
+    public static Result identify(Map<String, Integer> histogram)
+    {
+        return identify(histogram, null);
+    }
+
     /**
      * 用观测到的方块直方图判定结构类型。
      *
-     * @param histogram 方块 id → 出现次数
+     * @param histogram    方块 id → 出现次数
+     * @param allowedTypes 允许的类型（通常是「群系允许的类型」）；{@code null} = 不限
      * @return 识别结果
      */
-    public static Result identify(Map<String, Integer> histogram)
+    public static Result identify(Map<String, Integer> histogram, java.util.Collection<String> allowedTypes)
     {
         Map<String, Map<String, Double>> local = tables();
 
@@ -157,26 +208,55 @@ public final class SeedCrackIdentifier
             return new Result(null, 0.0D, 0, 0);
         }
 
+        // ⚠ 2026-10-22 修「海洋里认出村庄」：只有**有辨识度**的方块才算数。
+        //
+        // 之前是「命中方块权重求和」⇒ 村庄的调色板有 164 种方块（jigsaw 结构由很多
+        // piece 拼成），里面还混着 dirt/grass/cobblestone 这类到处都是的方块
+        // ⇒ 任何场景它都能拿高分 ⇒ 海洋里也认成村庄。
+        //
+        // 现在：① 只算「出现在少数几种结构里」的方块（terrain 类的直接不算）；
+        //       ② 只在「群系允许的类型」里挑（海洋 ⇒ 只可能是沉船/海底废墟/海底神殿…）。
+        int distinctLimit = Math.max(2, local.size() / 4);
         List<String> ranked = new ArrayList<>();
         List<Double> scores = new ArrayList<>();
 
         for (Map.Entry<String, Map<String, Double>> entry : local.entrySet())
         {
+            if (allowedTypes != null && allowedTypes.isEmpty() == false
+                    && allowedTypes.contains(entry.getKey()) == false)
+            {
+                continue;
+            }
+
             double score = 0.0D;
 
             for (Map.Entry<String, Double> block : entry.getValue().entrySet())
             {
                 Integer count = histogram.get(block.getKey());
 
-                if (count != null && count > 0)
+                if (count == null || count <= 0)
                 {
-                    // 同一种方块出现多次不重复加分（只看「有没有」）
-                    score += block.getValue();
+                    continue;
                 }
+
+                int seen = seenCount(block.getKey());
+
+                if (seen > distinctLimit)
+                {
+                    // 这个方块太常见了（好几个结构都有）⇒ 没有辨识度，不计分
+                    continue;
+                }
+
+                score += block.getValue();
             }
 
             ranked.add(entry.getKey());
             scores.add(score);
+        }
+
+        if (ranked.isEmpty())
+        {
+            return new Result(null, 0.0D, histogram.size(), countAll(histogram));
         }
 
         int best = 0;

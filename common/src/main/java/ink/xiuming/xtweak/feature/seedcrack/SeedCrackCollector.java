@@ -464,7 +464,7 @@ public final class SeedCrackCollector
                 }
             }
 
-            SeedCrackIdentifier.Result result = SeedCrackIdentifier.identify(histogram);
+            SeedCrackIdentifier.Result result = SeedCrackIdentifier.identify(histogram, allowedTypes(observation));
 
             if (result.typeId != null)
             {
@@ -474,6 +474,43 @@ public final class SeedCrackCollector
         }
 
         return identified;
+    }
+
+    /**
+     * 这条观测允许参与识别的类型 id 列表。
+     *
+     * <p>三个限制取交集：①「扫描结构方式」限定的类型；② 群系允许的类型；
+     * ③ 群系未知时不限（交给方块指纹自己判）。</p>
+     */
+    private static java.util.List<String> allowedTypes(
+            SeedCrackObservations.StructureObservation observation)
+    {
+        java.util.List<String> scan = StructureSets.scanAllowedTypeIds();
+        java.util.List<String> biome = StructureSets.typeIdsForBiome(observation.biome);
+
+        if (scan.isEmpty() && biome.isEmpty())
+        {
+            return null;
+        }
+
+        java.util.List<String> out = new java.util.ArrayList<>();
+
+        for (StructureSets.Type type : StructureSets.solvable())
+        {
+            if (scan.isEmpty() == false && scan.contains(type.id) == false)
+            {
+                continue;
+            }
+
+            if (biome.isEmpty() == false && biome.contains(type.id) == false)
+            {
+                continue;
+            }
+
+            out.add(type.id);
+        }
+
+        return out;
     }
 
     /** 末地柱基岩帽。 */

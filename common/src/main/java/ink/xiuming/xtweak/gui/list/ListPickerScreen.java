@@ -65,7 +65,7 @@ public class ListPickerScreen extends GuiBase
     private static final int SCROLLBAR_TRACK = 0x40000000;
 
     /** 表里的一行：id、游戏内名字、图标、预先拼好的小写搜索串。 */
-    private record Entry(String id, String name, ItemStack icon, String search)
+    private record Entry(String id, String name, ItemStack icon, Identifier texture, String search)
     {
     }
 
@@ -110,6 +110,37 @@ public class ListPickerScreen extends GuiBase
                 }
             }
         }
+        else if (this.config.getKind() == ListEntryKind.ENTITY)
+        {
+            // 实体：图标用刷怪蛋，没有刷怪蛋的退回屏障
+            for (Identifier id : BuiltInRegistries.ENTITY_TYPE.keySet())
+            {
+                String key = id.toString();
+                this.addEntry(key, this.config.getKind().displayName(key),
+                        this.config.getKind().icon(key), null);
+            }
+        }
+        else if (this.config.getKind() == ListEntryKind.PARTICLE)
+        {
+            // 粒子：贴图在 textures/particle/<名字>.png
+            for (Identifier id : BuiltInRegistries.PARTICLE_TYPE.keySet())
+            {
+                String key = id.toString();
+                this.addEntry(key, this.config.getKind().displayName(key),
+                        this.config.getKind().icon(key), this.config.getKind().iconTexture(key));
+            }
+        }
+        else if (this.config.getKind() == ListEntryKind.STRUCTURE)
+        {
+            // 结构：没有贴图 ⇒ 空图标，列表里显示 id + 译名
+            for (ink.xiuming.xtweak.feature.seedcrack.StructureSets.Type type
+                    : ink.xiuming.xtweak.feature.seedcrack.StructureSets.all())
+            {
+                String key = Identifier.withDefaultNamespace(type.id).toString();
+                this.addEntry(key, this.config.getKind().displayName(key),
+                        this.config.getKind().icon(key), null);
+            }
+        }
         else
         {
             for (Block block : BuiltInRegistries.BLOCK)
@@ -137,8 +168,18 @@ public class ListPickerScreen extends GuiBase
 
     private void addEntry(String id, String name, ItemStack icon)
     {
+        this.addEntry(id, name, icon, null);
+    }
+
+    /**
+     * 加一行。
+     *
+     * @param texture 原始贴图（粒子用；{@code null} = 用物品图标）
+     */
+    private void addEntry(String id, String name, ItemStack icon, Identifier texture)
+    {
         String search = (id + " " + name).toLowerCase(Locale.ROOT);
-        this.all.add(new Entry(id, name, icon, search));
+        this.all.add(new Entry(id, name, icon, texture, search));
     }
 
     private void applyFilter(String text)
@@ -245,7 +286,17 @@ public class ListPickerScreen extends GuiBase
                 ctx.fill(this.listX, rowY, contentRight, rowY + ROW_HEIGHT, ROW_HOVER);
             }
 
-            ctx.renderItem(entry.icon, this.listX + 2, rowY + 2);
+            if (entry.texture != null)
+            {
+                // 粒子：画原始贴图（textures/particle/<名字>.png）
+                ctx.getGuiGraphics().blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+                        entry.texture, this.listX + 2, rowY + 2, 0.0F, 0.0F,
+                        ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE, 0xFFFFFFFF);
+            }
+            else if (entry.icon != null && entry.icon.isEmpty() == false)
+            {
+                ctx.renderItem(entry.icon, this.listX + 2, rowY + 2);
+            }
 
             boolean already = this.config.getStrings().contains(entry.id);
             int textX = this.listX + 22;

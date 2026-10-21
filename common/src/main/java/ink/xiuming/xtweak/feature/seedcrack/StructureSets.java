@@ -337,6 +337,80 @@ public final class StructureSets
         }
     }
 
+    /**
+     * 某个群系允许出现的结构集 id 列表（<b>原版权威判据</b>：
+     * 结构 JSON 的 {@code biomes} 字段指向 {@code has_structure/xxx} 标签）。
+     *
+     * @param biome 群系 id（{@code null} = 未知 ⇒ 返回空列表 = 不做限制）
+     */
+    public static java.util.List<String> typeIdsForBiome(String biome)
+    {
+        java.util.List<String> out = new java.util.ArrayList<>();
+
+        if (biome == null || biome.isEmpty())
+        {
+            return out;
+        }
+
+        for (Type type : solvable())
+        {
+            if (type.allowsBiome(biome))
+            {
+                out.add(type.id);
+            }
+        }
+
+        return out;
+    }
+
+    /**
+     * 「扫描结构方式」限定的类型 id 列表。
+     *
+     * <p>模式「全种类」⇒ 空列表（= 不限制）；模式「限制结构」⇒ 用户在配置里填的那些。</p>
+     */
+    public static java.util.List<String> scanAllowedTypeIds()
+    {
+        java.util.List<String> out = new java.util.ArrayList<>();
+
+        try
+        {
+            if (ink.xiuming.xtweak.config.ConfigEnums.ScanStructureMode.LIMITED
+                    .getStringValue().equals(ink.xiuming.xtweak.config.PersonalConfig.SeedCrack
+                            .SCAN_MODE.getStringValue()) == false)
+            {
+                return out;
+            }
+
+            String raw = ink.xiuming.xtweak.config.PersonalConfig.SeedCrack.SCAN_TYPES.getStringValue();
+
+            if (raw == null || raw.isEmpty())
+            {
+                return out;
+            }
+
+            for (String part : raw.split("[,;，；\\s]+"))
+            {
+                String id = part.trim();
+
+                if (id.isEmpty())
+                {
+                    continue;
+                }
+
+                if (byId(id) != null)
+                {
+                    out.add(id);
+                }
+            }
+        }
+        catch (RuntimeException | LinkageError ignored)
+        {
+            // 配置读不到就当不限制
+        }
+
+        return out;
+    }
+
     /** 可用于 {@code nextInt} 约束求解的类型。 */
     public static Iterable<Type> solvable()
     {

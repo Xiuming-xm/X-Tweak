@@ -331,6 +331,26 @@ public class PersonalConfig
                         + "「自动判断」靠群系+尺寸猜，可能猜错")
                 .apply("xtweak.config");
 
+        /**
+         * <b>扫描结构方式</b>：全种类 / 只认用户指定的那几种。
+         */
+        public static final ConfigOptionList SCAN_MODE = new ConfigOptionList(
+                "seedCrackScanMode", ConfigEnums.ScanStructureMode.ALL,
+                "扫描结构方式——「全种类」所有结构都参与方块识别；"
+                        + "「限制结构」只认下面列出来的那几种（更准）")
+                .apply("xtweak.config");
+
+        /**
+         * <b>要扫描的结构类型</b>（配合「限制结构」模式用）。
+         *
+         * <p>填结构集 id，逗号分隔，例如：{@code shipwrecks, villages, desert_pyramids}。
+         * 可选值见「目标结构」下拉里的那些（villages / shipwrecks / igloos / …）。</p>
+         */
+        public static final ConfigString SCAN_TYPES = new ConfigString(
+                "seedCrackScanTypes", "shipwrecks",
+                "要扫描的结构类型（结构集 id，逗号分隔）—— 只在「限制结构」模式下生效")
+                .apply("xtweak.config");
+
         // ------------------------------------------------------------------
         // 结果显示
         // ------------------------------------------------------------------
@@ -412,7 +432,8 @@ public class PersonalConfig
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
                 COLLECT_STRUCTURES, COLLECT_BIOME, COLLECT_BEDROCK, COLLECT_TERRAIN,
                 COLLECT_ORES, ONLY_EXPOSED_ORES, COLLECT_END_SPIKES, AUTO_SOLVE, CURRENT_SEED,
-                AUTO_SUBSCRIBE, SEED, BUDGET_MS, STRUCTURE_TYPE, SOLVE, CANCEL, VERIFY, STATUS, CLEAR);
+                AUTO_SUBSCRIBE, SEED, BUDGET_MS, STRUCTURE_TYPE, SCAN_MODE, SCAN_TYPES,
+                SOLVE, CANCEL, VERIFY, STATUS, CLEAR);
 
         static
         {
