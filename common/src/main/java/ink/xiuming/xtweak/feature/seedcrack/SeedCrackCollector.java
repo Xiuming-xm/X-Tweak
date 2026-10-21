@@ -195,6 +195,8 @@ public final class SeedCrackCollector
 
                     BIOME.computeIfAbsent(dimension, d -> new LinkedHashMap<>())
                             .put(pos.asLong(), id);
+
+                    trim(BIOME.get(dimension));
                 }
             }
         }
@@ -292,6 +294,35 @@ public final class SeedCrackCollector
         }
 
         histogram.put(chunkKey, summary.toString());
+        trim(histogram);
+    }
+
+    /**
+     * <b>每个维度最多保留多少条采集记录</b>。
+     *
+     * <p>⚠ 2026-10-22 加：采集是「每秒 21 条、只增不减」的，跑图几小时会攒到
+     * 几十 MB（每条一个 LinkedHashMap 节点 + 一个新建的 String）。
+     * 这些数据只是「粗比对」用的统计量，不是要长期保存的观测 ⇒ 超出就丢最旧的。</p>
+     */
+    private static final int MAX_ENTRIES_PER_DIMENSION = 20000;
+
+    /**
+     * 超出上限时丢最旧的（{@code LinkedHashMap} 保持插入顺序 ⇒ 第一个键就是最旧的）。
+     */
+    private static <V> void trim(Map<Long, V> map)
+    {
+        while (map.size() > MAX_ENTRIES_PER_DIMENSION)
+        {
+            java.util.Iterator<Long> iterator = map.keySet().iterator();
+
+            if (iterator.hasNext() == false)
+            {
+                return;
+            }
+
+            iterator.next();
+            iterator.remove();
+        }
     }
 
     /** 末地柱基岩帽。 */

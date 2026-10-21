@@ -33,7 +33,7 @@ public abstract class ProtocolErrorConnectionMixin
         }
         catch (Throwable throwable)
         {
-            if (!ProtocolErrorGuard.isEnabled())
+            if (!ProtocolErrorGuard.isEnabled() || ProtocolErrorGuard.isRescheduleSignal(throwable))
             {
                 throw rethrow(throwable);
             }
