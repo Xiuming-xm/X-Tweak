@@ -23,6 +23,14 @@ import ink.xiuming.xtweak.config.FeatureCategories;
  */
 public enum ConfigGuiTab
 {
+    /**
+     * 通用页（2026-10-21 新增）。
+     *
+     * <p>放「不属于任何单个功能、多个功能共用」的项 —— 目前只有「高亮方式」
+     * （范围填充 / 容器填充 / 活塞破坏 / 睡眠怪物这四类高亮框的颜色、粗细、
+     * 是否穿透渲染、是否渲染面）。排在最前。</p>
+     */
+    GENERAL(FeatureCategories.Category.GENERAL),
     AUTO(FeatureCategories.Category.AUTO),
     MOVEMENT(FeatureCategories.Category.MOVEMENT),
     DISPLAY(FeatureCategories.Category.DISPLAY),

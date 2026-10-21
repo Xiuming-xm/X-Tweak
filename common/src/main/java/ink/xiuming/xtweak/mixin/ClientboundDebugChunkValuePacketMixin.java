@@ -54,6 +54,13 @@ public abstract class ClientboundDebugChunkValuePacketMixin
     {
         try
         {
+            // 采集开关：关掉结构采集时直接不记（省内存、少写盘）
+            if (ink.xiuming.xtweak.config.PersonalConfig.SeedCrack.COLLECT_STRUCTURES
+                    .getBooleanValue() == false)
+            {
+                return;
+            }
+
             ClientboundDebugChunkValuePacket self = (ClientboundDebugChunkValuePacket) (Object) this;
             DebugSubscription.Update<?> update = self.update();
 

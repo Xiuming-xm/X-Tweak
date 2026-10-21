@@ -131,7 +131,7 @@ public final class SeedCrackMath
         return value;
     }
 
-    /** 「{@code nextInt(bound) == value}」对 {@code next(31)} 的<b>取值上界</b>（不含，2 的幂时有效）。 */
+    /** 「{@code nextInt(bound) == value}」对 {@code next(31)} 的<b>取值上界</b>（不含）。 */
     public static long nextIntUpperBound(int value, int bound)
     {
         if (isPowerOfTwo(bound))
@@ -139,7 +139,11 @@ public final class SeedCrackMath
             return ((long) (value + 1) * 2147483648L + bound - 1L) / bound;
         }
 
-        return value + 1L;
+        // 非 2 的幂时约束是「n31 % bound == value」，
+        // 即 n31 ∈ {value, value+bound, value+2*bound, …}，一直到 2^31。
+        // ⚠ 2026-10-22 修：这里原来返回 value+1，导致内层枚举只跑 1 个候选
+        //   （整轮求解 22ms 就结束、候选恒为 0）。
+        return 2147483648L;
     }
 
     /** 「{@code nextInt(bound) == value}」时 {@code next(31)} 的步长（非 2 的幂时为 bound，2 的幂时为 1）。 */

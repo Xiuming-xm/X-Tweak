@@ -263,6 +263,65 @@ public class PersonalConfig
      */
     public static class SeedCrack
     {
+        // ------------------------------------------------------------------
+        // 采集通道（分别开关）
+        // ------------------------------------------------------------------
+
+        /** 采集结构位置（调试订阅通道）。 */
+        public static final ConfigBoolean COLLECT_STRUCTURES = new ConfigBoolean(
+                "seedCrackCollectStructures", true,
+                "采集结构位置 —— 通过免权限的调试订阅拿到结构包围盒"
+                        + "[结构通道的主要原料]").apply("xtweak.config");
+
+        /** 采集群系。 */
+        public static final ConfigBoolean COLLECT_BIOME = new ConfigBoolean(
+                "seedCrackCollectBiome", true,
+                "采集群系 —— 群系噪声由完整 64 位种子驱动，是很便宜的前向过滤器")
+                .apply("xtweak.config");
+
+        /** 采集基岩。 */
+        public static final ConfigBoolean COLLECT_BEDROCK = new ConfigBoolean(
+                "seedCrackCollectBedrock", true,
+                "采集基岩 —— 下界地板/天花板基岩图案依赖世界种子，"
+                        + "是 SeedGuard 类防御没堵上的洞").apply("xtweak.config");
+
+        /** 采集地表（地物）分布。 */
+        public static final ConfigBoolean COLLECT_TERRAIN = new ConfigBoolean(
+                "seedCrackCollectTerrain", true,
+                "采集地表 —— 记录地表方块种类分布，作为粗比对信号").apply("xtweak.config");
+
+        /** 采集末地柱基岩帽。 */
+        public static final ConfigBoolean COLLECT_END_SPIKES = new ConfigBoolean(
+                "seedCrackCollectEndSpike", true,
+                "采集末地柱 —— 末地基岩帽的排列由种子决定（16 位信息量），"
+                        + "进末地后自动采集").apply("xtweak.config");
+
+        /** 是否自动开始求解。 */
+        public static final ConfigBoolean AUTO_SOLVE = new ConfigBoolean(
+                "seedCrackAutoSolve", true,
+                "自动求解 —— 采到足够观测后自动在后台跑一次求解，"
+                        + "有结果就写进「当前服务器种子」并记进文件").apply("xtweak.config");
+
+        // ------------------------------------------------------------------
+        // 结果显示
+        // ------------------------------------------------------------------
+
+        /**
+         * <b>当前服务器的种子</b> —— 程序写入、界面上只读（置灰）。
+         *
+         * <p>多服务器时这里显示的是<b>当前正在连接/最后连接的</b>那个服务器的种子；
+         * 每个服务器的完整记录在 {@code <版本根>/xtweak/seedcrack/<地址>.txt}。</p>
+         */
+        public static final ConfigString CURRENT_SEED = new ConfigString(
+                "seedCrackCurrentSeed", "",
+                "当前服务器种子 —— 由本模组自动填入（只读）；"
+                        + "完整记录在 <版本根>/xtweak/seedcrack/ 下按服务器地址分文件保存")
+                .apply("xtweak.config");
+
+        // ------------------------------------------------------------------
+        // 原有
+        // ------------------------------------------------------------------
+
         /** 是否自动向服务端请求「结构调试数据」订阅（免权限的结构位置通道）。 */
         public static final ConfigBoolean AUTO_SUBSCRIBE = new ConfigBoolean(
                 "seedCrackAutoSubscribe", true,
@@ -311,8 +370,24 @@ public class PersonalConfig
                         fi.dy.masa.malilib.hotkeys.KeyAction.PRESS, false, false, false, true),
                 "打印状态 —— 观测条数、服务端种子值、是否在跑、上次结果").apply("xtweak.config");
 
+        /** 清空当前服务器的记录。 */
+        public static final ConfigHotkey CLEAR = new ConfigHotkey(
+                "seedCrackClear", "",
+                KeybindSettings.create(KeybindSettings.Context.ANY,
+                        fi.dy.masa.malilib.hotkeys.KeyAction.PRESS, false, false, false, true),
+                "清空当前服务器记录 —— 删掉本服务器已采集的观测与已记录的种子，重新采集重新算")
+                .apply("xtweak.config");
+
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
-                AUTO_SUBSCRIBE, SEED, BUDGET_MS, SOLVE, CANCEL, VERIFY, STATUS);
+                COLLECT_STRUCTURES, COLLECT_BIOME, COLLECT_BEDROCK, COLLECT_TERRAIN,
+                COLLECT_END_SPIKES, AUTO_SOLVE, CURRENT_SEED,
+                AUTO_SUBSCRIBE, SEED, BUDGET_MS, SOLVE, CANCEL, VERIFY, STATUS, CLEAR);
+
+        static
+        {
+            // 「当前服务器种子」是**只读显示项**：值由本模组写入，界面上置灰不可编辑。
+            ConfigAvailability.register(CURRENT_SEED, () -> false);
+        }
     }
 
     /**

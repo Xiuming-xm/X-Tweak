@@ -15,33 +15,31 @@ import net.minecraft.network.protocol.game.ServerboundDebugSubscriptionRequestPa
 import net.minecraft.util.debug.DebugSubscriptions;
 
 /**
- * <b>种子破解</b> —— 门面：开关、订阅、求解调度、状态与提示。
+ * <b>种子破解</b> —— 门面：开关、订阅、采集、求解调度、结果与持久化。
  *
- * <h2>它能做什么 / 不能做什么</h2>
+ * <h2>它现在的工作方式（打开开关之后全自动）</h2>
  *
- * <table border="1">
- *   <caption>能力矩阵（诚实版）</caption>
- *   <tr><th>能力</th><th>状态</th></tr>
- *   <tr><td>采集结构位置（DebugSubscription）</td><td>✅ 已实现</td></tr>
- *   <tr><td>采集服务端下发的种子值</td><td>✅ 已实现</td></tr>
- *   <tr><td>给定种子 → 预测结构位置 → 与观测比对</td><td>✅ 已实现（常数级，立刻出结果）</td></tr>
- *   <tr><td>给定种子 → 反推各结构集的 salt</td><td>✅ 已实现（常数级）</td></tr>
- *   <tr><td>48 位候选 → 64 位（种子值终审）</td><td>✅ 已实现（2^16 枚举）</td></tr>
- *   <tr><td>结构观测 → 48 位候选（从零反推世界种子）</td>
- *       <td>⚠ 已实现为<b>纯暴力</b>，最坏 2^48/offset 量级，需长时后台跑</td></tr>
- * </table>
+ * <pre>
+ * 进服
+ *  └─ 自动订阅「结构调试数据」          → 结构位置自动记录
+ *  └─ 自动采集基岩 / 群系 / 地表 / 末地柱
+ *  └─ 自动求解（后台线程）
+ *       ├─ 快路径：把服务端在登录包里下发的「种子值」直接当候选做正向验证
+ *       │   （若服务端没混淆，这就是原种子 ⇒ 立刻出答案）
+ *       └─ 慢路径：结构通道（低 48 位）—— 纯暴力，需要长时后台跑
+ *  └─ 有结果 → 写进「当前服务器种子」+ 落盘到
+ *              &lt;版本根&gt;/xtweak/seedcrack/&lt;服务器地址&gt;.txt
+ * </pre>
  *
- * <h2>为什么「从零反推」这么贵</h2>
+ * <h2>多服务器</h2>
  *
- * <p>结构通道给出的是 48 位种子上的一组「{@code nextInt} 不等式约束」，
- * 要在可接受时间内解出来需要<b>格攻击</b>（LattiCG 之类）或者<b>逐位提升</b>。
- * 本工程不引入新的第三方依赖，所以这里用的是「枚举低 17 位 × 枚举第一条观测的
- * {@code next(31)} 取值」的暴力：<b>数学上完全正确</b>，但最坏要跑几小时。
- * 详见 {@link SeedCrackSolver} 的类注释。</p>
+ * <p>用服务器地址（{@code ServerData.ip}）当主键，单机存档记成 {@code singleplayer}。
+ * 每个服务器的观测与种子记录都存在自己的文件里，互不干扰。</p>
  *
- * <h2>使用边界</h2>
+ * <h2>「当前服务器种子」这一栏</h2>
  *
- * <p>本功能用于<b>自建服或已获授权的服务器</b>；多人服上属于作弊向能力。</p>
+ * <p>是一个<b>只读</b>的显示项（{@code ConfigAvailability} 置灰），由本模组写入。
+ * 它显示的是当前/最后连接的服务器的种子。</p>
  */
 public final class SeedCrack
 {
@@ -50,14 +48,23 @@ public final class SeedCrack
     /** 当前求解器（null = 没在跑）。 */
     private static volatile SeedCrackSolver solver;
 
-    /** 当前求解用到的线程。 */
-    private static volatile Thread worker;
-
     /** 是否已经向服务端请求过结构调试订阅（每次进服一次）。 */
     private static volatile boolean subscribed;
 
+    /** 上次求解时的观测条数（用来判断「有没有新观测」）。 */
+    private static volatile int lastSolvedObservationCount = -1;
+
+    /** 上次求解完成的时间（冷却用）。 */
+    private static volatile long lastSolveTime;
+
+    /** 当前服务器标识。 */
+    private static volatile String serverKey = "unknown";
+
     /** 上次求解的结果摘要。 */
     private static volatile String lastSummary = "还没跑过";
+
+    /** 已经报过的答案（避免重复刷屏）。 */
+    private static volatile String reportedSeed;
 
     private SeedCrack()
     {
@@ -81,24 +88,15 @@ public final class SeedCrack
     }
 
     // ------------------------------------------------------------------
-    // 订阅
+    // 每 tick
     // ------------------------------------------------------------------
 
     /**
-     * 每 tick 调用：进服后自动请求「结构调试数据」订阅。
-     *
-     * <p>1.21.9+ 的 {@code DebugSubscriptionTypes.STRUCTURES} 是<b>免权限</b>的
-     * 结构观测通道（服务端 {@code ServerPlayNetworkHandler} 直接接受、不做权限校验），
-     * 订阅后服务端会把每个区块的结构包围盒下发下来。</p>
+     * 每 tick 调用：订阅 + 采集 + 自动求解调度。
      */
     public static void onClientTick()
     {
-        if (isEnabled() == false || subscribed)
-        {
-            return;
-        }
-
-        if (PersonalConfig.SeedCrack.AUTO_SUBSCRIBE.getBooleanValue() == false)
+        if (isEnabled() == false)
         {
             return;
         }
@@ -106,7 +104,37 @@ public final class SeedCrack
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft == null ? null : minecraft.player;
 
-        if (player == null || player.connection == null)
+        if (player == null || minecraft.level == null)
+        {
+            return;
+        }
+
+        // 服务器标识变了 ⇒ 换了一份观测
+        String current = SeedCrackServer.currentKey();
+
+        if (current.equals(serverKey) == false)
+        {
+            serverKey = current;
+            subscribed = false;
+            lastSolvedObservationCount = -1;
+            SeedCrackObservations.clear();
+            SeedCrackCollector.clear();
+            refreshCurrentSeedDisplay();
+        }
+
+        subscribeIfNeeded(player);
+        SeedCrackCollector.onClientTick();
+        autoSolve();
+    }
+
+    private static void subscribeIfNeeded(LocalPlayer player)
+    {
+        if (subscribed || PersonalConfig.SeedCrack.AUTO_SUBSCRIBE.getBooleanValue() == false)
+        {
+            return;
+        }
+
+        if (player.connection == null)
         {
             return;
         }
@@ -117,7 +145,6 @@ public final class SeedCrack
                     java.util.Set.of(DebugSubscriptions.STRUCTURES)));
             subscribed = true;
             XtweakLog.info(LOG_TAG, "订阅", "已向服务端请求结构调试数据（免权限通道）");
-            tell("已订阅结构调试数据，结构位置会陆续自动记录");
         }
         catch (RuntimeException | LinkageError error)
         {
@@ -125,11 +152,45 @@ public final class SeedCrack
         }
     }
 
-    /** 离开世界时复位（下次进服要重新订阅）。 */
+    /**
+     * 自动求解调度：观测变多且冷却过了就跑一次。
+     */
+    private static void autoSolve()
+    {
+        if (PersonalConfig.SeedCrack.AUTO_SOLVE.getBooleanValue() == false || isRunning())
+        {
+            return;
+        }
+
+        int count = SeedCrackObservations.structureCount();
+
+        if (count == lastSolvedObservationCount)
+        {
+            return;
+        }
+
+        if (System.currentTimeMillis() - lastSolveTime < 30_000L)
+        {
+            return;
+        }
+
+        if (count < 2)
+        {
+            return;
+        }
+
+        lastSolvedObservationCount = count;
+        lastSolveTime = System.currentTimeMillis();
+        startSolve();
+    }
+
+    /** 离开世界时复位（下次进服要重新订阅、重新采集）。 */
     public static void onWorldUnavailable()
     {
         subscribed = false;
+        lastSolvedObservationCount = -1;
         SeedCrackObservations.clear();
+        SeedCrackCollector.clear();
     }
 
     // ------------------------------------------------------------------
@@ -154,11 +215,9 @@ public final class SeedCrack
     }
 
     /**
-     * 启动「结构观测 → 48 位候选」的求解。
-     *
-     * @param type 要用的结构集参数
+     * 启动求解（自动挑观测最多的结构集）。
      */
-    public static void startSolve(StructureSets.Type type)
+    public static void startSolve()
     {
         if (isEnabled() == false)
         {
@@ -174,24 +233,24 @@ public final class SeedCrack
             return;
         }
 
-        List<SeedCrackObservations.StructureObservation> all = SeedCrackObservations.structures();
+        StructureSets.Type type = guessBestType();
+
+        if (type == null)
+        {
+            tell("没有可用观测。先在世界里多走走，结构位置会自动记录"
+                    + "（当前 " + SeedCrackObservations.structureCount() + " 条）");
+
+            return;
+        }
+
         List<SeedCrackObservations.StructureObservation> same = new ArrayList<>();
 
-        // 只取「尺寸与该结构集的可能尺寸一致」的观测
-        for (SeedCrackObservations.StructureObservation observation : all)
+        for (SeedCrackObservations.StructureObservation observation : SeedCrackObservations.structures())
         {
             if (observation.sizeX <= type.spacing && observation.sizeZ <= type.spacing)
             {
                 same.add(observation);
             }
-        }
-
-        if (same.size() < 2)
-        {
-            tell("「" + type.id + "」的可用观测只有 " + same.size()
-                    + " 条（至少要 2 条）。先多走走吧，结构位置是自动记录的。");
-
-            return;
         }
 
         SeedCrackSolver newSolver = new SeedCrackSolver();
@@ -202,12 +261,35 @@ public final class SeedCrack
         {
             try
             {
+                StringBuilder summary = new StringBuilder();
+
+                // ---- 快路径：服务端下发的种子值直接当候选做正向验证 ----
+                Long serverSeed = SeedCrackObservations.serverSeed();
+
+                if (serverSeed != null)
+                {
+                    SeedCrackSolver.Result direct = newSolver.verifySeed(serverSeed);
+                    boolean hit = false;
+
+                    for (String note : direct.notes)
+                    {
+                        if (note.contains("命中") && note.contains("条结构观测")
+                                && note.contains("命中 0 条") == false)
+                        {
+                            hit = true;
+                        }
+                    }
+
+                    summary.append("服务端种子值验证：").append(serverSeed)
+                            .append(hit ? " —— 命中结构观测，判定为原种子" : " —— 与观测不自洽，可能是哈希")
+                            .append("；");
+                }
+
+                // ---- 慢路径：结构通道 ----
                 SeedCrackSolver.Result result = newSolver.solveStructureSeed(same, type, budget,
                         (done, total, message) -> XtweakLog.debug(LOG_TAG, "进度",
                                 "{} {}/{}（{}%）", message, done, total,
                                 total == 0 ? 0 : done * 100 / total));
-
-                StringBuilder summary = new StringBuilder();
 
                 for (String note : result.notes)
                 {
@@ -217,19 +299,16 @@ public final class SeedCrack
                 if (result.candidates48.isEmpty() == false)
                 {
                     SeedCrackSolver.Result finished = newSolver.completeHighBits(
-                            result.candidates48, SeedCrackObservations.serverSeed());
+                            result.candidates48, serverSeed);
 
                     for (String note : finished.notes)
                     {
                         summary.append(note).append("；");
                     }
 
-                    if (finished.candidates64.isEmpty() == false)
+                    for (long candidate : finished.candidates64)
                     {
-                        for (long candidate : finished.candidates64)
-                        {
-                            tell("★ 找到世界种子：" + candidate);
-                        }
+                        reportSeed(candidate, "结构通道 + 种子值终审");
                     }
                 }
 
@@ -244,16 +323,72 @@ public final class SeedCrack
             finally
             {
                 solver = null;
-                worker = null;
             }
         }, "X-Tweak-SeedCrack");
 
         thread.setDaemon(true);
-        worker = thread;
         thread.start();
+    }
 
-        tell("开始求解「" + type.id + "」，用 " + same.size() + " 条观测，预算 "
-                + (budget / 1000) + " 秒。这是个暴力任务，可能跑不满——跑不满会告诉你。");
+    /**
+     * 报告一个找到的种子：写配置显示、落盘、聊天栏输出（同一个种子只报一次）。
+     */
+    private static void reportSeed(long seed, String source)
+    {
+        String text = String.valueOf(seed);
+
+        if (text.equals(reportedSeed))
+        {
+            return;
+        }
+
+        reportedSeed = text;
+
+        try
+        {
+            PersonalConfig.SeedCrack.CURRENT_SEED.setStringValue(text);
+        }
+        catch (RuntimeException | LinkageError ignored)
+        {
+            // 写不进去不影响记录
+        }
+
+        SeedCrackServer.append(SeedCrackServer.currentKey(), "seed", seed, source);
+        tell("★ 找到世界种子：" + seed + "（来源：" + source + "）；已记入 "
+                + SeedCrackServer.fileFor(SeedCrackServer.currentKey()).getName());
+    }
+
+    /**
+     * 清空当前服务器的记录（观测 + 文件 + 显示）。
+     */
+    public static void clearCurrentServer()
+    {
+        String key = SeedCrackServer.currentKey();
+
+        SeedCrackObservations.clear();
+        SeedCrackCollector.clear();
+        SeedCrackServer.clear(key);
+        reportedSeed = null;
+        lastSolvedObservationCount = -1;
+        refreshCurrentSeedDisplay();
+
+        tell("已清空「" + key + "」的记录，可以重新采集、重新计算");
+    }
+
+    /** 刷新「当前服务器种子」这一栏（读已落盘的记录）。 */
+    public static void refreshCurrentSeedDisplay()
+    {
+        String key = SeedCrackServer.currentKey();
+        Long seed = SeedCrackServer.lastSeed(key);
+
+        try
+        {
+            PersonalConfig.SeedCrack.CURRENT_SEED.setStringValue(seed == null ? "" : String.valueOf(seed));
+        }
+        catch (RuntimeException | LinkageError ignored)
+        {
+            // 写不进去不影响功能
+        }
     }
 
     /**
@@ -291,15 +426,13 @@ public final class SeedCrack
         }
 
         SeedCrackSolver local = new SeedCrackSolver();
-        SeedCrackSolver.Result verify = local.verifySeed(seed);
-        SeedCrackSolver.Result salt = local.deriveSalt(seed);
 
-        for (String note : verify.notes)
+        for (String note : local.verifySeed(seed).notes)
         {
             tell(note);
         }
 
-        for (String note : salt.notes)
+        for (String note : local.deriveSalt(seed).notes)
         {
             tell(note);
         }
@@ -310,11 +443,13 @@ public final class SeedCrack
     {
         StringBuilder out = new StringBuilder();
 
+        out.append("服务器：").append(SeedCrackServer.currentKey()).append("；");
         out.append("结构观测 ").append(SeedCrackObservations.structureCount()).append(" 条；");
+        out.append("采集：").append(SeedCrackCollector.summary()).append("；");
         out.append("服务端种子值：")
                 .append(SeedCrackObservations.serverSeed() == null
                         ? "未采集" : String.valueOf(SeedCrackObservations.serverSeed()))
-                .append("（来源：").append(SeedCrackObservations.serverSeedSource()).append("）；");
+                .append("；");
         out.append("正在求解：").append(isRunning() ? "是" : "否").append("；");
         out.append("上次结果：").append(lastSummary);
 
@@ -327,9 +462,6 @@ public final class SeedCrack
 
     /**
      * 挂上热键回调（由 {@code XTweakConfigs} 的静态块调用）。
-     *
-     * <p>「启动求解」这一项需要选结构集：没指定时用<b>观测最多</b>的那个
-     * （观测多 ⇒ 约束多 ⇒ 求解快），并在提示里说清用的是哪个。</p>
      */
     public static void installHotkeyCallbacks()
     {
@@ -339,13 +471,16 @@ public final class SeedCrack
 
             if (type == null)
             {
-                tell("没有可用观测。先在世界里多走走，结构位置会自动记录（"
-                        + "当前 " + SeedCrackObservations.structureCount() + " 条）");
+                tell("没有可用观测。先在世界里多走走，结构位置会自动记录"
+                        + "（当前 " + SeedCrackObservations.structureCount() + " 条）");
 
                 return true;
             }
 
-            startSolve(type);
+            tell("选用结构集「" + type.id + "」，可用观测 "
+                    + SeedCrackObservations.structureCount() + " 条");
+
+            startSolve();
 
             return true;
         });
@@ -368,6 +503,13 @@ public final class SeedCrack
         PersonalConfig.SeedCrack.STATUS.getKeybind().setCallback((action, key) ->
         {
             tell(status());
+
+            return true;
+        });
+
+        PersonalConfig.SeedCrack.CLEAR.getKeybind().setCallback((action, key) ->
+        {
+            clearCurrentServer();
 
             return true;
         });
@@ -398,11 +540,6 @@ public final class SeedCrack
                 bestCount = count;
                 best = type;
             }
-        }
-
-        if (best != null)
-        {
-            tell("选用结构集「" + best.id + "」，可用观测 " + bestCount + " 条");
         }
 
         return best;
