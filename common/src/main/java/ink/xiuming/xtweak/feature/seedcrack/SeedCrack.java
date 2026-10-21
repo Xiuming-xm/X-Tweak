@@ -146,7 +146,14 @@ public final class SeedCrack
 
         // 补填结构观测的群系：调试包到达时区块往往还没加载，那会儿取不到群系
         // ⇒ 只能靠尺寸猜类型（用户实测：6 个沉船被判成村庄）。走近了再补一次就准了。
-        SeedCrackCollector.resolveObservationBiomes(minecraft.level);
+        int filled = SeedCrackCollector.resolveObservationBiomes(minecraft.level);
+
+        if (filled > 0)
+        {
+            // 群系补到了 ⇒ 类型判定变了 ⇒ 必须重算一次（否则一直用猜错的结果）
+            lastSolvedObservationCount = -1;
+            XtweakLog.info(LOG_TAG, "群系", "补到了 {} 条结构观测的群系 ⇒ 重新判定类型并重算", filled);
+        }
 
         autoSolve();
     }
@@ -530,9 +537,15 @@ public final class SeedCrack
         StringBuilder out = new StringBuilder();
 
         out.append("服务器：").append(SeedCrackServer.currentKey()).append('\n');
+        out.append("目标结构：").append(StructureSets.forcedType() == null
+                        ? "自动判断（按群系+尺寸猜）" : StructureSets.forcedType().id)
+                .append("　—— 在配置里选定了类型就没有歧义").append('\n');
         out.append("结构观测：").append(SeedCrackObservations.structureCount()).append(" 条")
                 .append("（可用的 ").append(SeedCrackObservations.preciseStructures().size())
                 .append(" 条，定位不准 ").append(SeedCrackObservations.impreciseCount()).append(" 条）").append('\n');
+        out.append("群系已知：").append(SeedCrackObservations.biomeKnownCount()).append(" 条")
+                .append("（未知 ").append(SeedCrackObservations.biomeUnknownCount())
+                .append(" 条 —— 走到那些结构附近、区块加载后会自动补上）").append('\n');
         out.append("观测尺寸：").append(SeedCrackObservations.byBlockSize()).append('\n');
         out.append("按结构类型：").append(SeedCrackSolver.observationCounts())
                 .append("（每种要 " + SeedCrackSolver.MIN_OBSERVATIONS + " 条以上才够）").append('\n');

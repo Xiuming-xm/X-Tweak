@@ -316,6 +316,21 @@ public class PersonalConfig
                 "自动求解 —— 采到足够观测后自动在后台跑一次求解，"
                         + "有结果就写进「当前服务器种子」并记进文件").apply("xtweak.config");
 
+        /**
+         * <b>要破解哪种结构</b>（默认「自动判断」）。
+         *
+         * <p>客户端拿不到结构的真实类型（1.21.11 的调试包只有包围盒、没有结构 id），
+         * 所以自动模式靠「群系 + 尺寸」猜，会猜错。
+         * 你知道自己在跑哪种结构时（沉船/村庄/沙漠金字塔…），直接选上，
+         * 所有观测都按这个类型的 salt/spacing 算 ⇒ 没有歧义。
+         * SeedCrackerX 也是这么做的（配置里选定类型）。</p>
+         */
+        public static final ConfigOptionList STRUCTURE_TYPE = new ConfigOptionList(
+                "seedCrackStructureType", ConfigEnums.SeedCrackStructureType.AUTO,
+                "要破解哪种结构？—— 选定了就所有观测都按它算（最准）；"
+                        + "「自动判断」靠群系+尺寸猜，可能猜错")
+                .apply("xtweak.config");
+
         // ------------------------------------------------------------------
         // 结果显示
         // ------------------------------------------------------------------
@@ -397,7 +412,7 @@ public class PersonalConfig
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
                 COLLECT_STRUCTURES, COLLECT_BIOME, COLLECT_BEDROCK, COLLECT_TERRAIN,
                 COLLECT_ORES, ONLY_EXPOSED_ORES, COLLECT_END_SPIKES, AUTO_SOLVE, CURRENT_SEED,
-                AUTO_SUBSCRIBE, SEED, BUDGET_MS, SOLVE, CANCEL, VERIFY, STATUS, CLEAR);
+                AUTO_SUBSCRIBE, SEED, BUDGET_MS, STRUCTURE_TYPE, SOLVE, CANCEL, VERIFY, STATUS, CLEAR);
 
         static
         {

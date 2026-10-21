@@ -311,6 +311,32 @@ public final class StructureSets
         return BY_ID.values();
     }
 
+    /**
+     * 用户在配置里指定的结构类型（{@code null} = 自动判断）。
+     *
+     * <p>见 {@code ConfigEnums.SeedCrackStructureType}：客户端拿不到结构的真实类型，
+     * 选定类型是唯一没有歧义的做法（SeedCrackerX 也这么做）。</p>
+     */
+    public static Type forcedType()
+    {
+        try
+        {
+            String value = ink.xiuming.xtweak.config.PersonalConfig.SeedCrack.STRUCTURE_TYPE
+                    .getStringValue();
+
+            if (value == null || value.isEmpty() || "auto".equals(value))
+            {
+                return null;
+            }
+
+            return byId(value);
+        }
+        catch (RuntimeException | LinkageError ignored)
+        {
+            return null;
+        }
+    }
+
     /** 可用于 {@code nextInt} 约束求解的类型。 */
     public static Iterable<Type> solvable()
     {
@@ -357,6 +383,17 @@ public final class StructureSets
             SeedCrackObservations.StructureObservation observation)
     {
         java.util.List<Type> out = new java.util.ArrayList<>();
+
+        // ① 用户在配置里选定了类型（像 SeedCrackerX 那样）⇒ 直接用它的，
+        //    不猜、不用群系、没有任何歧义。
+        Type forced = forcedType();
+
+        if (forced != null)
+        {
+            out.add(forced);
+            return out;
+        }
+
         boolean biomeKnown = observation.biome != null && observation.biome.isEmpty() == false;
 
         for (Type type : solvable())

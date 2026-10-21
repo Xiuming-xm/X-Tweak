@@ -332,12 +332,14 @@ public final class SeedCrackCollector
      * 拿不到 ⇒ 只能靠尺寸猜类型（用户实测：6 个沉船被判成村庄，永远解不出来）。
      * 等玩家走近、区块加载之后再补一次，就准了。</p>
      */
-    public static void resolveObservationBiomes(ClientLevel level)
+    public static int resolveObservationBiomes(ClientLevel level)
     {
         if (level == null)
         {
-            return;
+            return 0;
         }
+
+        int filled = 0;
 
         for (SeedCrackObservations.StructureObservation observation : SeedCrackObservations.structures())
         {
@@ -364,13 +366,21 @@ public final class SeedCrackCollector
                     continue;
                 }
 
-                holder.unwrapKey().ifPresent(key -> observation.setBiome(key.identifier().toString()));
+                String biome = holder.unwrapKey().map(key -> key.identifier().toString()).orElse(null);
+
+                if (biome != null)
+                {
+                    observation.setBiome(biome);
+                    filled++;
+                }
             }
             catch (RuntimeException | LinkageError ignored)
             {
                 // 补不上就继续用尺寸判
             }
         }
+
+        return filled;
     }
 
     /** 末地柱基岩帽。 */

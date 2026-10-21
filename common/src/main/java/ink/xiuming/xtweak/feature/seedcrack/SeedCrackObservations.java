@@ -161,6 +161,34 @@ public final class SeedCrackObservations
     }
 
     /** <b>可以当求解约束用</b>的观测（定位精确的）。 */
+    /** 已记录观测里，<b>群系已知</b>的条数（群系是判定结构类型最硬的判据）。 */
+    public static int biomeKnownCount()
+    {
+        int count = 0;
+
+        synchronized (STRUCTURES)
+        {
+            for (StructureObservation observation : STRUCTURES)
+            {
+                if (observation.biome != null && observation.biome.isEmpty() == false)
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
+    }
+
+    /** 已记录观测里，<b>群系未知</b>的条数。 */
+    public static int biomeUnknownCount()
+    {
+        return structureCount() - biomeKnownCount();
+    }
+
+    /**
+     * <b>可以只靠群系来用的观测</b>（群系已知才用）。
+     */
     public static List<StructureObservation> preciseStructures()
     {
         List<StructureObservation> out = new ArrayList<>();
