@@ -394,6 +394,18 @@ public final class StructureSets
             return out;
         }
 
+        // ② 扫方块已经认出来了（置信度够高）⇒ 就用它。
+        if (observation.identified() && observation.confidence >= 0.6D)
+        {
+            Type identified = byId(observation.identifiedType);
+
+            if (identified != null)
+            {
+                out.add(identified);
+                return out;
+            }
+        }
+
         boolean biomeKnown = observation.biome != null && observation.biome.isEmpty() == false;
 
         for (Type type : solvable())

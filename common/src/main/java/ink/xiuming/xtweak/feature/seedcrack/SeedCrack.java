@@ -67,6 +67,10 @@ public final class SeedCrack
     /** 已经报过的答案（避免重复刷屏）。 */
     private static volatile String reportedSeed;
 
+    /** 已经报过「认结构」的观测（避免刷屏）。 */
+    private static final java.util.Set<SeedCrackObservations.StructureObservation> reportedIdentifications =
+            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
     private SeedCrack()
     {
     }
@@ -153,6 +157,15 @@ public final class SeedCrack
             // 群系补到了 ⇒ 类型判定变了 ⇒ 必须重算一次（否则一直用猜错的结果）
             lastSolvedObservationCount = -1;
             XtweakLog.info(LOG_TAG, "群系", "补到了 {} 条结构观测的群系 ⇒ 重新判定类型并重算", filled);
+        }
+
+        // 扫方块认结构（本地读，不发包）。认出新的就报一次（不刷屏）。
+        int scanned = SeedCrackCollector.scanStructures(minecraft.level);
+
+        if (scanned > 0)
+        {
+            lastSolvedObservationCount = -1;
+            reportIdentifications();
         }
 
         autoSolve();
@@ -414,6 +427,36 @@ public final class SeedCrack
 
         thread.setDaemon(true);
         thread.start();
+    }
+
+    /**
+     * 报告刚认出来的结构（<b>每个结构只报一次</b>，不刷屏）。
+     */
+    private static void reportIdentifications()
+    {
+        for (SeedCrackObservations.StructureObservation observation : SeedCrackObservations.structures())
+        {
+            if (observation.identified() == false || reportedIdentifications.contains(observation))
+            {
+                continue;
+            }
+
+            reportedIdentifications.add(observation);
+
+            String biome = observation.biome == null || observation.biome.isEmpty()
+                    ? "未知（走到附近会自动补）" : observation.biome;
+            StructureSets.Type type = StructureSets.byId(observation.identifiedType);
+
+            StringBuilder line = new StringBuilder();
+            line.append("🔎 认结构：")
+                    .append(type == null ? observation.identifiedType : type.structure)
+                    .append("（置信度 ").append(Math.round(observation.confidence * 100)).append("%）")
+                    .append("｜群系 ").append(biome)
+                    .append("｜区块 ").append(observation.chunkX).append(',').append(observation.chunkZ);
+
+            tell(line.toString());
+            XtweakLog.info(LOG_TAG, "认结构", "{}", line);
+        }
     }
 
     /**

@@ -113,14 +113,19 @@ public abstract class ClientboundDebugChunkValuePacketMixin
 
                         if (startBox != null)
                         {
-                            SeedCrackObservations.addStructure(
-                                    Math.floorDiv(startBox.minX(), 16),
-                                    Math.floorDiv(startBox.minZ(), 16),
-                                    sizeX, sizeZ,
-                                    startBox.maxX() - startBox.minX() + 1,
-                                    startBox.maxY() - startBox.minY() + 1,
-                                    startBox.maxZ() - startBox.minZ() + 1,
-                                    true, biomeAt(startBox));
+                            SeedCrackObservations.StructureObservation observation =
+                                    SeedCrackObservations.addStructure(
+                                            Math.floorDiv(startBox.minX(), 16),
+                                            Math.floorDiv(startBox.minZ(), 16),
+                                            sizeX, sizeZ,
+                                            startBox.maxX() - startBox.minX() + 1,
+                                            startBox.maxY() - startBox.minY() + 1,
+                                            startBox.maxZ() - startBox.minZ() + 1,
+                                            true, biomeAt(startBox));
+
+                            // 整体包围盒：用来扫方块认结构
+                            observation.setBBox(box.minX(), box.minY(), box.minZ(),
+                                    box.maxX(), box.maxY(), box.maxZ());
                         }
                         else
                         {

@@ -383,6 +383,99 @@ public final class SeedCrackCollector
         return filled;
     }
 
+    /**
+     * <b>扫描结构里的方块，认出它是哪种结构</b>（主线程调用）。
+     *
+     * <h2>为什么本地读就够了，不用发包</h2>
+     *
+     * <p>服务端只对「玩家够得着的方块」回应交互包（服务端会校验距离）⇒
+     * 发包能问到的范围，客户端本地本来就能读（区块加载了就能读）⇒
+     * 发包只会多一份「被反作弊踢」的风险，没有任何额外信息。
+     * 所以这里走本地读：<b>零发包、零风险、还更快</b>。</p>
+     *
+     * @return 认出的观测条数（>0 说明有新的识别结果）
+     */
+    public static int scanStructures(ClientLevel level)
+    {
+        if (level == null)
+        {
+            return 0;
+        }
+
+        int identified = 0;
+
+        for (SeedCrackObservations.StructureObservation observation : SeedCrackObservations.structures())
+        {
+            if (observation.bbox == null || observation.identified())
+            {
+                continue;
+            }
+
+            int[] box = observation.bbox;
+            int minX = box[0];
+            int minY = box[1];
+            int minZ = box[2];
+            int maxX = box[3];
+            int maxY = box[4];
+            int maxZ = box[5];
+
+            // 体积上限：古代城市那种超大结构别把客户端卡住
+            long volume = (long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
+
+            if (volume <= 0L || volume > 400_000L)
+            {
+                continue;
+            }
+
+            // 整个包围盒的区块都得加载
+            boolean loaded = true;
+
+            for (int cx = minX >> 4; cx <= (maxX >> 4) && loaded; cx++)
+            {
+                for (int cz = minZ >> 4; cz <= (maxZ >> 4) && loaded; cz++)
+                {
+                    if (level.getChunkSource().hasChunk(cx, cz) == false)
+                    {
+                        loaded = false;
+                    }
+                }
+            }
+
+            if (loaded == false)
+            {
+                continue;
+            }
+
+            Map<String, Integer> histogram = new LinkedHashMap<>();
+            net.minecraft.core.BlockPos.MutableBlockPos cursor = new net.minecraft.core.BlockPos.MutableBlockPos();
+
+            for (int x = minX; x <= maxX; x++)
+            {
+                for (int y = minY; y <= maxY; y++)
+                {
+                    for (int z = minZ; z <= maxZ; z++)
+                    {
+                        cursor.set(x, y, z);
+                        String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK
+                                .getKey(level.getBlockState(cursor).getBlock()).toString();
+
+                        histogram.merge(id, 1, Integer::sum);
+                    }
+                }
+            }
+
+            SeedCrackIdentifier.Result result = SeedCrackIdentifier.identify(histogram);
+
+            if (result.typeId != null)
+            {
+                observation.setIdentified(result.typeId, result.confidence);
+                identified++;
+            }
+        }
+
+        return identified;
+    }
+
     /** 末地柱基岩帽。 */
     private static void scanEndSpikes(ClientLevel level, int chunkX, int chunkZ, int y)
     {

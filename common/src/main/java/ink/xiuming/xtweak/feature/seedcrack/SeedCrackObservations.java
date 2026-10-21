@@ -56,7 +56,40 @@ public final class SeedCrackObservations
         public String biome;
 
         /**
-         * 补填群系（<b>2026-10-22 新增</b>）。
+         * 结构<b>整体包围盒</b>（{@code minX,minY,minZ,maxX,maxY,maxZ}），
+         * 用来扫描方块认结构；没有就为 {@code null}。
+         */
+        public int[] bbox;
+
+        /** 扫方块认出来的结构集 id（{@code null} = 还没认）。 */
+        public String identifiedType;
+
+        /** 认结构的置信度（0~1）。 */
+        public double confidence;
+
+        /** 记下整体包围盒（扫方块认结构要用）。 */
+        public void setBBox(int minX, int minY, int minZ, int maxX, int maxY, int maxZ)
+        {
+            this.bbox = new int[] { minX, minY, minZ, maxX, maxY, maxZ };
+        }
+
+        /** 记下识别结果。 */
+        public void setIdentified(String typeId, double confidence)
+        {
+            this.identifiedType = typeId;
+            this.confidence = confidence;
+        }
+
+        /**
+         * 群系已知、并且<b>已经认出结构类型</b>的观测（可以放心用来求解）。
+         */
+        public boolean identified()
+        {
+            return identifiedType != null && confidence > 0.0D;
+        }
+
+        /**
+         * <b>补填群系</b>（2026-10-22 新增）。
          *
          * <p>调试包到达时，结构所在区块<b>往往还没加载</b> ⇒ 那时取群系拿不到
          * （{@code null}）⇒ 只能靠尺寸猜类型 ⇒ 沉船会被判成村庄（用户实测）。
@@ -144,14 +177,18 @@ public final class SeedCrackObservations
     }
 
     /** 记录一条结构观测（含方块级包围盒尺寸与所在群系）。 */
-    public static void addStructure(int chunkX, int chunkZ, int sizeX, int sizeZ,
+    public static StructureObservation addStructure(int chunkX, int chunkZ, int sizeX, int sizeZ,
             int blocksX, int blocksY, int blocksZ, boolean precise, String biome)
     {
+        StructureObservation observation = new StructureObservation(chunkX, chunkZ, sizeX, sizeZ,
+                blocksX, blocksY, blocksZ, precise, biome);
+
         synchronized (STRUCTURES)
         {
-            STRUCTURES.add(new StructureObservation(chunkX, chunkZ, sizeX, sizeZ,
-                    blocksX, blocksY, blocksZ, precise, biome));
+            STRUCTURES.add(observation);
         }
+
+        return observation;
     }
 
     /** 记录一条结构观测（定位不精确）。 */
