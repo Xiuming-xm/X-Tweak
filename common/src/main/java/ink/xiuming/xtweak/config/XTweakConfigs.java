@@ -2491,6 +2491,23 @@ public class XTweakConfigs
                         + "[左键/右键一起修；对着墙挖方块不受影响；纯客户端判定；默认关]")
                 .apply(PREFIX);
 
+        /**
+         * <b>「实体体积崩溃防护」</b>（安全）—— 挡住 MC-305468。
+         *
+         * <p>服务端可以把实体的 {@code Size} / {@code minecraft:scale} 设成天文数字，客户端渲染时
+         * 把它乘进顶点/包围盒/阴影/粒子 ⇒ GL 挂起甚至崩溃；工单明写可被用来<b>远程崩掉其他玩家</b>。</p>
+         *
+         * <p>本项<b>只拦渲染</b>（{@code EntityRenderDispatcher.shouldRender} 这一帧跳过该实体），
+         * 不动碰撞盒 —— 钳碰撞会出现「看起来小但撞不到」的错位。子项是尺寸阈值（默认 64 格）。
+         * 永远不拦本地玩家自己。<b>默认关</b>。</p>
+         */
+        public static final ConfigBooleanWithSettings ENTITY_SCALE_GUARD = new ConfigBooleanWithSettings(
+                "entityScaleGuard", false,
+                PersonalConfig.EntityScaleGuard.OPTIONS,
+                "实体体积崩溃防护 —— 服务端把实体 Size/scale 设成天文数字时可远程把客户端渲染崩掉（MC-305468）；"
+                        + "开启后尺寸超阈值的实体跳过渲染[只拦渲染不动碰撞；默认关]")
+                .apply(PREFIX);
+
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
                 HIGHLIGHT_STYLE,
                 MULTI_DIRECTIONAL_MOVEMENT,
@@ -2587,7 +2604,8 @@ public class XTweakConfigs
                 TELEPORT_FADE,
                 GL_ERROR_LOG_FILTER,
                 STORAGE_LOAD_ACCEL,
-                SPEAR_INTERACTION_FIX
+                SPEAR_INTERACTION_FIX,
+                ENTITY_SCALE_GUARD
         );
 
         static

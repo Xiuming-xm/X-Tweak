@@ -1351,5 +1351,11 @@
   "xtweak.config.comment.spearInteractionFix": "修 MC-304551：手持长矛贴脸时无法与近处实体（展示框、村民等）交互[左键/右键一起修；对着墙挖方块不受影响；纯客户端判定；默认关]",
   "xtweak.config.name.attackCanSprintSpearDash": "长矛冲刺保持疾跑",
   "xtweak.config.prettyName.attackCanSprintSpearDash": "长矛冲刺保持疾跑",
-  "xtweak.config.comment.attackCanSprintSpearDash": "手持长矛类武器右键冲刺攻击时不打断疾跑[只在带攻击距离组件的武器上生效；默认关]"
+  "xtweak.config.comment.attackCanSprintSpearDash": "手持长矛类武器右键冲刺攻击时不打断疾跑[只在带攻击距离组件的武器上生效；默认关]",
+  "xtweak.config.name.entityScaleGuard": "实体体积崩溃防护",
+  "xtweak.config.prettyName.entityScaleGuard": "实体体积崩溃防护",
+  "xtweak.config.comment.entityScaleGuard": "尺寸异常超大的实体跳过渲染，避免服务端用超大 Size/scale 远程崩掉客户端（MC-305468）[只拦渲染不动碰撞；默认关]",
+  "xtweak.config.name.entityScaleGuardLimit": "尺寸阈值",
+  "xtweak.config.prettyName.entityScaleGuardLimit": "尺寸阈值",
+  "xtweak.config.comment.entityScaleGuardLimit": "实体包围盒任一边超过这个格数就跳过渲染[默认 64，调小更保守]"
 }

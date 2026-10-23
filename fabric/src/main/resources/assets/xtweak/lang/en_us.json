@@ -1351,5 +1351,11 @@
   "xtweak.config.comment.spearInteractionFix": "Fixes MC-304551: with a spear in hand you cannot interact with nearby entities such as item frames or villagers [fixes both left and right click; breaking blocks still works; client-side only; off by default]",
   "xtweak.config.name.attackCanSprintSpearDash": "Keep Sprint on Spear Dash",
   "xtweak.config.prettyName.attackCanSprintSpearDash": "Keep Sprint on Spear Dash",
-  "xtweak.config.comment.attackCanSprintSpearDash": "Keeps you sprinting when performing a spear dash attack (right click) [only applies to weapons with an attack-range component; off by default]"
+  "xtweak.config.comment.attackCanSprintSpearDash": "Keeps you sprinting when performing a spear dash attack (right click) [only applies to weapons with an attack-range component; off by default]",
+  "xtweak.config.name.entityScaleGuard": "Entity Scale Crash Guard",
+  "xtweak.config.prettyName.entityScaleGuard": "Entity Scale Crash Guard",
+  "xtweak.config.comment.entityScaleGuard": "Skips rendering entities with absurdly large size, preventing servers from remotely crashing the client via huge Size/scale values (MC-305468) [render only, collision untouched; off by default]",
+  "xtweak.config.name.entityScaleGuardLimit": "Size Limit",
+  "xtweak.config.prettyName.entityScaleGuardLimit": "Size Limit",
+  "xtweak.config.comment.entityScaleGuardLimit": "Skip rendering when any side of the entity bounding box exceeds this many blocks [default 64, lower is stricter]"
 }

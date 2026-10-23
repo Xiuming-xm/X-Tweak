@@ -266,7 +266,9 @@ public final class FeatureCategories
         ));
 
         map.put(Category.SECURITY, ImmutableList.of(
-                "blockExploitProbe"
+                "blockExploitProbe",
+                // 实体体积崩溃防护：MC-305468 超大 Size/scale 可远程崩客户端
+                "entityScaleGuard"
         ));
 
         map.put(Category.PERFORMANCE, ImmutableList.of(

@@ -4385,6 +4385,23 @@ public class PersonalConfig
      * 只有长矛的冲刺属于「占用右键的移动攻击」，让它保持疾跑才是修复；
      * 默认不改变其它物品的行为。</p>
      */
+    /**
+     * <b>「实体体积崩溃防护」的子设置</b>（2026-10-23 新增）。
+     *
+     * <p>只有一个阈值：实体包围盒任一边超过它，就<b>这一帧不画这个实体</b>
+     * （拦截点 {@code EntityRenderDispatcher.shouldRender}）。
+     * 默认 64 格已经宽松到不影响任何合法的大型展示实体。</p>
+     */
+    public static class EntityScaleGuard
+    {
+        /** 尺寸阈值（格）：包围盒任一边超过它就跳过渲染。 */
+        public static final ConfigInteger LIMIT = new ConfigInteger(
+                "entityScaleGuardLimit", 64, 8, 4096, true,
+                "尺寸阈值[格] —— 实体包围盒任一边超过它就跳过渲染；默认 64，调小更保守")
+                .apply("xtweak.config");
+
+        public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(LIMIT);
+    }
     public static class AttackCanSprint
     {
         /**
