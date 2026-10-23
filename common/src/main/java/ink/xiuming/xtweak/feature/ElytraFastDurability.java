@@ -184,6 +184,14 @@ public final class ElytraFastDurability
 
         if (isWearingElytra(player))
         {
+            // 已经穿着鞘翅：起滑翔即可。
+            //
+            // ⚠️ 但我们仍需要一个「切甲目标格」用于防耐久循环。
+            // 旧实现在这条分支不设 partnerSlot ⇒ 之后切甲时 partnerSlot<0 直接 return
+            // ⇒ 那一轮<b>根本没切甲</b>，耐久照掉；同时状态机以为自己在工作，
+            // 造成「落地一次后再起飞就不对」的错觉（用户实测）。
+            // 这里找一个可换出的背包格（任意可用胸甲位 / 空格），没有就保持 -1。
+            partnerSlot = findSwapPartnerSlot(player);
             ElytraGlideStart.start(player);
             phase = Phase.TAKEOFF;
             takeoffTicks = TAKEOFF_WINDOW;
@@ -401,6 +409,32 @@ public final class ElytraFastDurability
         savedVelocity = Vec3.ZERO;
     }
 
+    /** 胸甲槽里是否真的有鞘翅（供 mixin 判断能否强制滑翔）。 */
+    public static boolean isChestHoldingElytra(LocalPlayer player)
+    {
+        return isWearingElytra(player);
+    }
+
+    /**
+     * 找一格用于「切甲」的背包槽：优先空位。
+     *
+     * <p>切甲循环是「胸甲槽 ↔ 这个格子」的对称 SWAP，所以它必须是真实存在的格子。
+     * 找不到（背包全满）时返回 -1，此时不做切甲循环（不会误判）。</p>
+     */
+    private static int findSwapPartnerSlot(LocalPlayer player)
+    {
+        var inventory = player.getInventory();
+
+        for (int i = 0; i < 36; i++)
+        {
+            if (inventory.getItem(i).isEmpty())
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
     private static boolean isWearingElytra(LocalPlayer player)
     {
         ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);

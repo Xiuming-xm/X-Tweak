@@ -76,13 +76,24 @@ public abstract class ElytraKeepGlidingMixin
             return;
         }
 
-        // 直接在本地把滑翔状态顶回来（= 原版 setSharedFlag(7, true)）。
+        // ⚠️⚠️ 只有「鞘翅真的在胸甲槽里」时才强制滑翔。
+        //
+        // 切甲窗口的 SWAPPED_OUT / RESTORE 阶段，胸甲槽里是<b>胸甲</b>：
+        // 此时服务端 canGlide()=false，它每 tick 都会 setSharedFlag(7,false)；
+        // 我们若同时每 tick 把它顶回 true，就是两端互相覆盖
+        // ⇒ 用户实测的「扑腾（滑翔/站立来回切）」，而且「重启后第一次正常、
+        //   落地一次后就不行」（第一次飞行时状态干净，之后残留状态让两边打架）。
+        //
+        // 现在：胸甲槽不是鞘翅时<b>不碰本地标志</b>，让服务端自己完成"退滑翔 + 计数归零"；
+        // 等 RESTORE 换回鞘翅后（胸甲槽=鞘翅），才恢复强制保持。
+        if (ElytraFastDurability.isChestHoldingElytra(self) == false)
+        {
+            return;
+        }
+
+        // 鞘翅已在胸甲槽：本地置位 + 告知服务端（让它也进入滑翔，烟花才可用）。
         ((Player) self).startFallFlying();
 
-        // ⚠️ 光本地置位不够：ElytraGlideStart.start() 见到 isFallFlying()==true 会提前返回、
-        // 不发 START_FALL_FLYING，服务端就不知道我们要滑翔
-        // ⇒ 起飞时不停扑腾、烟花用不出去（用户实测）。
-        // 这里按节奏补发一次，让服务端也进入滑翔状态。
         if (++xtweak$notifyTicks >= NOTIFY_INTERVAL_TICKS)
         {
             xtweak$notifyTicks = 0;
