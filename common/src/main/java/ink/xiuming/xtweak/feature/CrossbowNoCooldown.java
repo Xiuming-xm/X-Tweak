@@ -1,0 +1,150 @@
+package ink.xiuming.xtweak.feature;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+import ink.xiuming.xtweak.config.PersonalConfig;
+import ink.xiuming.xtweak.config.XTweakConfigs;
+
+/**
+ * <b>无冷却弩</b>（特殊类）—— 修/绕过原版 <b>MC-299193</b> 与 <b>MC-306408</b>。
+ *
+ * <h2>机制（实测）</h2>
+ *
+ * <p>1.21.x 的"使用冷却"是数据组件：{@code ItemStack.finishUsingItem(...)} →
+ * {@code applyAfterUseComponentSideEffects(...)} 读 {@code DataComponents.USE_COOLDOWN} →
+ * {@code UseCooldown.apply(...)} → {@code ItemCooldowns.addCooldown(...)}。而弩装好后
+ * <b>切槽</b>走的是另一个出口 {@code LivingEntity.releaseUsingItem() → ItemStack.releaseUsing(...)}，
+ * <b>不经过</b> {@code applyAfterUseComponentSideEffects} ⇒ {@code addCooldown} 从没被调用。
+ * 手速够快就能必现（MC-299193）。</p>
+ *
+ * <p>本功能的做法：在 {@code ItemCooldowns.addCooldown} 的入口<b>窄条件</b>拦截 ——
+ * 只拦"客户端 + 开关开 + 主/副手是弩"，<b>不碰</b>食物/药水/末影珍珠等其它带冷却的物品
+ * （那些冷却取消会改变语义，且服务端独立记账会被回滚）。</p>
+ *
+ * <h2>子项</h2>
+ *
+ * <ul>
+ *   <li><b>提前松手视为充满</b>（MC-306408，默认关）：{@code releaseUsing} 返回"未完成"时，
+ *       若剩余时间 ≤ 2 tick 就当作完成 —— 即"差一点点松手"不再退回未装填；</li>
+ *   <li><b>显示服务端冷却</b>（默认开）：{@code ClientboundCooldownPacket} 是<b>服务端权威</b>的冷却，
+ *       收到时在动作栏打一行「[服务端冷却] … 2.3s」。这是本功能<b>是否被服务端接受</b>的唯一诚实指示器 ——
+ *       服务端认了就会显示，没认就不显示。</li>
+ * </ul>
+ *
+ * <p><b>纯客户端</b>：不伪造权限、不发自定义包；服务端若坚持记账，客户端冷却显示会照样出现
+ * （那说明仅"本地手感"生效，任务书对此已有预期）。</p>
+ */
+public final class CrossbowNoCooldown
+{
+    /** 动作栏提示的最小间隔（毫秒），避免连续包刷屏。 */
+    private static final long NOTIFY_INTERVAL_MS = 1000L;
+
+    private static long lastNotifyAt;
+
+
+
+    private CrossbowNoCooldown()
+    {
+    }
+
+    /** 总开关（一级开关 {@code crossbowNoCooldown}，特殊类）。 */
+    public static boolean isEnabled()
+    {
+        return XTweakConfigs.Features.CROSSBOW_NO_COOLDOWN.getBooleanValue();
+    }
+
+    /**
+     * 这一次 {@code addCooldown} 要不要取消。
+     *
+     * <p><b>窄条件</b>：只弩 + 只在客户端。返回 true 时调用方直接 cancel。</p>
+     */
+    public static boolean shouldCancelCooldown(ItemStack stack)
+    {
+        if (isEnabled() == false || stack == null || stack.isEmpty())
+        {
+            return false;
+        }
+
+        Minecraft minecraft = Minecraft.getInstance();
+
+        if (minecraft == null || minecraft.level == null || minecraft.level.isClientSide() == false)
+        {
+            return false;
+        }
+
+        return stack.is(Items.CROSSBOW);
+    }
+
+    /**
+     * 这次 {@code getUseDuration} 要不要压成 2 tick（瞬间装填）。
+     *
+     * <p>用户口径：「什么时候都能瞬间装填发射」。所以只要<b>开关开 + 子项开 + 持弩</b>
+     * 就返回 true —— <b>包括第一发</b>。若想保留"首发放正常"，把子项关掉即可。</p>
+     */
+    public static boolean shouldInstantReload(ItemStack stack)
+    {
+        return isEnabled()
+                && PersonalConfig.CrossbowNoCooldown.INSTANT_RELOAD.getBooleanValue()
+                && stack != null
+                && stack.isEmpty() == false
+                && stack.is(Items.CROSSBOW);
+    }
+
+    /** 提前松手的子项：这一帧要不要把"未完成"当成"已完成"。 */
+    public static boolean shouldTreatAsCharged(LivingEntity entity, int remainingTicks)
+    {
+        return isEnabled()
+                && PersonalConfig.CrossbowNoCooldown.QUICK_CHARGE_EARLY_RELEASE.getBooleanValue()
+                && entity instanceof Player
+                && remainingTicks >= 0
+                && remainingTicks <= 2;
+    }
+
+    /**
+     * 可视化：服务端下发冷却时，在动作栏显示（节流）。
+     *
+     * @param itemId   冷却组 id（通常就是物品 id）
+     * @param duration 冷却总 tick
+     */
+    public static void onServerCooldown(Identifier itemId, int duration)
+    {
+        if (isEnabled() == false
+                || PersonalConfig.CrossbowNoCooldown.SHOW_SERVER_COOLDOWN.getBooleanValue() == false)
+        {
+            return;
+        }
+
+        // 只显示弩的（服务端可能推送任何物品）。
+        if (itemId == null || itemId.getPath().contains("crossbow") == false)
+        {
+            return;
+        }
+
+        Minecraft minecraft = Minecraft.getInstance();
+
+        if (minecraft == null || minecraft.player == null)
+        {
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+
+        if (now - lastNotifyAt < NOTIFY_INTERVAL_MS)
+        {
+            return;
+        }
+
+        lastNotifyAt = now;
+
+        String seconds = String.format("%.1f", Math.max(0, duration) / 20.0D);
+
+        minecraft.player.displayClientMessage(Component.literal(
+                "[服务端冷却] " + itemId.getPath() + " " + seconds + "s"), true);
+    }
+}

@@ -137,6 +137,9 @@ public final class LocalFlightState
         LocalPlayer player = currentPlayer();
         Minecraft mc = Minecraft.getInstance();
 
+        // 反作弊兼容：每 tick 的「周期性轻微下沉」（子项默认关，开关关着时这里立即返回）
+        AntiCheatFlightCompat.onClientTick(mc, player);
+
         if (player == null)
         {
             // 退出世界 / 掉线：玩家实例消失，清掉实例级状态（意图留着，回到世界就还给你）

@@ -2360,8 +2360,35 @@ public class PersonalConfig
                             + "关掉则无论服务端怎么收紧都继续按客户端意图飞")
                     .apply("xtweak.config");
 
+                        /**
+             * <b>反作弊兼容</b>（2026-10-23 新增）—— 让"客户端飞行"看起来像正常飞行，
+             * 尽量避免被 {@code moved wrongly} / {@code flying} 踢掉。只改本地 deltaY，不发假包。
+             */
+            public static final ConfigBoolean ANTI_CHEAT_COMPAT = new ConfigBoolean(
+                    "localFlightAntiCheatCompat", false,
+                    "反作弊兼容 —— 客户端飞行时周期性轻微下沉，避免被服务端当成异常移动"
+                            + "[只改本地 deltaY，不发假包；默认关]").apply("xtweak.config");
+
+            /** 下落间隔（tick）：多少 tick 让重力带一帧。 */
+            public static final ConfigInteger ANTI_CHEAT_INTERVAL = new ConfigInteger(
+                    "localFlightAntiCheatInterval", 40, 5, 200, true,
+                    "下落间隔[tick] —— 多少 tick 下沉一次；默认 40（远小于服务端飞行上限 6400）")
+                    .apply("xtweak.config");
+
+            /** 下落距离（格）：每次下沉多少，必须 ≤ 0.08（原版"可解除飞行"阈值）。 */
+            public static final ConfigDouble ANTI_CHEAT_DISTANCE = new ConfigDouble(
+                    "localFlightAntiCheatFallDistance", 0.05, 0.01, 0.08,
+                    "下落距离[格] —— 每次下沉多少；默认 0.05，上限 0.08（超过 0.08 会直接解除飞行）")
+                    .apply("xtweak.config");
+
+            /** 回补下落：下沉后用原版飞行逻辑慢慢爬回。 */
+            public static final ConfigBoolean ANTI_CHEAT_RESTORE = new ConfigBoolean(
+                    "localFlightAntiCheatRestore", false,
+                    "回补下落 —— 下沉后在下一个间隔内慢慢爬回原高度[会有轻微上下浮动；默认关]")
+                    .apply("xtweak.config");
             public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
-                    REVOKE_ON_SERVER_FALSE);
+                    REVOKE_ON_SERVER_FALSE,
+                    ANTI_CHEAT_COMPAT, ANTI_CHEAT_INTERVAL, ANTI_CHEAT_DISTANCE, ANTI_CHEAT_RESTORE);
         }
     }
 
@@ -4397,6 +4424,37 @@ public class PersonalConfig
      *
      * <p>两半互补：{@link #CLEAR_QUEUED} 防"开背包时起手"，{@link #RELEASE_USING} 断"已经起手"。</p>
      */
+    /**
+     * <b>「无冷却弩」的子设置</b>（2026-10-23 新增）。
+     *
+     * <p>{@link #QUICK_CHARGE_EARLY_RELEASE} 对应 MC-306408（提前松手视为充满）；
+     * {@link #SHOW_SERVER_COOLDOWN} 是"服务端到底认不认"的唯一指示器。</p>
+     */
+    public static class CrossbowNoCooldown
+    {
+        /** MC-306408：剩余 ≤ 2 tick 时松手也算完成装填。 */
+                /**
+         * <b>瞬间装填（连发）</b>（用户口径）—— <b>第一次仍按原版速度装填</b>，
+         * 之后每次装填瞬间完成 ⇒ 连续发射（包 {@code CrossbowItem.getUseDuration}）。
+         */
+        public static final ConfigBoolean INSTANT_RELOAD = new ConfigBoolean(
+                "crossbowInstantReload", true,
+                "瞬间装填 —— 第一发按原版速度装填，之后每次装填瞬间完成（连发）[默认开，配合主开关使用]")
+                .apply("xtweak.config");
+        public static final ConfigBoolean QUICK_CHARGE_EARLY_RELEASE = new ConfigBoolean(
+                "crossbowQuickChargeEarlyRelease", false,
+                "提前松手视为充满 —— 剩余 2 tick 内松手也算完成装填（MC-306408）[默认关]")
+                .apply("xtweak.config");
+
+        /** 显示服务端下发的冷却（验证免冷却是否被服务端接受）。 */
+        public static final ConfigBoolean SHOW_SERVER_COOLDOWN = new ConfigBoolean(
+                "crossbowShowServerCooldown", true,
+                "显示服务端冷却 —— 服务端仍记账时在动作栏提示「[服务端冷却] …」"
+                        + "[这是判断免冷却是否被服务端接受的唯一依据；默认开]").apply("xtweak.config");
+
+        public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
+                INSTANT_RELOAD, QUICK_CHARGE_EARLY_RELEASE, SHOW_SERVER_COOLDOWN);
+    }
     public static class GuiUseFix
     {
         /** A：开界面前把使用键的排队点击清零（只清 clickCount，不动 isDown）。 */

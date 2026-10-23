@@ -2526,6 +2526,25 @@ public class XTweakConfigs
                         + "[修 MC-306119 / MC-306147；子项可分别关掉两半；默认关]")
                 .apply(PREFIX);
 
+        /**
+         * <b>「无冷却弩」</b>（特殊）—— 绕过/修复原版 MC-299193（切槽可跳过 use_cooldown）
+         * 与 MC-306408（提前松手可绕过快速装填结算）。
+         *
+         * <p>冷却已是数据组件：装填结算走 {@code finishUsingItem → UseCooldown.apply →
+         * ItemCooldowns.addCooldown}，而<b>切槽</b>走 {@code releaseUsingItem} 这个出口、
+         * 根本不到 {@code addCooldown}。本项在 {@code addCooldown(ItemStack,int)} 入口
+         * <b>只对弩、只在客户端</b>取消这次记账。</p>
+         *
+         * <p>子项：提前松手视为充满（MC-306408）、显示服务端冷却（验证是否被服务端接受）。
+         * <b>默认关</b>；服务端独立记账，纯原版服可能只改善本地手感。</p>
+         */
+        public static final ConfigBooleanWithSettings CROSSBOW_NO_COOLDOWN = new ConfigBooleanWithSettings(
+                "crossbowNoCooldown", false,
+                PersonalConfig.CrossbowNoCooldown.OPTIONS,
+                "无冷却弩 —— 装填后不再进入使用冷却（MC-299193），并可选把提前松手视为已装填（MC-306408）"
+                        + "[只对弩生效、纯客户端；服务端仍可能拒绝，子项可显示服务端冷却；默认关]")
+                .apply(PREFIX);
+
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
                 HIGHLIGHT_STYLE,
                 MULTI_DIRECTIONAL_MOVEMENT,
@@ -2624,7 +2643,8 @@ public class XTweakConfigs
                 STORAGE_LOAD_ACCEL,
                 SPEAR_INTERACTION_FIX,
                 ENTITY_SCALE_GUARD,
-                GUI_USE_FIX
+                GUI_USE_FIX,
+                CROSSBOW_NO_COOLDOWN
         );
 
         static

@@ -229,6 +229,8 @@ public final class FeatureCategories
         ));
 
         map.put(Category.SPECIAL, ImmutableList.of(
+                // 无冷却弩：MC-299193 切槽跳过 use_cooldown / MC-306408 提前松手
+                "crossbowNoCooldown",
                 "eyeStrongholdFinder",
                 "noFallDamage",
                 "localFlight",
