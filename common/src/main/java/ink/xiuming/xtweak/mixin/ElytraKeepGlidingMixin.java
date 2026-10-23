@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import ink.xiuming.xtweak.feature.ElytraFastDurability;
+import ink.xiuming.xtweak.feature.ElytraGlideStart;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -40,6 +41,13 @@ import net.minecraft.world.entity.player.Player;
 @Mixin(LocalPlayer.class)
 public abstract class ElytraKeepGlidingMixin
 {
+    /** 补发 START_FALL_FLYING 的间隔（tick）。 */
+    private static final int NOTIFY_INTERVAL_TICKS = 3;
+
+    /** 距离上次补发过了多少 tick。 */
+    @org.spongepowered.asm.mixin.Unique
+    private int xtweak$notifyTicks;
+
     @Inject(method = "tick", at = @At("TAIL"))
     private void xtweak$keepGlidingDuringSwap(CallbackInfo ci)
     {
@@ -70,5 +78,15 @@ public abstract class ElytraKeepGlidingMixin
 
         // 直接在本地把滑翔状态顶回来（= 原版 setSharedFlag(7, true)）。
         ((Player) self).startFallFlying();
+
+        // ⚠️ 光本地置位不够：ElytraGlideStart.start() 见到 isFallFlying()==true 会提前返回、
+        // 不发 START_FALL_FLYING，服务端就不知道我们要滑翔
+        // ⇒ 起飞时不停扑腾、烟花用不出去（用户实测）。
+        // 这里按节奏补发一次，让服务端也进入滑翔状态。
+        if (++xtweak$notifyTicks >= NOTIFY_INTERVAL_TICKS)
+        {
+            xtweak$notifyTicks = 0;
+            ElytraGlideStart.forceNotifyServer(self);
+        }
     }
 }

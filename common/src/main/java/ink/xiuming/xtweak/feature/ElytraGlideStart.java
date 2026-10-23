@@ -50,6 +50,39 @@ public final class ElytraGlideStart
     }
 
     /**
+     * <b>只发 {@code START_FALL_FLYING} 包</b>，不做本地预测（{@code tryToStartFallFlying}）。
+     *
+     * <h2>为什么需要它</h2>
+     *
+     * <p>{@link #start} 的第一句是「已经 {@code isFallFlying()} 就直接返回 false」——
+     * 而 {@code ElytraKeepGlidingMixin} 会在切甲窗口内把本地滑翔<b>强制顶成 true</b>，
+     * 于是 {@code start()} 永远提前返回、<b>永远不发包</b>，服务端根本不知道玩家想滑翔
+     * ⇒ 用户实测的「刚起飞一直扑腾、烟花用不出去」。</p>
+     *
+     * <p>本方法跳过那段提前返回，直接向服务端声明「我要滑翔」。
+     * 本地状态已由 mixin 维持，不需要再调 {@code tryToStartFallFlying()}。</p>
+     */
+    public static boolean forceNotifyServer(LocalPlayer player)
+    {
+        if (player == null || player.connection == null)
+        {
+            return false;
+        }
+
+        try
+        {
+            player.connection.send(new ServerboundPlayerCommandPacket(player,
+                    ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
+
+            return true;
+        }
+        catch (Throwable ignored)
+        {
+            return false;
+        }
+    }
+
+    /**
      * 尝试「现在就把滑翔接上」：{@code tryToStartFallFlying()} 成功之后才发
      * {@code START_FALL_FLYING} 包。
      *
