@@ -3619,8 +3619,28 @@ public class PersonalConfig
                         + "血量低 / 挨打 / 附近有敌对 / 有界面 / 身上没胸甲时不动；默认关")
                 .apply("xtweak.config");
 
+
+        /**
+         * <b>多少 tick 后切一次甲</b>（默认 <b>10</b>，范围 4~19）。
+         *
+         * <p>原版每 <b>20 tick</b> 扣 1 点耐久（javap 实测 {@code updateFallFlying}：
+         * {@code fallFlyTicks % 10 == 0} 且 {@code (fallFlyTicks / 10) % 2 == 0}）。
+         * 所以必须赶在 20 之前切一次胸甲 —— 服务端 {@code canGlide()} 变 false ⇒
+         * 退滑翔 ⇒ {@code fallFlyTicks} 归零，计数永远到不了 20。</p>
+         */
+        public static final ConfigInteger SWAP_TICKS = new ConfigInteger(
+                "elytraFastSwapTicks", 10, 4, 19, true,
+                "多少 tick 后切一次甲[范围 4~19；原版每 20 tick 扣 1 点耐久，必须小于 20]")
+                .apply("xtweak.config");
+
+        /** <b>保存/恢复速度</b>（默认<b>开</b>）—— 消除切甲窗口的减速。 */
+        public static final ConfigBoolean PRESERVE_SPEED = new ConfigBoolean(
+                "elytraFastPreserveSpeed", true,
+                "保存/恢复速度 —— 切甲期间保留速度，避免明显减速，默认开")
+                .apply("xtweak.config");
+
         public static final ImmutableList<IConfigBase> OPTIONS =
-                ImmutableList.of(GLIDE_TICKS, ARMOR_TICKS, AUTO_SWITCH);
+                ImmutableList.of(GLIDE_TICKS, ARMOR_TICKS, AUTO_SWITCH, SWAP_TICKS, PRESERVE_SPEED);
     }
 
     /**

@@ -6,8 +6,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import ink.xiuming.xtweak.feature.ElytraAutoSwitch;
+import ink.xiuming.xtweak.config.PersonalConfig;
 import ink.xiuming.xtweak.config.XTweakConfigs;
 import ink.xiuming.xtweak.feature.ElytraBounce;
+import ink.xiuming.xtweak.feature.ElytraFastDurability;
 import ink.xiuming.xtweak.feature.ElytraSwapState;
 import ink.xiuming.xtweak.feature.ElytraDurabilityGuard;
 import ink.xiuming.xtweak.feature.HarvestAutoSeed;
@@ -109,10 +111,16 @@ public abstract class MinecraftTickMixin
 
         if (durabilityOn)
         {
-            // 无限耐久模式：由它全权负责换甲（含 18 tick 周期切甲防耐久）。
-            ElytraDurabilityGuard.onClientTick();
+            // 无限耐久：<b>快速切甲循环</b>（穿胸甲 → 等退滑翔 → 换回鞘翅 + 立刻重滑翔 + 恢复速度）。
+            //
+            // 为什么换掉旧的 ElytraDurabilityGuard：它靠"等确认/RTT 自适应"，
+            // 中断滑翔的窗口太长，用户实测<b>减速非常严重</b>。
+            // 新版在同一个 tick 内换回并重发 START_FALL_FLYING，并把速度写回去。
+            ElytraFastDurability.onClientTick(
+                    PersonalConfig.ElytraDurability.SWAP_TICKS.getIntegerValue(),
+                    PersonalConfig.ElytraDurability.PRESERVE_SPEED.getBooleanValue());
 
-            // 状态机在此模式下不接管（传 false/false 让它走"全部关闭"的清理分支）。
+            // 状态机在此模式下不接管。
             ElytraSwapState.onClientTick(false, false);
         }
         else
