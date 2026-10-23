@@ -80,21 +80,46 @@ public abstract class MinecraftTickMixin
 
         HarvestAutoSeed.onClientTick();
 
-        // 鞘翅自动换装（弹跳 / 无限耐久）—— 统一状态机。
+        // ==================================================================
+        // 鞘翅：职责划分（2026-10-23 第二次修正）
+        // ==================================================================
         //
-        // ⚠️ 2026-10-23 关键修复：这里<b>不再</b>调用 ElytraDurabilityGuard 与
-        // ElytraAutoSwitch —— 它们是<b>旧的两套</b>换甲实现（各自有账本 / 缓冲格 /
-        // 重试预算），与 ElytraSwapState 同时运行时会<b>三方争抢胸甲槽</b>：
+        // 上一轮我把 ElytraDurabilityGuard 与 ElytraAutoSwitch 都停掉了，
+        // 导致<b>「18 tick 秒切一次胸甲」这个防耐久机制消失</b> ——
+        // 用户实测：手动滑翔后不再周期性切胸甲，鞘翅耐久会一路掉。
         //
-        //   用户实测现象：空中连按 3 次空格 ⇒ 换上鞘翅 → 被旧逻辑当成"盔甲"又卸下
-        //   → 胸甲不复原 / 穿着鞘翅直接掉下来 / 开自动换鞘翅反而飞不起来。
+        // 现在的职责划分（两个功能语义不同，实现也不同）：
         //
-        // 现在胸甲槽的自动换装<b>只有 ElytraSwapState 一个owner</b>，
-        // 旧类的代码保留（不删，避免大面积改动）但<b>不再驱动</b>。
-        // 猪灵防仇恨（PiglinGoldArmor）走的是其它槽位，不受影响。
-        ElytraSwapState.onClientTick(
-                XTweakConfigs.Features.ELYTRA_BOUNCE.getBooleanValue(),
-                XTweakConfigs.Features.ELYTRA_DURABILITY.getBooleanValue());
+        //   ① 【鞘翅无限耐久】(elytraDurability)
+        //      = 由 <b>ElytraDurabilityGuard</b> 负责。它的核心是
+        //        「滑翔到 trigger 刻（默认 18）前把胸甲换出来、停一下滑翔、
+        //          再换回鞘翅续飞」，从而永远赶在原版第 19 刻扣耐久之前。
+        //      这是它本来的设计，<b>不应该</b>被 ElytraSwapState 抢 owner。
+        //
+        //   ② 【鞘翅弹跳】(elytraBounce)
+        //      = 由 <b>ElytraSwapState</b> 负责。语义是
+        //        「空中下落按空格 → 换鞘翅 → 滑翔；落地不还原；蹲下才还原；
+        //          落地后再落体会自动重新滑翔」。
+        //      用户实测这个模式是<b>正常</b>的。
+        //
+        // 两者互斥：同 tick 只让<b>一个</b> owner 动胸甲槽，避免互相覆盖。
+        // ==================================================================
+        boolean durabilityOn = XTweakConfigs.Features.ELYTRA_DURABILITY.getBooleanValue();
+        boolean bounceOn = XTweakConfigs.Features.ELYTRA_BOUNCE.getBooleanValue();
+
+        if (durabilityOn)
+        {
+            // 无限耐久模式：由它全权负责换甲（含 18 tick 周期切甲防耐久）。
+            ElytraDurabilityGuard.onClientTick();
+
+            // 状态机在此模式下不接管（传 false/false 让它走"全部关闭"的清理分支）。
+            ElytraSwapState.onClientTick(false, false);
+        }
+        else
+        {
+            // 弹跳模式（或都关）：状态机负责，弹跳语义完全按用户口径。
+            ElytraSwapState.onClientTick(bounceOn, false);
+        }
 
         PiglinGoldArmor.onClientTick();
         ElytraBounce.onClientTick();

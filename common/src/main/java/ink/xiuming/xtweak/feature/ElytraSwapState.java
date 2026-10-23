@@ -58,6 +58,9 @@ public final class ElytraSwapState
     /** 判定「正在下落」的竖直速度阈值（格/tick）。 */
     private static final double FALLING_VELOCITY = -0.08D;
 
+    /** SWAP 点击到服务端确认需要几 tick。 */
+    private static final int SWAP_CONFIRM_TICKS = 4;
+
     /**
      * 换装后允许继续尝试「接上滑翔」的 tick 窗口。
      *
@@ -85,6 +88,9 @@ public final class ElytraSwapState
 
     /** 连续离地 tick 数。 */
     private static int airTicks;
+
+    /** 换装后经过的 tick 数（SWAP 确认窗口）。 */
+    private static int confirmTicks;
 
     /** 重试冷却。 */
     private static int retryCooldown;
@@ -120,6 +126,8 @@ public final class ElytraSwapState
         lastOnGround = true;
         airTicks = 0;
         retryCooldown = 0;
+        confirmTicks = 0;
+        glideRetryTicks = 0;
     }
 
     /**
@@ -204,57 +212,90 @@ public final class ElytraSwapState
         //
         // 换装那一 tick 服务端可能还没确认胸甲槽已变成鞘翅，
         // tryToStartFallFlying() 会失败 ⇒ 在窗口内继续尝试，直到真的滑翔起来。
+        // ⚠️ 2026-10-23 修：以前"成功启动滑翔"就把 glideRetryTicks 清 0。
+        // 但滑翔刚起来时，服务端同步包可能又把它清掉（本地预测被覆盖），
+        // 于是出现「滑翔一瞬间又站立」，而且再也没有重试。
+        // 现在把整个窗口跑满：期间只要"在空中 + 没在滑翔"就继续 start（每 tick 纠偏）。
         if (glideRetryTicks > 0 && active && onGround == false)
         {
-            if (player.isFallFlying())
+            if (player.isFallFlying() == false)
             {
-                glideRetryTicks = 0;
+                ElytraGlideStart.start(player);
             }
-            else if (ElytraGlideStart.start(player))
-            {
-                glideRetryTicks = 0;
-            }
-            else
-            {
-                --glideRetryTicks;
-            }
+
+            --glideRetryTicks;
         }
 
         // ================= 2) 维护 / 退出 =================
         if (active)
         {
-            // 我们换上的鞘翅还在吗？用「忽略耐久」的比较 —— 鞘翅耐久随飞行下降，
-            // 直接比组件会误判成"不是了"从而提前还原。
-            boolean stillOurs = sameStackIgnoringDamage(chestSlot(player), equippedElytra);
+            // 我们换上的鞘翅还在吗？
+            //
+            // ⚠️ 2026-10-23 修：以前这里 stillOurs == false 时**只清账、不还原**
+            // （注释写的是"避免覆盖玩家的操作"），结果是：
+            //   SWAP 点击要一 tick 服务端才确认，当刻读到的胸甲槽可能还是原胸甲
+            //   ⇒ stillOurs == false ⇒ 清账 ⇒ **再也不还原胸甲**，玩家穿着鞘翅落地
+            //   （用户实测：「切鞘翅后不滑翔」「落地也不自动切回盔甲」）。
+            //
+            // 现在改为宽容判定：只要 chest 槽是<b>空</b>或还是鞘翅，就认为账还在；
+            // 只有在胸甲槽确实变成了"另一件非鞘翅物品"、且<b>已经过了确认窗口</b>时，
+            // 才认定被外力换掉 —— 而且那种情况也要先尝试还原。
+            ItemStack chestNow = chestSlot(player);
+            boolean chestStillElytra = chestNow.isEmpty() || isElytra(chestNow);
 
-            if (stillOurs == false)
+            if (chestStillElytra)
             {
-                // 鞘翅被外力换掉了：清账，不强行还原（避免覆盖玩家的操作）
-                active = false;
-                snapshot = ItemStack.EMPTY;
-                equippedElytra = ItemStack.EMPTY;
-                bounceMode = false;
-            }
-            else if (bounceMode)
-            {
-                // ---- 弹跳模式：落地<b>不</b>还原；只有蹲下才还原 ----
-                if (onGround && sneaking)
+                // 账还在（哪怕暂时是空的）：刷新"我们那件鞘翅"的引用，继续维护。
+                if (isElytra(chestNow))
                 {
-                    restore(player);
+                    equippedElytra = chestNow.copy();
                 }
-                else if (onGround == false && player.isFallFlying() == false && falling
-                        && airTicks >= MIN_AIR_TICKS)
+
+                confirmTicks++;
+
+                if (bounceMode)
                 {
-                    // 落地后又离地并在下落 ⇒ 自动重新滑翔（这就是「弹起来」）
-                    ElytraGlideStart.start(player);
+                    // ---- 弹跳模式：落地不还原；只有蹲下才还原 ----
+                    if (onGround && sneaking)
+                    {
+                        restore(player);
+                    }
+                    else if (onGround == false && player.isFallFlying() == false && falling
+                            && airTicks >= MIN_AIR_TICKS)
+                    {
+                        ElytraGlideStart.start(player);
+                    }
+                }
+                else
+                {
+                    // ---- 无限耐久：落地立刻还原 ----
+                    if (onGround && retryCooldown == 0)
+                    {
+                        restore(player);
+                    }
                 }
             }
             else
             {
-                // ---- 无限耐久：落地立刻还原 ----
-                if (onGround && retryCooldown == 0)
+                // 胸甲槽变成了另一件物品：可能是玩家自己换的，也可能被别的功能动了。
+                // 给一点确认窗口（SWAP 要一 tick 才同步），窗口过了仍不是鞘翅才收手。
+                if (confirmTicks < SWAP_CONFIRM_TICKS)
                 {
+                    confirmTicks++;
+                }
+                else
+                {
+                    // 收手前先尝试把快照物品还原回去（绝不静默丢弃胸甲）。
                     restore(player);
+
+                    if (active)
+                    {
+                        // 还原也失败：至少把账清掉，避免下一个 tick 重复尝试。
+                        active = false;
+                        snapshot = ItemStack.EMPTY;
+                        equippedElytra = ItemStack.EMPTY;
+                        bounceMode = false;
+                    }
                 }
             }
         }
@@ -292,11 +333,11 @@ public final class ElytraSwapState
         XtweakLog.info("鞘翅自动换装", "进入",
                 "鞘翅=" + equippedElytra.getItem() + " 模式=" + (bounce ? "弹跳" : "无限耐久"));
 
-        // 换装后立刻尝试接上滑翔；失败则在随后几 tick 继续重试（见 glideRetryTicks）。
-        if (ElytraGlideStart.start(player) == false)
-        {
-            glideRetryTicks = GLIDE_RETRY_WINDOW;
-        }
+        // ⚠️ 不在这里启动滑翔：SWAP 点击要等一 tick 服务端才确认，
+        // 当刻 chest 槽可能还是原胸甲 ⇒ tryToStartFallFlying() 必然失败
+        // （用户实测「切鞘翅后不滑翔」）。统一交给下一 tick 起的重试窗口。
+        confirmTicks = 0;
+        glideRetryTicks = GLIDE_RETRY_WINDOW;
 
         return true;
     }
