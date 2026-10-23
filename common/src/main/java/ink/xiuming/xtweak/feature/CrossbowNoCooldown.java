@@ -85,6 +85,12 @@ public final class CrossbowNoCooldown
             // 诊断失败不影响游戏。
         }
     }
+    /** 时序追踪：每次调用都记一行（最多 64 行），用来还原"首发 vs 后续"的差异。 */
+    public static void trace(String line)
+    {
+        appendDiagFile("T" + System.currentTimeMillis() % 100000L + " " + line);
+    }
+
     /** 已经提示过的诊断键（每个只提示一次）。 */
     private static final java.util.Set<String> DIAG_SHOWN = java.util.concurrent.ConcurrentHashMap.newKeySet();
 

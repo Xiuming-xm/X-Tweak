@@ -40,6 +40,7 @@ public abstract class CrossbowReleasePowerMixin
         if (CrossbowNoCooldown.shouldForceCharge())
         {
             CrossbowNoCooldown.diag("getPowerForTime", null);
+            CrossbowNoCooldown.trace("getPowerForTime forced (orig=" + original + ")");
 
             return 1.0F;
         }

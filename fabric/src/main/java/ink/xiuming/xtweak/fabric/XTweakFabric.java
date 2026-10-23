@@ -31,5 +31,8 @@ public class XTweakFabric implements ClientModInitializer
     
         // 多版本移植（阶段 1）：启动时输出本版本的能力表汇总（不可用时给出原因）。
         ink.xiuming.xtweak.compat.CompatMatrix.logSummary();
+
+        // 前置条件（模组/版本）系统：为带条件的开关接入「不满足则禁用 + 强制关」。
+        ink.xiuming.xtweak.requirements.FeatureRequirements.install();
 }
 }

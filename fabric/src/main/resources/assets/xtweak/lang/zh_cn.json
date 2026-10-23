@@ -1396,5 +1396,17 @@
   "xtweak.hotkeys.category.all": "全部",
   "xtweak.config.name.crossbowAutoFire": "自动发射",
   "xtweak.config.prettyName.crossbowAutoFire": "自动发射",
-  "xtweak.config.comment.crossbowAutoFire": "装填满后自动射出[配合瞬间装填可连续射击；默认关]"
+  "xtweak.config.comment.crossbowAutoFire": "装填满后自动射出[配合瞬间装填可连续射击；默认关]",
+  "xtweak.config.name.exampleRequirementDemo": "无用",
+  "xtweak.config.prettyName.exampleRequirementDemo": "无用",
+  "xtweak.config.comment.exampleRequirementDemo": "演示：不满足前置条件时不允许启用、名字标红并在 tooltip 写明原因（需要 X-Test 模组 + 版本 1.22，可用子项豁免）",
+  "xtweak.config.name.exampleRequirementAllVersions": "全版本兼容",
+  "xtweak.config.prettyName.exampleRequirementAllVersions": "全版本兼容",
+  "xtweak.config.comment.exampleRequirementAllVersions": "打开后不再要求版本 1.22[演示用；默认关]",
+  "xtweak.config.name.exampleRequirementFakeMod": "伪模组存在",
+  "xtweak.config.prettyName.exampleRequirementFakeMod": "伪模组存在",
+  "xtweak.config.comment.exampleRequirementFakeMod": "打开后假装 X-Test 模组已安装[演示用；默认关]",
+  "xtweak.config.name.exampleGroup": "示例开关",
+  "xtweak.config.prettyName.exampleGroup": "示例开关",
+  "xtweak.config.comment.exampleGroup": "示例开关（组）"
 }

@@ -35,6 +35,7 @@ public abstract class CrossbowInstantReloadMixin
     private void xtweak$instantReload(ItemStack stack, LivingEntity entity, CallbackInfoReturnable<Integer> cir)
     {
         CrossbowNoCooldown.diag("getUseDuration", stack);
+        CrossbowNoCooldown.trace("getUseDuration dur=" + cir.getReturnValue());
         if (CrossbowNoCooldown.shouldInstantReload(stack))
         {
             cir.setReturnValue(Integer.valueOf(2));

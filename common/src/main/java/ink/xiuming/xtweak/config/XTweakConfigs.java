@@ -2693,14 +2693,15 @@ public class XTweakConfigs
     public static class Instance
     {
         // ---- 可折叠分组演示 ----
-        public static final ConfigInteger EXAMPLE_SUB_SLIDER = new ConfigInteger(
-                "exampleSubSlider", 5, 0, 10, true,
-                "子设置示例 —— 整数滑动条").apply(PREFIX);
+                        /** 演示子项：打开后不再检查版本（1.22）要求。 */
+        public static final ConfigBoolean EXAMPLE_REQ_ALL_VERSIONS = new ConfigBoolean(
+                "exampleRequirementAllVersions", false,
+                "全版本兼容 —— 打开后不再要求版本 1.22[演示用；默认关]").apply(PREFIX);
 
-        public static final ConfigBoolean EXAMPLE_SUB_SWITCH = new ConfigBoolean(
-                "exampleSubSwitch", true,
-                "子设置示例 —— 布尔开关").apply(PREFIX);
-
+        /** 演示子项：打开后假装 X-Test 模组已安装。 */
+        public static final ConfigBoolean EXAMPLE_REQ_FAKE_MOD = new ConfigBoolean(
+                "exampleRequirementFakeMod", false,
+                "伪模组存在 —— 打开后假装 X-Test 模组已安装[演示用；默认关]").apply(PREFIX);
         public static final ConfigHotkeyedExampleGroup EXAMPLE_GROUP = new ConfigHotkeyedExampleGroup();
 
         // ---- 1~11：各种配置类型 ----
@@ -2751,9 +2752,9 @@ public class XTweakConfigs
         {
             private ConfigHotkeyedExampleGroup()
             {
-                super("exampleGroup", false, "",
-                        ImmutableList.of(EXAMPLE_SUB_SLIDER, EXAMPLE_SUB_SWITCH),
-                        "折叠分组示例 —— 点左侧箭头展开子设置");
+                super("exampleRequirementDemo", false, "",
+                        ImmutableList.of(EXAMPLE_REQ_ALL_VERSIONS, EXAMPLE_REQ_FAKE_MOD),
+                        "无用 —— 演示：前置条件不满足时不允许启用、名字标红并在 tooltip 写明原因（需要 X-Test 模组 + 版本 1.22，可用子项豁免）");
                 this.apply(PREFIX);
             }
         }

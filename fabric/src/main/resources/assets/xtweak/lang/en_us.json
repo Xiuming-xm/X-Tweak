@@ -1396,5 +1396,17 @@
   "xtweak.hotkeys.category.all": "All",
   "xtweak.config.name.crossbowAutoFire": "Auto Fire",
   "xtweak.config.prettyName.crossbowAutoFire": "Auto Fire",
-  "xtweak.config.comment.crossbowAutoFire": "Fires automatically once loaded [combine with instant reload for continuous fire; off by default]"
+  "xtweak.config.comment.crossbowAutoFire": "Fires automatically once loaded [combine with instant reload for continuous fire; off by default]",
+  "xtweak.config.name.exampleRequirementDemo": "Useless",
+  "xtweak.config.prettyName.exampleRequirementDemo": "Useless",
+  "xtweak.config.comment.exampleRequirementDemo": "Demo: cannot be enabled unless requirements are met; the name turns red and the tooltip lists why (needs X-Test mod + version 1.22; the sub-options can waive them)",
+  "xtweak.config.name.exampleRequirementAllVersions": "All Versions",
+  "xtweak.config.prettyName.exampleRequirementAllVersions": "All Versions",
+  "xtweak.config.comment.exampleRequirementAllVersions": "Waives the version 1.22 requirement [demo only; off by default]",
+  "xtweak.config.name.exampleRequirementFakeMod": "Pretend Mod Present",
+  "xtweak.config.prettyName.exampleRequirementFakeMod": "Pretend Mod Present",
+  "xtweak.config.comment.exampleRequirementFakeMod": "Pretends the X-Test mod is installed [demo only; off by default]",
+  "xtweak.config.name.exampleGroup": "Example Switch",
+  "xtweak.config.prettyName.exampleGroup": "Example Switch",
+  "xtweak.config.comment.exampleGroup": "Example switch (group)"
 }
