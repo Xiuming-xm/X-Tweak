@@ -1423,5 +1423,8 @@
   "xtweak.config.comment.crossbowNoCooldown": "Hold right-click to fire continuously; one bolt is reloaded after releasing [crossbow only, client-side; off by default]",
   "xtweak.config.name.crossbowAutoFire": "Auto Fire",
   "xtweak.config.prettyName.crossbowAutoFire": "Auto Fire",
-  "xtweak.config.comment.crossbowAutoFire": "Hold right-click to fire continuously without repeated clicks [on by default]"
+  "xtweak.config.comment.crossbowAutoFire": "Hold right-click to fire continuously without repeated clicks [on by default]",
+  "xtweak.config.name.teleportFadeEnderPearl": "Ender Pearl Too",
+  "xtweak.config.prettyName.teleportFadeEnderPearl": "Ender Pearl Too",
+  "xtweak.config.comment.teleportFadeEnderPearl": "Also fade on ender pearl teleports [by default only /tp triggers; mounting/vehicle sync never triggers; off by default]"
 }

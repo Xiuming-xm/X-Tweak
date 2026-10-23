@@ -1,362 +1,588 @@
 package ink.xiuming.xtweak.feature;
 
-import ink.xiuming.xtweak.config.PersonalConfig;
-import ink.xiuming.xtweak.config.XTweakConfigs;
-import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
 import org.joml.SimplexNoise;
+import org.joml.Vector2d;
+import org.joml.Vector3d;
 
 /**
- * <b>相机微偏移</b>（2026-10-17 新增；同日 ② 重写为「旋转为主」）。
+ * <b>相机微偏移 —— CameraOverhaul 算法的完整移植</b>（2026-10-23 重写）。
  *
- * <h2>1. 旧实现为什么「基本没效果」</h2>
+ * <h2>为什么重写</h2>
  *
- * <p>上一版只做<b>位置</b>偏移：{@code |offset| = min(速度 × 0.15 × 强度, 0.08 格)}。
- * 0.08 格 ≈ 1.6 厘米（玩家高 1.8 格），在 60° 视角下相当于画面平移不到 2 像素，
- * 而位置偏移又完全不影响视线方向 —— 所以肉眼几乎看不出来，用户的判断是对的。</p>
+ * <p>原实现是自己凑的一套（速度→角度、死区、activity 平滑），毛病很多且难描述。
+ * 现在完全按参考实现 {@code 参考-CameraOverhaul}（Mirsario，GPL-3.0）的算法重写，
+ * 每个量都对应它里面的一个方法，因此行为可预期、参数有据可循。</p>
  *
- * <h2>2. 另一种实现思路：纯视角旋转</h2>
- *
- * <p>它的主体是<b>视角旋转</b>，全部以「度」为单位写进 {@code eulerRot}，再由
- * {@code Camera} 上的注入把差量贴回相机的四元数：</p>
- *
- * <ul>
- *   <li>垂直速度 → 俯仰：{@code velocity.y × 2.5}，带 0.4 的死区
- *       （压掉粘液块抖动）与独立缓动；</li>
- *   <li>侧移 → 翻滚：{@code -forwardRelVel.x × 10.0} 度 / (格/刻)；</li>
- *   <li>转向 → 翻滚：每帧累计 {@code yawDelta × 0.0048}，钳到 ±1、
- *       经 easeInOutCubic 映射后 × 1.25×1.25 ≈ <b>±1.56 度</b>；</li>
- *   <li>噪声摇晃：两个 SimplexNoise 通道（强度 0.6 度、频率 0.16）。</li>
- * </ul>
- *
- * <p>这正是「看得见」的原因：疾跑 0.3 格/刻 × 7 ≈ <b>2.1 度</b>俯仰，转向再加 1.5 度翻滚，
- * 量级是旧位置偏移的几十倍。注意那条思路里 {@code addRotation(pitch, yaw)}
- * <b>只回贴了俯仰与偏航</b>，翻滚分量其实被丢掉了 ——
- * 本实现把翻滚真正应用上去（见第 3 节），这是本实现的<b>有意增强</b>。</p>
- *
- * <h2>3. 本实现（只有一条主链，四个旋钮）</h2>
+ * <h2>算法结构（与参考实现一一对应）</h2>
  *
  * <ol>
- *   <li><b>速度先钳制</b>：三个轴的 {@code deltaMovement} 各钳到 ±速度上限
- *       （默认 0.35 格/刻 ≈ 7 m/s；走路 0.21、疾跑 0.28 都碰不到，只有鞘翅高速会被钳住）；</li>
- *   
- *         <li>垂直速度 → 俯仰（系数 ×0.35，带 0.05 格/刻死区，压掉台阶/粘液块抖动）；</li>
- *         <li>侧移速度 → 翻滚（系数 ×1.4）：向右平移 ⇒ 相机「往右压」；</li>
- *         <li>转向 → 翻滚：每帧偏航差量累计（{@code ×0.045}，钳到 ±1 后按
- *             「最大旋转偏移 ×0.45」缩放，并按 {@code e^{-6dt}} 自动回正）；</li>
- *       </ul></li>
- *   <li><b>缓动</b>：一阶低通 {@code v += (target - v) × (1 - e^{-k·dt})}，
- *       {@code k = 6}（俯仰）/ {@code 9}（翻滚）1 秒，帧率无关；
- *       再叠一个随速度淡入的 SimplexNoise 摇晃（0.35 度、0.35 Hz，站着不动时为 0）；</li>
- *   <li><b>角度再钳制</b>：俯仰与翻滚都夹到 {@code ±最大旋转偏移}（默认 2.5 度）⇒
- *       速度一旦超过上限，角度就<b>完全收敛为常数</b>，不会再随鞘翅速度线性放大；</li>
- *   <li><b>位置偏移（辅）</b>：水平速度反方向拖一点，{@code 0.05 格/(格/刻)}、
- *       硬上限 0.06 格 —— 只作「惯性」的补味，单独看不出，且不会把相机推进方块。</li>
+ *   <li><b>上下文切换</b>（{@code updateContext}）：根据状态挑一组参数
+ *       （步行 / 疾跑 / 游泳 / 飞行 / 坐骑 / 载具），用
+ *       {@code dampStep(contextTransitionSmoothing, dt)} 平滑插值过去；</li>
+ *   <li><b>相机平滑</b>（{@code cameraSmoothingOffset}）：把鼠标的真实角度变化
+ *       累加成连续流 {@code contYaw/contPitch}，再用指数平滑得到 {@code smYaw/smPitch}，
+ *       偏移 = 平滑值 − 当前值；</li>
+ *   <li><b>噪声摇动</b>（{@code noiseOffset}）：{@code SimplexNoise} 三路采样，
+ *       带淡入淡出（转头/移动/交互会打断）；</li>
+ *   <li><b>竖直速度俯仰</b>（{@code verticalVelocityPitchOffset}）：带阈值过滤，
+ *       避免史莱姆方块抖动；</li>
+ *   <li><b>前向速度俯仰</b>（{@code forwardVelocityPitchOffset}）；</li>
+ *   <li><b>转头翻滚</b>（{@code turningRollOffset}）：累加 + 衰减 + easeInOutCubic 整形；</li>
+ *   <li><b>侧移翻滚</b>（{@code strafingRollOffset}）。</li>
  * </ol>
  *
- * <h2>4. 落点：{@code Camera.setup} 的 RETURN（javap 实测）</h2>
+ * <h2>所有平滑都用「帧率无关」的 damp</h2>
  *
- * <pre>
- * public void setup(Level, Entity, boolean thirdPerson, boolean inverseView, float partialTick);
- * protected void setRotation(float yRot, float xRot);     // ← 会重建四元数与三个基向量
- * protected void setPosition(Vec3);
- * public Quaternionf rotation();                          // ← 返回的是那个字段本体
- * </pre>
- *
- * <p>RETURN 时原版已经算完 {@code xRot/yRot/position/rotation/forwards/up/left}。
- * 俯仰走原版 {@code setRotation(yRot, xRot + pitch)}（完全复用原版数学，不自己拼四元数），
- * 然后再对 {@code rotation()} 做一次绕<b>本地 Z 轴</b>（视线轴）的 {@code rotateAxis}
- * 把翻滚贴上去，并用新四元数重算三个基向量
- * （{@code (Vector3f) forwardVector()).set(0,0,1).rotate(q)} …）——
- * 于是 {@code forwards/up/left} 与视矩阵始终一致，不会出现「看到的方向」和
- * 「射线打的方向」不一致。翻滚为 0 时这三行整体跳过。</p>
- *
- * <h2>5. 关闭时与原版等价</h2>
- *
- * <p>{@link #computeOffset} 在总开关关闭、当前视角档位未勾选、强度/上限/系数为 0 时
- * 返回 {@code false} 并把内部缓动状态清零；mixin 第一行就 return ——
- * 不调 {@code setPosition}、不调 {@code setRotation}、不碰四元数，相机状态与原版完全相同。</p>
- *
- * <h2>6. 已知限制</h2>
- *
- * <ul>
- *   <li>纯客户端：只改客户端相机，不写实体、不发包，服务端视角与命中判定不受影响；</li>
- *   <li>翻滚只作用于视矩阵与三个基向量，<b>不</b>改 {@code xRot/yRot}（那两个字段仍只含原版俯仰+本功能的俯仰偏移），
- *       所以第一人称准星仍指向原版方向（翻滚本来就不改变视线方向）；</li>
- *   <li>摇晃噪声在「站着不动」时为 0，但走动时始终存在：它是「有机感」的来源，
- *       嫌晃就把强度调到 0.3 以下（噪声幅度与强度线性相关）；</li>
- *   <li>切视角（F5）那一帧的偏航差量会被当成转向，代码里用 25 度/帧的门槛把它挡掉；</li>
- *   
- * </ul>
+ * <p>{@code dampStep(s, dt) = 1 - (s*s)^dt}，{@code lerp(a, b, step)} ——
+ * 这是参考实现的核心，也是「回正平滑、不跳变」的关键：
+ * <b>每一帧都在向目标逼近，而不是靠开关式硬切</b>。</p>
  */
 public final class CameraOffset
 {
-    /** 功能标识 —— 与总开关配置名一致。 */
-    public static final String FEATURE_ID = "cameraOffset";
+    // ── 时间（对应参考实现的 TimeSystem）──────────────────────────────
 
-    private static final double DEG_TO_RAD = Math.PI / 180.0D;
+    private static long prevNanos;
+    private static double deltaTime;
+    private static double accumulatedTime;
 
-    /** 垂直速度 → 俯仰的相对系数（本实现取 0.35；量级参考 2.5 / 7.0 ≈ 0.36）。 */
-    private static final double VERTICAL_PITCH_RATIO = 0.35D;
+    /** 推进时间；每帧调用一次。 */
+    public static void updateTime()
+    {
+        long now = System.nanoTime();
 
-    /** 侧移速度 → 翻滚的相对系数（量级参考 10.0 / 7.0 ≈ 1.43）。 */
-    private static final double STRAFE_ROLL_RATIO = 1.4D;
+        if (prevNanos <= 0L)
+        {
+            prevNanos = now - 1L;
+        }
 
-    /** 转向翻滚：每 1 度偏航差量累计多少（钳到 ±1 之后即「满舵」）。 */
-    private static final double ROLL_PER_TURN_DEGREE = 0.045D;
+        deltaTime = Math.min(0.1D, (now - prevNanos) / 1_000_000_000.0D);
+        prevNanos = now;
+        accumulatedTime += deltaTime;
+    }
 
-    /** 转向翻滚最多占「最大旋转偏移」的比例（量级参考 ≈1.56 度 / 2.5 度 ≈ 0.62，这里更保守）。 */
-    private static final double TURN_ROLL_MAX_RATIO = 0.45D;
+    // ── 数学工具（对应参考实现 MathUtils）─────────────────────────────
 
-    /** 转向翻滚的自动回正速率（1/秒）。 */
-    private static final double TURN_ROLL_DECAY = 6.0D;
+    static double clamp(double v, double min, double max)
+    {
+        return v < min ? min : (v > max ? max : v);
+    }
 
-    /** 垂直速度死区（格/刻）—— 小于它就不参与俯仰，压掉台阶与粘液块抖动。 */
-    private static final double VERTICAL_DEADZONE = 0.05D;
+    static double clamp01(double v)
+    {
+        return v < 0.0D ? 0.0D : (v > 1.0D ? 1.0D : v);
+    }
 
-    /** 相机摇晃：满速时的幅度（度）与频率（Hz）。 */
-    private static final double SWAY_AMPLITUDE = 0.35D;
-    private static final double SWAY_FREQUENCY = 0.35D;
+    static double lerp(double a, double b, double t)
+    {
+        return a + (b - a) * clamp01(t);
+    }
 
-    /** 位置偏移：每 1 格/刻水平速度滞后多少格，以及硬上限（格）。 */
-    private static final double POSITION_LAG_PER_SPEED = 0.05D;
-    private static final double POSITION_LAG_MAX = 0.06D;
+    /** 帧率无关的平滑步长。 */
+    static double dampStep(double smoothing, double dt)
+    {
+        return 1.0D - Math.pow(Math.max(0.0D, Math.min(1.0D, smoothing))
+                * Math.max(0.0D, Math.min(1.0D, smoothing)), dt);
+    }
 
-    /** 缓动速率（1/秒）：俯仰 / 翻滚。 */
-    private static final double PITCH_SMOOTHING = 6.0D;
-    private static final double ROLL_SMOOTHING = 9.0D;
+    static double damp(double src, double dst, double smoothing, double dt)
+    {
+        return lerp(src, dst, dampStep(smoothing, dt));
+    }
 
-    /** 单帧偏航变化超过这个度数（F5 / 传送）就不参与转向翻滚。 */
-    private static final double MAX_TURN_STEP = 25.0D;
+    static double stepTowards(double current, double target, double step)
+    {
+        if (current < target)
+        {
+            return Math.min(current + step, target);
+        }
 
-    /** 缓动后的俯仰 / 翻滚（度）。 */
-    private static double smoothedPitch;
-    private static double smoothedRoll;
+        return current > target ? Math.max(current - step, target) : current;
+    }
 
-    /** 转向翻滚的累计量（-1~1）。 */
-    private static double turnRoll;
+    /** 把单帧角度步长折到 (-180, 180)，防止跨 360 边界时爆掉。 */
+    static double unwrapStep(double d)
+    {
+        d = d % 360.0D;
 
-    /** 上一帧的相机偏航（度）。 */
-    private static float lastYaw;
-    private static boolean hasYaw;
+        if (d <= -180.0D)
+        {
+            d += 360.0D;
+        }
+        else if (d > 180.0D)
+        {
+            d -= 360.0D;
+        }
 
-    /** 连续"没动"的帧数（用累计位移判断，比单帧速度可靠）。 */
-    private static int idleFrames;
+        return d;
+    }
 
-    /** 上一次记录的位置与朝向。 */
-    private static double lastX, lastY, lastZ;
-    private static boolean hasLastPos;
-    private static float lastYawForIdle;
+    static double wrapDiff(double d)
+    {
+        return unwrapStep(d);
+    }
 
-    /** 平滑后的"活跃度"（0=待机/飞行，1=正常移动），避免开关式跳变造成抽搐。 */
-    private static double activity;
+    // ── 上下文参数（对应 ConfigData.General / Contextual）──────────────
 
-    /** 上一帧的 {@code System.nanoTime()}（算 dt 用；0 = 还没采过）。 */
-    private static long lastFrameNanos;
+    /** 每种状态一组参数。 */
+    public static final class Context
+    {
+        public double strafingRollFactor = 10.0D;
+        public double forwardVelocityPitchFactor = 7.0D;
+        public double verticalVelocityPitchFactor = 2.5D;
+        public double horizontalVelocitySmoothingFactor = 1.0D;
+        public double verticalVelocitySmoothingFactor = 1.0D;
+        public double cameraSmoothing;
 
-    /** 摇晃噪声的相位（随时间前进）。 */
-    private static double swayPhase;
+        void set(Context other)
+        {
+            this.strafingRollFactor = other.strafingRollFactor;
+            this.forwardVelocityPitchFactor = other.forwardVelocityPitchFactor;
+            this.verticalVelocityPitchFactor = other.verticalVelocityPitchFactor;
+            this.horizontalVelocitySmoothingFactor = other.horizontalVelocitySmoothingFactor;
+            this.verticalVelocitySmoothingFactor = other.verticalVelocitySmoothingFactor;
+            this.cameraSmoothing = other.cameraSmoothing;
+        }
+
+        void lerpTo(Context from, Context to, double step)
+        {
+            this.strafingRollFactor = lerp(from.strafingRollFactor, to.strafingRollFactor, step);
+            this.forwardVelocityPitchFactor = lerp(from.forwardVelocityPitchFactor,
+                    to.forwardVelocityPitchFactor, step);
+            this.verticalVelocityPitchFactor = lerp(from.verticalVelocityPitchFactor,
+                    to.verticalVelocityPitchFactor, step);
+            this.horizontalVelocitySmoothingFactor = lerp(from.horizontalVelocitySmoothingFactor,
+                    to.horizontalVelocitySmoothingFactor, step);
+            this.verticalVelocitySmoothingFactor = lerp(from.verticalVelocitySmoothingFactor,
+                    to.verticalVelocitySmoothingFactor, step);
+            this.cameraSmoothing = lerp(from.cameraSmoothing, to.cameraSmoothing, step);
+        }
+    }
+
+    // 六种状态（默认值完全照抄参考实现 ConfigData 的构造器）
+    private static final Context WALKING = new Context();
+    private static final Context SPRINTING = new Context();
+    private static final Context SWIMMING = new Context();
+    private static final Context FLYING = new Context();
+    private static final Context MOUNTS = new Context();
+    private static final Context VEHICLES = new Context();
+
+    static
+    {
+        SPRINTING.strafingRollFactor = 12.5D;
+        SPRINTING.forwardVelocityPitchFactor = 9.5D;
+
+        FLYING.strafingRollFactor *= -1.0D;
+
+        SWIMMING.strafingRollFactor *= -3.0D;
+        SWIMMING.forwardVelocityPitchFactor *= 3.0D;
+        SWIMMING.verticalVelocityPitchFactor *= 3.0D;
+
+        MOUNTS.strafingRollFactor *= 2.0D;
+        MOUNTS.forwardVelocityPitchFactor *= 0.5D;
+
+        VEHICLES.strafingRollFactor *= 0.5D;
+        VEHICLES.forwardVelocityPitchFactor *= 0.5D;
+        VEHICLES.verticalVelocityPitchFactor *= 2.0D;
+
+        SPRINTING.cameraSmoothing = 0.6D;
+        SWIMMING.cameraSmoothing = 1.5D;
+        FLYING.cameraSmoothing = 1.0D;
+        MOUNTS.cameraSmoothing = 1.0D;
+        VEHICLES.cameraSmoothing = 0.0D;
+    }
+
+    // ── 通用参数（对应 ConfigData.General）────────────────────────────
+
+    private static final double CONTEXT_TRANSITION_SMOOTHING = 0.1D;
+    private static final double TURNING_ROLL_ACCUMULATION = 1.0D;
+    private static final double TURNING_ROLL_INTENSITY = 1.25D;
+    private static final double TURNING_ROLL_SMOOTHING = 1.0D;
+    private static final double CAMERA_SWAY_INTENSITY = 0.60D;
+    private static final double CAMERA_SWAY_FREQUENCY = 0.16D;
+    private static final double CAMERA_SWAY_FADE_IN_DELAY = 0.15D;
+    private static final double CAMERA_SWAY_FADE_IN_LENGTH = 5.0D;
+    private static final double CAMERA_SWAY_FADE_OUT_LENGTH = 0.75D;
+
+    private static final double BASE_VERTICAL_PITCH_SMOOTHING = 0.00004D;
+    private static final double VERTICAL_PITCH_THRESHOLD = 0.4D;
+    private static final double BASE_FORWARD_PITCH_SMOOTHING = 0.008D;
+    private static final double BASE_TURNING_ROLL_ACCUMULATION = 0.0048D;
+    private static final double BASE_TURNING_ROLL_INTENSITY = 1.25D;
+    private static final double BASE_TURNING_ROLL_SMOOTHING = 0.0825D;
+    private static final double BASE_STRAFING_ROLL_SMOOTHING = 0.008D;
+    private static final double CAMERASWAY_FADING_SMOOTHNESS = 3.0D;
+    private static final double BASE_MOUSE_SMOOTHING = 16.0D;
+    private static final double MOUSE_SMOOTHING_THRESHOLD = 0.001D;
+
+    // ── 运行时状态 ───────────────────────────────────────────────────
+
+    private static final Context ctxCfg = new Context();
+
+    private static final Vector3d prevCameraEulerRot = new Vector3d();
+    private static final Vector3d prevEntityVelocity = new Vector3d();
+
+    private static double lastActionTime;
+    private static int prevPerspective = -1;
+
+    /** 输出：位置偏移（3）+ 欧拉角偏移（3）。 */
+    private static final double[] offset = new double[6];
+
+    private static double prevVerticalVelocityPitchOffset;
+    private static double prevForwardVelocityPitchOffset;
+    private static double turningRollTargetOffset;
+    private static double prevStrafingRollOffset;
+
+    private static double cameraSwayFactor;
+    private static double cameraSwayFactorTarget;
+
+    private static boolean msInit;
+    private static double prevYawNorm;
+    private static double prevPitchNorm;
+    private static double contYaw;
+    private static double contPitch;
+    private static double smYaw;
+    private static double smPitch;
+
+    private static boolean initialized;
 
     private CameraOffset()
     {
     }
 
-    /** 总开关（默认 false）。 */
-    public static boolean isEnabled()
+    /** 重置所有状态（视角档位切换 / 关功能 / 换世界时调用）。 */
+    public static void reset()
     {
-        return XTweakConfigs.Features.CAMERA_OFFSET.getBooleanValue();
+        prevVerticalVelocityPitchOffset = 0.0D;
+        prevForwardVelocityPitchOffset = 0.0D;
+        turningRollTargetOffset = 0.0D;
+        prevStrafingRollOffset = 0.0D;
+        cameraSwayFactor = 0.0D;
+        cameraSwayFactorTarget = 0.0D;
+        msInit = false;
+        initialized = false;
+        prevPerspective = -1;
+        prevCameraEulerRot.set(0.0D, 0.0D, 0.0D);
+        prevEntityVelocity.set(0.0D, 0.0D, 0.0D);
+
+        for (int i = 0; i < offset.length; i++)
+        {
+            offset[i] = 0.0D;
+        }
     }
 
     /**
-     * 计算当前帧要叠加到相机上的偏移。
+     * 相机帧更新（对应参考实现的 {@code onCameraUpdate}）。
      *
-     * @param entity      相机跟随的实体
-     * @param thirdPerson {@code Camera.setup} 的第 3 个参数（true = 第三人称）
-     * @param cameraYaw   原版已经算好的相机偏航（度），用来把速度分解成前后 / 左右
-     * @param out         输出：{@code [0..2]} = 世界坐标位移（格），{@code [3]} = 俯仰（度），
-     *                    {@code [4]} = 翻滚（度）
-     * @return {@code false} = 这一帧不生效（开关关闭 / 视角档位未勾选 / 参数为 0 / 没有实体）
+     * @param velocity     实体速度（x/y/z）
+     * @param cameraYaw    相机偏航角（度）
+     * @param cameraPitch  相机俯仰角（度）
+     * @param perspective  视角：0 = 第一人称，1 = 第三人称，2 = 第三人称反向
+     * @param firstPersonOk  第一人称是否启用
+     * @param thirdPersonOk  第三人称是否启用
+     * @return 是否产生了偏移（false 时调用方不应叠加）
      */
-    public static boolean computeOffset(Entity entity, boolean thirdPerson, float cameraYaw, double[] out)
+    public static boolean onCameraUpdate(double velX, double velY, double velZ,
+            double cameraYaw, double cameraPitch, int perspective,
+            boolean firstPersonOk, boolean thirdPersonOk)
     {
-        if (isEnabled() == false || entity == null || out.length < 5)
-        {
-            reset();
+        updateTime();
 
+        // ---- 上下文判定（对应 updateContext）----
+        Ctx ctx = detectContext(velX, velY, velZ);
+        Context target = switch (ctx)
+        {
+            case SPRINTING -> SPRINTING;
+            case SWIMMING -> SWIMMING;
+            case FLYING -> FLYING;
+            case MOUNTS -> MOUNTS;
+            case VEHICLES -> VEHICLES;
+            default -> WALKING;
+        };
+
+        if (initialized == false)
+        {
+            ctxCfg.set(target);
+            initialized = true;
+        }
+        else
+        {
+            double smoothing = CONTEXT_TRANSITION_SMOOTHING > 0.0D
+                    ? dampStep(CONTEXT_TRANSITION_SMOOTHING, deltaTime) : 1.0D;
+
+            ctxCfg.lerpTo(ctxCfg, target, dampStep(1.0D - smoothing, deltaTime));
+        }
+
+        // ---- 清零本帧输出 ----
+        for (int i = 0; i < 6; i++)
+        {
+            offset[i] = 0.0D;
+        }
+
+        boolean firstPerson = perspective == 0;
+
+        if ((firstPerson == false && thirdPersonOk == false)
+                || (firstPerson && firstPersonOk == false))
+        {
             return false;
         }
 
-        if (thirdPerson)
+        // 视角切换时不要让状态机"炸掉"（参考实现同样处理）
+        if (perspective != prevPerspective)
         {
-            if (PersonalConfig.CameraOffset.THIRD_PERSON.getBooleanValue() == false)
-            {
-                reset();
-
-                return false;
-            }
-        }
-        else if (PersonalConfig.CameraOffset.FIRST_PERSON.getBooleanValue() == false)
-        {
-            reset();
-
-            return false;
+            msInit = false;
+            prevPerspective = perspective;
         }
 
-                  // ① 飞行时按"待机"处理（软处理：让活跃度淡出，避免突然跳变）。
-          boolean forcedIdle = entity instanceof net.minecraft.world.entity.player.Player player
-                  && player.getAbilities() != null
-                  && player.getAbilities().flying;
-
-          // ② 待机判定（累计位移）：单帧速度有噪声（落地/摩擦），所以看最近几帧
-          //    有没有真的移动或转视角；连续几帧几乎不动 ⇒ 活跃度淡出。
-          //
-          //    ⚠️ 视角用 <b>cameraYaw</b>（相机朝向）而不是 entity.getYRot()：
-          //    站着不动转头时，身体朝向不变而相机在转 —— 用身体朝向会把"正在转头"
-          //    误判成"待机"，activity 掉到 0 再被 reset 清零，
-          //    表现就是用户报的「前半段正常、回正瞬间跳回」。
-          double px = entity.getX();
-          double py = entity.getY();
-          double pz = entity.getZ();
-          float yawNow = cameraYaw;
-
-          if (hasLastPos)
-          {
-              double moved = Math.abs(px - lastX) + Math.abs(py - lastY) + Math.abs(pz - lastZ);
-              double turned = Math.abs(Mth.wrapDegrees(yawNow - lastYawForIdle));
-
-              idleFrames = (moved < 0.002D && turned < 0.05D) ? idleFrames + 1 : 0;
-          }
-          else
-          {
-              hasLastPos = true;
-              idleFrames = 0;
-          }
-
-          lastX = px;
-          lastY = py;
-          lastZ = pz;
-          lastYawForIdle = yawNow;
-
-          boolean idle = forcedIdle || idleFrames >= 3;
-
-          double target = idle ? 0.0D : 1.0D;
-          double blend = Mth.clamp(frameDeltaSeconds() * 8.0D, 0.0D, 1.0D);
-          activity += (target - activity) * blend;
-
-          // ⚠️ 这里以前会 `reset()`（把 smoothedPitch / smoothedRoll 硬清零）。
-          // 用户实测的后果就是「转头偏移前半段正常，回正时瞬间跳回」——
-          // 因为 activity 一旦掉到阈值以下，偏移不是"淡出"而是"瞬间归零"。
-          // 现在**不 reset**：让 activity 继续衰减、smoothed 值按自身平滑系数自然收敛到 0，
-          // 全程连续，不存在跳变。activity 极小时输出本身已经不可见。
-
-          double strength = PersonalConfig.CameraOffset.STRENGTH.getDoubleValue() * activity;
-        double maxRotation = PersonalConfig.CameraOffset.MAX_ROTATION.getDoubleValue();
-        double degreesPerSpeed = PersonalConfig.CameraOffset.DEGREES_PER_SPEED.getDoubleValue();
-        double speedCap = PersonalConfig.CameraOffset.SPEED_CAP.getDoubleValue();
-
-        if (strength <= 0.0D || maxRotation <= 0.0D || degreesPerSpeed <= 0.0D)
+        // ---- 记录"玩家刚刚有动作"（打断摇动）----
+        if (prevEntityVelocity.x != velX || prevEntityVelocity.y != velY
+                || prevEntityVelocity.z != velZ
+                || prevCameraEulerRot.y != cameraYaw || prevCameraEulerRot.x != cameraPitch)
         {
-            reset();
-
-            return false;
+            lastActionTime = accumulatedTime;
         }
 
-        double dt = frameDeltaSeconds();
-        Vec3 delta = entity.getDeltaMovement();
-        double cap = Math.max(0.01D, speedCap);
+        // ---- XY：相机平滑 + 噪声摇动 ----
+        cameraSmoothingOffset(cameraYaw, cameraPitch);
+        noiseOffset();
 
-        // ① 速度先钳制：超过上限后输入不再增长（高速收敛的第一层）
-        double vx = Mth.clamp(delta.x, -cap, cap);
-        double vy = Mth.clamp(delta.y, -cap, cap);
-        double vz = Mth.clamp(delta.z, -cap, cap);
+        // ---- X：竖直 / 前向速度俯仰 ----
+        verticalVelocityPitchOffset(velX, velY, velZ, cameraYaw);
+        forwardVelocityPitchOffset(velX, velY, velZ, cameraYaw);
 
-        double yawRad = cameraYaw * DEG_TO_RAD;
-        double sin = Math.sin(yawRad);
-        double cos = Math.cos(yawRad);
+        // ---- Z：转头 / 侧移翻滚 ----
+        turningRollOffset(cameraYaw, perspective);
+        strafingRollOffset(velX, velY, velZ, cameraYaw);
 
-        // 官方映射下 yaw=0 朝 +Z：前向 = (-sin, 0, cos)，右向 = (-cos, 0, -sin)
-        double forward = -vx * sin + vz * cos;
-        double right = -vx * cos - vz * sin;
-        double vertical = Math.abs(vy) < VERTICAL_DEADZONE ? 0.0D : vy;
-
-        double scale = degreesPerSpeed * strength;
-
-        // ② 速度 → 角度
-        double pitchTarget = (forward + vertical * VERTICAL_PITCH_RATIO) * scale;
-
-        if (hasYaw)
-        {
-            double yawStep = Mth.wrapDegrees(cameraYaw - lastYaw);
-
-            turnRoll = Math.abs(yawStep) <= MAX_TURN_STEP
-                    ? Mth.clamp(turnRoll + yawStep * ROLL_PER_TURN_DEGREE, -1.0D, 1.0D)
-                    : 0.0D;
-        }
-
-        lastYaw = cameraYaw;
-        hasYaw = true;
-        turnRoll *= Math.exp(-TURN_ROLL_DECAY * dt);
-
-        double rollTarget = right * STRAFE_ROLL_RATIO * scale
-                + turnRoll * maxRotation * TURN_ROLL_MAX_RATIO;
-
-        // ③ 缓动（帧率无关的一阶低通）
-        smoothedPitch += (pitchTarget - smoothedPitch) * smoothingFactor(PITCH_SMOOTHING, dt);
-        smoothedRoll += (rollTarget - smoothedRoll) * smoothingFactor(ROLL_SMOOTHING, dt);
-
-        // ④ 随速度淡入的摇晃（站着不动时为 0）
-        double speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
-        double speedRatio = Mth.clamp(speed / cap, 0.0D, 1.0D);
-
-        swayPhase += dt * SWAY_FREQUENCY * Math.PI * 2.0D;
-
-        double sway = SimplexNoise.noise((float) swayPhase, 1337.0F) * SWAY_AMPLITUDE * strength * speedRatio;
-        double swayRoll = SimplexNoise.noise((float) swayPhase, 6969.0F) * SWAY_AMPLITUDE * 0.6D * strength * speedRatio;
-
-        // ⑤ 角度再钳制（高速收敛的第二层：到上限后就是常数）
-        double pitch = Mth.clamp(smoothedPitch + sway, -maxRotation, maxRotation);
-        double roll = Mth.clamp(smoothedRoll + swayRoll, -maxRotation, maxRotation);
-
-        // ⑥ 位置偏移（辅）：沿水平速度反方向拖一点
-        double horizontal = Math.sqrt(vx * vx + vz * vz);
-        double magnitude = Math.min(horizontal * POSITION_LAG_PER_SPEED, POSITION_LAG_MAX);
-
-        out[0] = horizontal > 1.0E-4D ? -(vx / horizontal) * magnitude : 0.0D;
-        out[1] = Mth.clamp(-vy * POSITION_LAG_PER_SPEED * 0.5D, -POSITION_LAG_MAX, POSITION_LAG_MAX);
-        out[2] = horizontal > 1.0E-4D ? -(vz / horizontal) * magnitude : 0.0D;
-        out[3] = pitch;
-        out[4] = roll;
+        prevEntityVelocity.set(velX, velY, velZ);
+        prevCameraEulerRot.set(cameraPitch, cameraYaw, 0.0D);
 
         return true;
     }
 
-    /** 重置缓动状态（功能关闭 / 视角档位未勾选时调用，保证下次开启从 0 缓入）。 */
-    public static void reset()
+    /** 把某条偏移累加进输出。 */
+    private static void addRot(double pitch, double yaw, double roll)
     {
-        smoothedPitch = 0.0D;
-        smoothedRoll = 0.0D;
-        turnRoll = 0.0D;
-        lastYaw = 0.0F;
-        hasYaw = false;
-        lastFrameNanos = 0L;
-        swayPhase = 0.0D;
+        offset[3] += pitch;
+        offset[4] += yaw;
+        offset[5] += roll;
     }
 
-    /** 帧间隔（秒），首帧按 60 FPS 估计，并夹到 1~100 ms 之间。 */
-    private static double frameDeltaSeconds()
+    private static void addPos(Vector3d v)
     {
-        long now = System.nanoTime();
-        double dt = lastFrameNanos == 0L ? (1.0D / 60.0D) : (now - lastFrameNanos) / 1.0E9D;
-
-        lastFrameNanos = now;
-
-        return Mth.clamp(dt, 0.001D, 0.1D);
+        offset[0] += v.x;
+        offset[1] += v.y;
+        offset[2] += v.z;
     }
 
-    /** 一阶低通的单帧系数：{@code 1 - e^{-rate·dt}}（帧率无关）。 */
-    private static double smoothingFactor(double ratePerSecond, double dt)
+    /** 输出数组（长度 6：pos xyz + euler pitch/yaw/roll）。 */
+    public static double[] offset()
     {
-        return 1.0D - Math.exp(-ratePerSecond * dt);
+        return offset;
+    }
+
+    // ── 上下文检测 ───────────────────────────────────────────────────
+
+    private enum Ctx
+    {
+        WALKING, SPRINTING, SWIMMING, FLYING, MOUNTS, VEHICLES
+    }
+
+    private static Ctx detectContext(double velX, double velY, double velZ)
+    {
+        var minecraft = net.minecraft.client.Minecraft.getInstance();
+
+        if (minecraft == null || minecraft.player == null)
+        {
+            return Ctx.WALKING;
+        }
+
+        var player = minecraft.player;
+
+        if (player.getVehicle() != null)
+        {
+            // 船/矿车 = VEHICLES，其余（马/猪等可骑乘生物）= MOUNTS
+            return player.getVehicle() instanceof net.minecraft.world.entity.LivingEntity
+                    ? Ctx.MOUNTS : Ctx.VEHICLES;
+        }
+
+        if (player.isSwimming())
+        {
+            return Ctx.SWIMMING;
+        }
+
+        if (player.getAbilities() != null && player.getAbilities().flying)
+        {
+            return Ctx.FLYING;
+        }
+
+        if (player.isFallFlying())
+        {
+            return Ctx.FLYING;
+        }
+
+        if (player.isSprinting())
+        {
+            return Ctx.SPRINTING;
+        }
+
+        return Ctx.WALKING;
+    }
+
+    /** 前向相对速度（对应 {@code getForwardRelativeVelocity}）。 */
+    private static Vector3d forwardRelativeVelocity(double velX, double velY, double velZ,
+            double cameraYaw)
+    {
+        Vector2d rotated = rotate(new Vector2d(velX, velZ), 360.0D - cameraYaw);
+
+        return new Vector3d(rotated.x, velY, rotated.y);
+    }
+
+    private static Vector2d rotate(Vector2d vec, double degrees)
+    {
+        double radians = Math.toRadians(degrees);
+        double sin = Math.sin(radians);
+        double cos = Math.cos(radians);
+
+        return new Vector2d((cos * vec.x) - (sin * vec.y), (sin * vec.x) + (cos * vec.y));
+    }
+
+    // ── 各分量（与参考实现逐条对应）─────────────────────────────────
+
+    private static void cameraSmoothingOffset(double yawNow, double pitchNow)
+    {
+        double cameraSmoothingValue = Math.max(0.0D, ctxCfg.cameraSmoothing);
+
+        if (msInit == false)
+        {
+            prevYawNorm = yawNow;
+            prevPitchNorm = pitchNow;
+            contYaw = yawNow;
+            contPitch = pitchNow;
+            smYaw = yawNow;
+            smPitch = pitchNow;
+            msInit = true;
+
+            return;
+        }
+
+        double stepYaw = unwrapStep(yawNow - prevYawNorm);
+        double stepPitch = unwrapStep(pitchNow - prevPitchNorm);
+        prevYawNorm = yawNow;
+        prevPitchNorm = pitchNow;
+
+        contYaw += stepYaw;
+        contPitch += stepPitch;
+
+        if (cameraSmoothingValue <= MOUSE_SMOOTHING_THRESHOLD)
+        {
+            smYaw = contYaw;
+            smPitch = contPitch;
+
+            return;
+        }
+
+        double k = BASE_MOUSE_SMOOTHING / cameraSmoothingValue;
+        double step = 1.0D - Math.exp(-k * Math.max(0.0D, deltaTime));
+
+        smYaw += (contYaw - smYaw) * step;
+        smPitch += (contPitch - smPitch) * step;
+
+        // 偏移 = 平滑值 - 当前值（这样 base + offset == smoothed）
+        addRot(wrapDiff(smPitch - pitchNow), wrapDiff(smYaw - yawNow), 0.0D);
+    }
+
+    private static void noiseOffset()
+    {
+        double time = accumulatedTime;
+        float noiseX = (float) (time * CAMERA_SWAY_FREQUENCY);
+
+        if (time - lastActionTime < CAMERA_SWAY_FADE_IN_DELAY)
+        {
+            cameraSwayFactorTarget = 0.0D;
+        }
+        else if (cameraSwayFactor == cameraSwayFactorTarget)
+        {
+            cameraSwayFactorTarget = 1.0D;
+        }
+
+        double fadeLength = cameraSwayFactorTarget > 0.0D
+                ? CAMERA_SWAY_FADE_IN_LENGTH : CAMERA_SWAY_FADE_OUT_LENGTH;
+        double fadeStep = fadeLength > 0.0D ? deltaTime / fadeLength : 1.0D;
+        cameraSwayFactor = stepTowards(cameraSwayFactor, cameraSwayFactorTarget, fadeStep);
+
+        double scaled = CAMERA_SWAY_INTENSITY * Math.pow(cameraSwayFactor, CAMERASWAY_FADING_SMOOTHNESS);
+
+        addRot(SimplexNoise.noise(noiseX, 420.0F) * scaled,
+                SimplexNoise.noise(noiseX, 1337.0F) * scaled,
+                0.0D);
+    }
+
+    private static void verticalVelocityPitchOffset(double velX, double velY, double velZ,
+            double cameraYaw)
+    {
+        double multiplier = ctxCfg.verticalVelocityPitchFactor;
+        double smoothing = BASE_VERTICAL_PITCH_SMOOTHING * ctxCfg.verticalVelocitySmoothingFactor;
+
+        double target = velY * multiplier;
+
+        // 阈值：避免史莱姆方块落地的抖动
+        if (Math.abs(target) < VERTICAL_PITCH_THRESHOLD)
+        {
+            target = 0.0D;
+        }
+
+        double current = damp(prevVerticalVelocityPitchOffset, target, smoothing, deltaTime);
+        addRot(current, 0.0D, 0.0D);
+        prevVerticalVelocityPitchOffset = current;
+    }
+
+    private static void forwardVelocityPitchOffset(double velX, double velY, double velZ,
+            double cameraYaw)
+    {
+        double multiplier = ctxCfg.forwardVelocityPitchFactor;
+        double smoothing = BASE_FORWARD_PITCH_SMOOTHING * ctxCfg.horizontalVelocitySmoothingFactor;
+
+        double target = forwardRelativeVelocity(velX, velY, velZ, cameraYaw).z * multiplier;
+        double current = damp(prevForwardVelocityPitchOffset, target, smoothing, deltaTime);
+        addRot(current, 0.0D, 0.0D);
+        prevForwardVelocityPitchOffset = current;
+    }
+
+    private static void strafingRollOffset(double velX, double velY, double velZ, double cameraYaw)
+    {
+        double multiplier = ctxCfg.strafingRollFactor;
+        double smoothing = BASE_STRAFING_ROLL_SMOOTHING * ctxCfg.horizontalVelocitySmoothingFactor;
+
+        double target = -forwardRelativeVelocity(velX, velY, velZ, cameraYaw).x * multiplier;
+        double current = damp(prevStrafingRollOffset, target, smoothing, deltaTime);
+        addRot(0.0D, 0.0D, current);
+        prevStrafingRollOffset = current;
+    }
+
+    private static void turningRollOffset(double cameraYaw, int perspective)
+    {
+        double decaySmoothing = BASE_TURNING_ROLL_SMOOTHING * TURNING_ROLL_SMOOTHING;
+        double intensity = BASE_TURNING_ROLL_INTENSITY * TURNING_ROLL_INTENSITY;
+        double accumulation = BASE_TURNING_ROLL_ACCUMULATION * TURNING_ROLL_ACCUMULATION;
+        double yawDelta = prevCameraEulerRot.y - cameraYaw;
+
+        if (perspective != prevPerspective)
+        {
+            yawDelta = 0.0D;
+        }
+
+        turningRollTargetOffset = damp(turningRollTargetOffset, 0.0D, decaySmoothing, deltaTime);
+        turningRollTargetOffset = clamp(turningRollTargetOffset + yawDelta * accumulation, -1.0D, 1.0D);
+
+        double roll = clamp01(turningEasing(Math.abs(turningRollTargetOffset)))
+                * intensity * Math.signum(turningRollTargetOffset);
+
+        addRot(0.0D, 0.0D, roll);
+    }
+
+    /** easeInOutCubic。 */
+    private static double turningEasing(double x)
+    {
+        return x < 0.5D ? (4.0D * x * x * x) : (1.0D - Math.pow(-2.0D * x + 2.0D, 3.0D) / 2.0D);
     }
 }

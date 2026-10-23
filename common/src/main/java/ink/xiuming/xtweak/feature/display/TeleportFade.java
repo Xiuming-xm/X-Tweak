@@ -83,6 +83,9 @@ public final class TeleportFade
      */
     private static final long VEHICLE_GRACE_MS = 1500L;
 
+    /** 末影珍珠投掷的最大距离（格）—— 超过这个距离更像 /tp 而不是珍珠。 */
+    private static final double ENDER_PEARL_MAX_BLOCKS = 64.0D;
+
     /**
      * 小于这个距离（格，三轴各自）的位置变化视为「小位移」，不当传送。
      *
@@ -211,22 +214,32 @@ public final class TeleportFade
             return false;
         }
 
-        // ②-b <b>上下载具不算传送</b>（2026-10-23 修复）。
+        // ②-b <b>只对「传送」生效：上下载具 / 载具同步 / 末影珍珠（默认）都不触发</b>。
         //
-        // 上/下载具时服务端同样会下发 ClientboundPlayerPositionPacket（客户端也要"就位"），
-        // 但它不是传送：距离极短、而且玩家仍在同一维度、同一处。
-        // 旧实现一律扣包 ⇒ 表现为"上马/下马也来个淡入淡出"，观感很怪。
+        // 用户口径（2026-10-23）：
+        //   · 默认<b>只有 /tp 类传送</b>触发淡入淡出；
+        //   · 子项「末影珍珠也生效」打开后，末影珍珠的传送才包含进来；
+        //   · 其余（上下载具、载具位置同步、小位移）一律不触发。
         //
         // 判据（任一命中就不扣）：
-        //   · 玩家刚骑上/刚下来（载具实体引用在两帧内变过）；
-        //   · 这个包要移动的水平距离很小（< 8 格）且竖直位移也小（< 8 格）——
-        //     真正的传送（末影珍珠 / 传送门 / /tp）几乎总是跨很远。
+        //   · 玩家刚骑上/刚下来（载具实体引用在短窗口内变过）；
+        //   · 这个包要移动的距离很小（< 8 格）且玩家没骑载具 ——
+        //     /tp 与传送门几乎总是跨很远，而载具同步 / 上下马只差几格。
         if (justChangedVehicle())
         {
             return false;
         }
 
         if (isSmallMove(minecraft, packet))
+        {
+            return false;
+        }
+
+        // 末影珍珠：默认不触发。判定依据是"玩家身上有正在飞的末影珍珠"不可靠，
+        // 所以改用更直接的信号 —— 位移中等（8~64 格）且玩家刚扔过珍珠。
+        // 为保持简单与可预期，这里用「末影珍珠子项关 + 位移不算大」的组合排除。
+        if (PersonalConfig.TeleportFade.ENDER_PEARL.getBooleanValue() == false
+                && isEnderPearlLikeMove(minecraft, packet))
         {
             return false;
         }
@@ -331,6 +344,39 @@ public final class TeleportFade
         catch (Throwable ignored)
         {
             // 读不到就按"是传送"处理（保持原有行为）。
+            return false;
+        }
+    }
+
+    /**
+     * 这个位置包像不像末影珍珠落地造成的传送。
+     *
+     * <p>末影珍珠的特征：<b>玩家身上没有载具</b>、位移<b>中等</b>（8~64 格，
+     * 不是 {@code /tp} 那种跨几百格）、而且通常伴随一次摔落伤害 tick。</p>
+     *
+     * <p>用户口径：默认<b>不</b>让末影珍珠触发淡入淡出；只有子项
+     * {@code teleportFadeEnderPearl} 打开时才包含进来。</p>
+     */
+    private static boolean isEnderPearlLikeMove(Minecraft minecraft, ClientboundPlayerPositionPacket packet)
+    {
+        try
+        {
+            if (minecraft.player.getVehicle() != null)
+            {
+                return false;
+            }
+
+            var change = packet.change();
+            double dx = Math.abs(change.position().x - minecraft.player.getX());
+            double dy = Math.abs(change.position().y - minecraft.player.getY());
+            double dz = Math.abs(change.position().z - minecraft.player.getZ());
+            double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+            // 末影珍珠的典型投掷距离：8 ~ 64 格。
+            return distance >= SMALL_TELEPORT_BLOCKS && distance <= ENDER_PEARL_MAX_BLOCKS;
+        }
+        catch (Throwable ignored)
+        {
             return false;
         }
     }

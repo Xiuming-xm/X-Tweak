@@ -1423,5 +1423,8 @@
   "xtweak.config.comment.crossbowNoCooldown": "长按右键连续发射，松开后自动补好一发[只对弩生效、纯客户端；默认关]",
   "xtweak.config.name.crossbowAutoFire": "自动发射",
   "xtweak.config.prettyName.crossbowAutoFire": "自动发射",
-  "xtweak.config.comment.crossbowAutoFire": "长按右键连续发射，无需反复点击[默认开]"
+  "xtweak.config.comment.crossbowAutoFire": "长按右键连续发射，无需反复点击[默认开]",
+  "xtweak.config.name.teleportFadeEnderPearl": "末影珍珠也生效",
+  "xtweak.config.prettyName.teleportFadeEnderPearl": "末影珍珠也生效",
+  "xtweak.config.comment.teleportFadeEnderPearl": "末影珍珠传送时也播放淡入淡出[默认只对 /tp 生效；上下载具与载具同步始终不触发；默认关]"
 }

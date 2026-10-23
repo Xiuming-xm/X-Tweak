@@ -4490,6 +4490,15 @@ public class PersonalConfig
     }
     public static class TeleportFade
     {
+        /**
+         * <b>末影珍珠也生效</b>（2026-10-23 新增）—— 默认只对 {@code /tp} 类传送生效，
+         * 打开后末影珍珠的传送也走淡入淡出；其余（上下载具、载具同步、小位移）一律不触发。
+         */
+        public static final ConfigBoolean ENDER_PEARL = new ConfigBoolean(
+                "teleportFadeEnderPearl", false,
+                "末影珍珠也生效 —— 末影珍珠传送时也播放淡入淡出[默认只对 /tp 生效；默认关]")
+                .apply("xtweak.config");
+
         /** 遮罩颜色（RGB 由玩家自选；alpha 由淡入淡出曲线控制）。 */
         public static final fi.dy.masa.malilib.config.options.ConfigColor COLOR =
                 new fi.dy.masa.malilib.config.options.ConfigColor(
@@ -4520,7 +4529,7 @@ public class PersonalConfig
                         "淡出时长[毫秒] —— 从遮罩盖满到完全看清的时长，默认 400；越大越像「慢慢亮起」")
                         .apply("xtweak.config");
 
-        public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
-                COLOR, FADE_IN_MS, HOLD_MS, FADE_MS);
+                public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(COLOR, FADE_IN_MS, HOLD_MS, FADE_MS,
+                ENDER_PEARL);
     }
 }

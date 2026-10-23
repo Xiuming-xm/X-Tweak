@@ -130,7 +130,31 @@ public abstract class RidingBarsVehicleHealthMixin
             at = @At("STORE"), ordinal = 2)
     private int xtweak$ridingBarsLiftVehicleHearts(int baseY)
     {
-        return RidingBarsKeeper.useReservedFoodRow(this.xtweak$vehicleHasHearts()) ? baseY - 10 : baseY;
+        if (RidingBarsKeeper.useReservedFoodRow(this.xtweak$vehicleHasHearts()) == false)
+        {
+            return baseY;
+        }
+
+        // 用户口径（2026-10-23）：
+        //   有水（正在耗氧 ⇒ 氧气条会显示）⇒ 载具血条放<b>第三行</b>（饥饿→氧气→载具），上移 2 行；
+        //   没水（氧气满/不显示）          ⇒ 载具血条放<b>第二行</b>（饥饿→载具），上移 1 行。
+        // 这样载具血条与氧气条永不重叠。
+        boolean hasAir = this.xtweak$playerConsumingAir();
+
+        return baseY - (hasAir ? 20 : 10);
+    }
+
+    /**
+     * 玩家此刻是否在消耗氧气（⇒ 氧气条会显示）。
+     *
+     * <p>判据与 {@code StackedBarsRenderer.vehicleBarY} 保持一致：
+     * {@code getAirSupply() < getMaxAirSupply()}。</p>
+     */
+    private boolean xtweak$playerConsumingAir()
+    {
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+
+        return player != null && player.getAirSupply() < player.getMaxAirSupply();
     }
 
     /** 「骑乘且载具自己也显示血量」—— 与饥饿条补画使用的是同一个判定（见类注释）。 */

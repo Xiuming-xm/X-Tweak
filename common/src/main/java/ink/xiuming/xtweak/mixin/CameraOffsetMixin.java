@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import ink.xiuming.xtweak.config.PersonalConfig;
 import ink.xiuming.xtweak.feature.CameraOffset;
 import net.minecraft.client.Camera;
 import net.minecraft.world.entity.Entity;
@@ -106,25 +107,42 @@ public abstract class CameraOffsetMixin
     private void xtweak$applyCameraOffset(Level level, Entity entity, boolean thirdPerson,
                                           boolean inverseView, float partialTick, CallbackInfo ci)
     {
-        if (CameraOffset.computeOffset(entity, thirdPerson, this.yRot(), this.xtweak$offset) == false)
+        // 视角：0 = 第一人称，1 = 第三人称，2 = 第三人称反向（与原版 thirdPerson/inverseView 对应）
+        int perspective = thirdPerson ? (inverseView ? 2 : 1) : 0;
+
+        Vec3 velocity = entity.getDeltaMovement();
+
+        double[] out = CameraOffset.offset();
+
+        boolean ok = CameraOffset.onCameraUpdate(
+                velocity.x, velocity.y, velocity.z,
+                this.yRot(), this.xRot(), perspective,
+                ink.xiuming.xtweak.config.PersonalConfig.CameraOffset.FIRST_PERSON.getBooleanValue(),
+                ink.xiuming.xtweak.config.PersonalConfig.CameraOffset.THIRD_PERSON.getBooleanValue());
+
+        if (ok == false)
         {
             return;
         }
 
-        double offsetX = this.xtweak$offset[0];
-        double offsetY = this.xtweak$offset[1];
-        double offsetZ = this.xtweak$offset[2];
-        double pitch = this.xtweak$offset[3];
-        double roll = this.xtweak$offset[4];
+        // 位置偏移（参考实现里 position 恒为 0，这里保留接口但当前不产生位移）
+        double offsetX = out[0];
+        double offsetY = out[1];
+        double offsetZ = out[2];
+
+        // 欧拉角偏移：pitch / yaw / roll
+        double pitch = out[3];
+        double yaw = out[4];
+        double roll = out[5];
 
         if (offsetX != 0.0D || offsetY != 0.0D || offsetZ != 0.0D)
         {
             this.setPosition(this.position().add(offsetX, offsetY, offsetZ));
         }
 
-        if (pitch != 0.0D)
+        if (pitch != 0.0D || yaw != 0.0D)
         {
-            this.setRotation(this.yRot(), this.xRot() + (float) pitch);
+            this.setRotation(this.yRot() + (float) yaw, this.xRot() + (float) pitch);
         }
 
         if (roll != 0.0D)
