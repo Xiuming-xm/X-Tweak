@@ -262,11 +262,20 @@ public final class FeatureRequirements
         }
 
         // 第一次见到这个配置时记住原始名字与 comment。
+        // 关键：记录前先剥掉我们可能加过的颜色前缀，否则第二次 refresh 会把
+        // "§c名字"当成原名再存一次，反复叠加后漂移成键名（实机表现为第一行显示键名）。
         String originalName = ORIGINAL_NAMES.get(config);
 
         if (originalName == null)
         {
-            originalName = config.getTranslatedName();
+            String current = config.getTranslatedName();
+
+            while (current != null && current.startsWith(BAD_COLOR))
+            {
+                current = current.substring(BAD_COLOR.length());
+            }
+
+            originalName = current == null ? config.getName() : current;
             ORIGINAL_NAMES.put(config, originalName);
 
             String originalComment = config.getComment();
@@ -278,6 +287,7 @@ public final class FeatureRequirements
         boolean satisfied = unmet(spec).isEmpty();
 
         // 名字：不满足 ⇒ 红
+        // 始终用"未染色"的原名重建，避免颜色叠加或退化成键名。
         config.setTranslatedName(satisfied ? originalName : BAD_COLOR + originalName);
 
         // tooltip：原 comment + 条件块（始终重建，避免重复追加）

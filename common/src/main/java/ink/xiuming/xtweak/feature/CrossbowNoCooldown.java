@@ -139,25 +139,25 @@ public final class CrossbowNoCooldown
      * 开火走原版 {@code gameMode.useItem(player, hand)} —— 服务端正常处理与校验。</p>
      */
     /**
-     * 每个客户端 tick 调用。<b>不再模拟"按住使用"</b>，而是直接维护"已装填"状态。
+     * 每个客户端 tick 调用：维护「已装填」状态 + 长按自动发射。
      *
-     * <h2>为什么上一版会抽搐（实机 + diag 证据）</h2>
+     * <h2>为什么"显示已装填却不能右键发射"</h2>
      *
-     * <p>上一版在没按右键时也调 {@code gameMode.useItem} 去"补装填"：原版会起手，
-     * 然后<b>同一 tick 或下一 tick</b> 因为"使用键没按下"把使用状态取消 ⇒ 我们又起手
-     * ⇒ 反复起手/取消（观感就是抽搐），而且弩从来没真正充能过
-     * （diag：{@code releaseUsing ret=false timeLeft=72000}、{@code isCharged=false}）。</p>
+     * <p>javap 实测 {@code CrossbowItem.use}：只有 {@code CHARGED_PROJECTILES} 非空
+     * 且 {@code !isEmpty()} 时才走 {@code performShooting} 立刻开火；
+     * 否则进入原版装填流程（{@code startUsingItem}）。玩家按住右键时，
+     * 第一次 {@code use} 会<b>抢在我们装填之前</b> —— 所以出现
+     * "先射一发然后拉弩"，以及"显示已装填但右键不能发射"（组件在，但 use 的时机被原版先吃掉）。</p>
      *
-     * <h2>现在的做法</h2>
+     * <h2>现在</h2>
      *
      * <ol>
-     *   <li><b>瞬间装填</b>：只要手持弩且未装填，就直接调用原版
-     *       {@code tryLoadProjectiles}（javap {@code method_7767}）把「已装填」组件写上 ——
-     *       这是原版"装满"的唯一入口，不涉及任何"使用中"状态，所以不会抖；</li>
-     *   <li><b>自动发射</b>（子项，默认关）：<b>按住右键</b>且已装填时，调一次
-     *       {@code gameMode.useItem} 立刻射出去（已装填的弩在 {@code use} 里是"直接开火"，
-     *       不会进入使用状态）；</li>
-     *   <li>没拿弩就什么都不做 —— <b>绝不碰弓</b>等其它物品。</li>
+     *   <li>每 tick 先<b>直接写已装填</b>（{@code tryLoadProjectiles}）—— 不碰使用状态，所以不抖；</li>
+     *   <li>自动发射子项：<b>按住右键且已装填</b>时，我们自己调
+     *       {@code performShooting}（intermediary {@code method_7777}，经 invoker），
+     *       <b>不经过 use</b> ⇒ 不会被原版"先射一发再拉弩"的时序打乱；
+     *       射完下一 tick 立刻又是已装填状态 ⇒ 连发；</li>
+     *   <li>不按右键时什么都不做（保持已装填即可，玩家随时右键立刻能射）。</li>
      * </ol>
      */
     public static void onClientTick()
@@ -176,14 +176,6 @@ public final class CrossbowNoCooldown
         }
 
         LocalPlayer player = minecraft.player;
-        long tick = player.tickCount;
-
-        if (tick == lastAutoFireTick)
-        {
-            return;
-        }
-
-        lastAutoFireTick = tick;
 
         net.minecraft.world.InteractionHand heldHand = null;
         ItemStack heldStack = ItemStack.EMPTY;
@@ -205,9 +197,34 @@ public final class CrossbowNoCooldown
             return;
         }
 
-        // ① 瞬间装填：直接写「已装填」组件（原版 tryLoadProjectiles），不模拟使用状态。
-        if (PersonalConfig.CrossbowNoCooldown.INSTANT_RELOAD.getBooleanValue()
-                && net.minecraft.world.item.CrossbowItem.isCharged(heldStack) == false)
+        long tick = player.tickCount;
+        boolean charged = net.minecraft.world.item.CrossbowItem.isCharged(heldStack);
+        boolean holdingUse = minecraft.options != null
+                && minecraft.options.keyUse != null
+                && minecraft.options.keyUse.isDown();
+
+        // ① 自动发射（子项）：按住右键 + 已装填 ⇒ 自己调 performShooting 立刻开火。
+        //    不走 use ⇒ 不会被"先射一发再拉弩"的时序打乱；射完下一 tick 又会装填。
+        if (PersonalConfig.CrossbowNoCooldown.AUTO_FIRE.getBooleanValue()
+                && holdingUse && charged && tick != lastAutoFireTick)
+        {
+            lastAutoFireTick = tick;
+
+            try
+            {
+                ink.xiuming.xtweak.mixin.CrossbowShootInvoker.xtweak$performShooting(
+                        player, heldHand, heldStack);
+            }
+            catch (Throwable ignored)
+            {
+                // 发射失败就退回原版 use。
+            }
+
+            return;
+        }
+
+        // ② 瞬间装填（子项）：直接把「已装填」组件写上，不进入任何使用状态。
+        if (PersonalConfig.CrossbowNoCooldown.INSTANT_RELOAD.getBooleanValue() && charged == false)
         {
             try
             {
@@ -215,18 +232,8 @@ public final class CrossbowNoCooldown
             }
             catch (Throwable ignored)
             {
-                // 装填失败（没有弹药等）就保持原样。
+                // 没有弹药等情况：保持原样。
             }
-        }
-
-        // ② 自动发射：按住右键 + 已装填 ⇒ 立刻开火。
-        if (PersonalConfig.CrossbowNoCooldown.AUTO_FIRE.getBooleanValue()
-                && minecraft.options != null
-                && minecraft.options.keyUse != null
-                && minecraft.options.keyUse.isDown()
-                && net.minecraft.world.item.CrossbowItem.isCharged(heldStack))
-        {
-            minecraft.gameMode.useItem(player, heldHand);
         }
     }
 
