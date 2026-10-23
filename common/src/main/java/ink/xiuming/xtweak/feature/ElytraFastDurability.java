@@ -83,6 +83,9 @@ public final class ElytraFastDurability
     /** 连续离地 tick 数（起飞判定用）。 */
     private static int airTicks;
 
+    /** 滑翔中断后，距离下次重试还有多少 tick。 */
+    private static int interruptTicks;
+
     private static boolean lastJumpDown;
     private static boolean lastOnGround = true;
 
@@ -94,6 +97,9 @@ public final class ElytraFastDurability
 
     /** 单个阶段的超时（tick），防卡死。 */
     private static final int MAX_PHASE_TICKS = 8;
+
+    /** 滑翔中断后重试间隔（tick）—— 太快会与"退滑翔"打架。 */
+    private static final int INTERRUPT_RETRY_TICKS = 4;
 
     private ElytraFastDurability()
     {
@@ -235,14 +241,32 @@ public final class ElytraFastDurability
 
         if (player.isFallFlying() == false)
         {
-            // 中断了（被撞 / 手动取消）：尝试接回来，接不上就等下一轮。
-            if (ElytraGlideStart.start(player) == false)
+            // ⚠️ 绝不能每 tick 都去 start()：
+            //    tryToStartFallFlying() 要求 canGlide()（胸甲槽是鞘翅），
+            //    而切甲窗口里胸甲槽正好不是鞘翅 ⇒ 必然失败；
+            //    每 tick 重试 + 服务端反复 setSharedFlag(7,false) 就会出现
+            //    用户看到的「滑翔/站立来回切」。所以这里只在<b>确实穿着鞘翅</b>时，
+            //    且每 INTERRUPT_RETRY_TICKS tick 才重试一次。
+            glideTicks = 0;
+
+            if (isWearingElytra(player) == false)
             {
-                glideTicks = 0;
+                return;
             }
+
+            if (++interruptTicks < INTERRUPT_RETRY_TICKS)
+            {
+                return;
+            }
+
+            interruptTicks = 0;
+            ElytraGlideStart.start(player);
 
             return;
         }
+
+        // 正常滑翔中：清零中断计数。
+        interruptTicks = 0;
 
         // 切甲循环关闭：只维持滑翔，不动装备。
         if (cycleEnabled == false && phaseTicks == 0)
@@ -307,8 +331,13 @@ public final class ElytraFastDurability
             return;
         }
 
-        // 当刻重发 START_FALL_FLYING：这是「不减速」的关键（不等服务端确认）。
-        ElytraGlideStart.start(player);
+        // 只在鞘翅真的回到胸甲槽之后才重发 START_FALL_FLYING ——
+        // 否则 tryToStartFallFlying() 必然失败（canGlide()=false），
+        // 反复发会在客户端/服务端形成"滑翔↔站立"抖动。
+        if (isWearingElytra(player))
+        {
+            ElytraGlideStart.start(player);
+        }
 
         if (preserveSpeed && savedVelocity.lengthSqr() > 1.0E-6D)
         {
