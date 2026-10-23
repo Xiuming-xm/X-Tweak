@@ -208,14 +208,17 @@ public final class CameraOffset
                   && player.getAbilities() != null
                   && player.getAbilities().flying;
 
-        
-
-                   // ② 待机判定（累计位移）：单帧速度有噪声（落地/摩擦），所以看最近几帧
-          //    有没有真的移动或转视角；连续 4 帧几乎不动 ⇒ 不叠加，彻底消掉待机微晃。
+          // ② 待机判定（累计位移）：单帧速度有噪声（落地/摩擦），所以看最近几帧
+          //    有没有真的移动或转视角；连续几帧几乎不动 ⇒ 活跃度淡出。
+          //
+          //    ⚠️ 视角用 <b>cameraYaw</b>（相机朝向）而不是 entity.getYRot()：
+          //    站着不动转头时，身体朝向不变而相机在转 —— 用身体朝向会把"正在转头"
+          //    误判成"待机"，activity 掉到 0 再被 reset 清零，
+          //    表现就是用户报的「前半段正常、回正瞬间跳回」。
           double px = entity.getX();
           double py = entity.getY();
           double pz = entity.getZ();
-          float yawNow = entity.getYRot();
+          float yawNow = cameraYaw;
 
           if (hasLastPos)
           {
@@ -235,21 +238,17 @@ public final class CameraOffset
           lastZ = pz;
           lastYawForIdle = yawNow;
 
-                    boolean idle = forcedIdle || idleFrames >= 3;
+          boolean idle = forcedIdle || idleFrames >= 3;
 
           double target = idle ? 0.0D : 1.0D;
           double blend = Mth.clamp(frameDeltaSeconds() * 8.0D, 0.0D, 1.0D);
           activity += (target - activity) * blend;
 
-          // 淡到几乎为零时彻底停（此时偏移已经不可见，不会跳变）。
-          if (activity < 0.02D)
-          {
-              reset();
-
-              activity = 0.0D;
-
-              return false;
-          }
+          // ⚠️ 这里以前会 `reset()`（把 smoothedPitch / smoothedRoll 硬清零）。
+          // 用户实测的后果就是「转头偏移前半段正常，回正时瞬间跳回」——
+          // 因为 activity 一旦掉到阈值以下，偏移不是"淡出"而是"瞬间归零"。
+          // 现在**不 reset**：让 activity 继续衰减、smoothed 值按自身平滑系数自然收敛到 0，
+          // 全程连续，不存在跳变。activity 极小时输出本身已经不可见。
 
           double strength = PersonalConfig.CameraOffset.STRENGTH.getDoubleValue() * activity;
         double maxRotation = PersonalConfig.CameraOffset.MAX_ROTATION.getDoubleValue();

@@ -6,7 +6,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import ink.xiuming.xtweak.feature.ElytraAutoSwitch;
+import ink.xiuming.xtweak.config.XTweakConfigs;
 import ink.xiuming.xtweak.feature.ElytraBounce;
+import ink.xiuming.xtweak.feature.ElytraSwapState;
 import ink.xiuming.xtweak.feature.ElytraDurabilityGuard;
 import ink.xiuming.xtweak.feature.HarvestAutoSeed;
 import ink.xiuming.xtweak.feature.PiglinGoldArmor;
@@ -78,6 +80,11 @@ public abstract class MinecraftTickMixin
 
         HarvestAutoSeed.onClientTick();
         ElytraDurabilityGuard.onClientTick();
+
+        // 鞘翅自动换装（弹跳 / 无限耐久）—— 统一状态机（2026-10-23 重写）。
+        ElytraSwapState.onClientTick(
+                XTweakConfigs.Features.ELYTRA_BOUNCE.getBooleanValue(),
+                XTweakConfigs.Features.ELYTRA_DURABILITY.getBooleanValue());
         PiglinGoldArmor.onClientTick();
         ElytraAutoSwitch.onClientTick();
         ElytraBounce.onClientTick();

@@ -75,6 +75,31 @@ public final class TeleportFade
      */
     private static final long JOIN_GRACE_MS = 2000L;
 
+    /**
+     * 上/下载具的宽限窗口（毫秒）—— 这段时间内收到位置包一律不扣。
+     *
+     * <p>服务端在玩家上/下马时会补发 {@code ClientboundPlayerPositionPacket}，
+     * 那不是传送；旧实现一律扣包，表现成"骑个马也淡入淡出"。</p>
+     */
+    private static final long VEHICLE_GRACE_MS = 1500L;
+
+    /**
+     * 小于这个距离（格，三轴各自）的位置变化视为「小位移」，不当传送。
+     *
+     * <p>真正的传送（末影珍珠 / 传送门 / {@code /tp}）几乎总是跨很远；
+     * 上下马 / 载具同步通常只差几格。宁可少淡一次，也不给正常骑乘加特效。</p>
+     */
+    private static final double SMALL_TELEPORT_BLOCKS = 8.0D;
+
+    /** 上一帧看到的载具实体（用于检测上/下载具）。 */
+    private static Object lastVehicle;
+
+    /** 载具最后一次变化的时刻。 */
+    private static long lastVehicleChangeAt;
+
+    /** 上一帧载具是否为 null（避免把「一开始就没骑」当成一次变化）。 */
+    private static boolean lastVehicleWereNull = true;
+
     /** 世界出现的时刻（0 = 当前不在世界）。 */
     private static long worldSince;
 
@@ -186,6 +211,26 @@ public final class TeleportFade
             return false;
         }
 
+        // ②-b <b>上下载具不算传送</b>（2026-10-23 修复）。
+        //
+        // 上/下载具时服务端同样会下发 ClientboundPlayerPositionPacket（客户端也要"就位"），
+        // 但它不是传送：距离极短、而且玩家仍在同一维度、同一处。
+        // 旧实现一律扣包 ⇒ 表现为"上马/下马也来个淡入淡出"，观感很怪。
+        //
+        // 判据（任一命中就不扣）：
+        //   · 玩家刚骑上/刚下来（载具实体引用在两帧内变过）；
+        //   · 这个包要移动的水平距离很小（< 8 格）且竖直位移也小（< 8 格）——
+        //     真正的传送（末影珍珠 / 传送门 / /tp）几乎总是跨很远。
+        if (justChangedVehicle())
+        {
+            return false;
+        }
+
+        if (isSmallMove(minecraft, packet))
+        {
+            return false;
+        }
+
         // 淡入时长为 0 ⇒ 不扣包，只做淡出（逃生门）。
         long fadeIn = fadeInMs();
 
@@ -224,6 +269,70 @@ public final class TeleportFade
         }
 
         return true;
+    }
+
+    /**
+     * 玩家是否<b>刚刚</b>上/下载具（两帧内载具实体变过）。
+     *
+     * <p>上/下载具时服务端会补一个位置包，但它不是传送 —— 用这一条把它排除掉。</p>
+     */
+    private static boolean justChangedVehicle()
+    {
+        Minecraft minecraft = Minecraft.getInstance();
+
+        if (minecraft == null || minecraft.player == null)
+        {
+            return false;
+        }
+
+        Object vehicle = minecraft.player.getVehicle();
+        long now = System.currentTimeMillis();
+
+        if (vehicle != lastVehicle)
+        {
+            lastVehicle = vehicle;
+            lastVehicleChangeAt = now;
+
+            // 第一次记录（null -> null）不算变化。
+            if (vehicle == null && lastVehicleWereNull)
+            {
+                return false;
+            }
+
+            lastVehicleWereNull = vehicle == null;
+
+            return true;
+        }
+
+        lastVehicleWereNull = vehicle == null;
+
+        // 载具没变，但刚刚变过（同一 tick 组内的后续包）也算。
+        return lastVehicleChangeAt != 0L && now - lastVehicleChangeAt < VEHICLE_GRACE_MS;
+    }
+
+    /**
+     * 这个位置包是不是「小位移」（上下马 / 载具同步那种），而不是真正的传送。
+     *
+     * <p>真正的传送（末影珍珠 / 传送门 / {@code /tp}）几乎总是跨很远；
+     * 而上下马时的位置包通常只差几格。这里用 8 格作为分界，
+     * <b>宁可少淡一次，也不要给正常骑乘加特效</b>。</p>
+     */
+    private static boolean isSmallMove(Minecraft minecraft, ClientboundPlayerPositionPacket packet)
+    {
+        try
+        {
+            var change = packet.change();
+            double dx = Math.abs(change.position().x - minecraft.player.getX());
+            double dy = Math.abs(change.position().y - minecraft.player.getY());
+            double dz = Math.abs(change.position().z - minecraft.player.getZ());
+
+            return dx < SMALL_TELEPORT_BLOCKS && dy < SMALL_TELEPORT_BLOCKS && dz < SMALL_TELEPORT_BLOCKS;
+        }
+        catch (Throwable ignored)
+        {
+            // 读不到就按"是传送"处理（保持原有行为）。
+            return false;
+        }
     }
 
     /** 每个客户端 tick 推进阶段；由 tick mixin 调用。 */

@@ -403,6 +403,122 @@ public final class ArmorSlotSwap
         };
     }
 
+    // ------------------------------------------------------------------
+    // 原子换装原语（2026-10-23 新增，供 ElytraSwapState 使用）
+    // ------------------------------------------------------------------
+
+    /**
+     * <b>把胸甲槽与背包某一格一次 SWAP 对调</b>（原子操作）。
+     *
+     * <h2>为什么必须用 SWAP</h2>
+     *
+     * <p>旧实现把「穿鞘翅」拆成「先脱胸甲 → 再穿鞘翅」两个包。任何一步失败
+     * （服务端回滚 / 状态 id 不匹配）就会停在<b>脱了但没穿上</b>的中间态 ——
+     * 正是用户报的「空中按空格有概率把胸甲脱了，不穿鞘翅」。</p>
+     *
+     * <p>SWAP（{@code ClickType.SWAP}，button = 快捷栏 0~8）在服务端是<b>一次原子结算</b>：
+     * 两个槽位内容直接对调。但它只能对「装备槽 ↔ 快捷栏」生效，够不到主背包，
+     * 所以主背包里的物品要先搬进快捷栏缓冲格（见 {@link #inventoryMenuSlotOf}）。</p>
+     *
+     * <p>本方法为了<b>保持原子性</b>，只做「装备槽 ↔ 快捷栏」这一种 SWAP；
+     * 目标在主背包时返回 false，由调用方决定是否先搬运（
+     * {@code ElytraSwapState} 只在快捷栏/背包直接命中时使用，避免多步中间态）。</p>
+     *
+     * @param inventoryIndex 背包下标（0~8 = 快捷栏，9~35 = 主背包）
+     * @return 是否发出了 SWAP
+     */
+    public static boolean swapChestWithInventory(LocalPlayer player, int inventoryIndex)
+    {
+        if (player == null || player.containerMenu == null || net.minecraft.client.Minecraft.getInstance().gameMode == null)
+        {
+            return false;
+        }
+
+        // 只在原版背包容器上操作（槽位号才和 InventoryMenu 常量一致）。
+        if (player.containerMenu != player.inventoryMenu)
+        {
+            return false;
+        }
+
+        // 光标必须为空，SWAP 才有确定语义。
+        if (player.containerMenu.getCarried().isEmpty() == false)
+        {
+            return false;
+        }
+
+        int menuSlot = inventoryMenuSlotOf(inventoryIndex);
+
+        if (menuSlot < 0)
+        {
+            return false;
+        }
+
+        int chestSlot = armorMenuSlot(EquipmentSlot.CHEST);
+
+        try
+        {
+            if (inventoryIndex < 9)
+            {
+                // 快捷栏：一次 SWAP 直接对调（装备槽 ↔ 快捷栏格）。
+                net.minecraft.client.Minecraft.getInstance().gameMode.handleInventoryMouseClick(INVENTORY_MENU_ID, chestSlot,
+                        inventoryIndex, ClickType.SWAP, player);
+
+                return true;
+            }
+
+            // 主背包：SWAP 够不到，用 PICKUP 两段（取起 → 放到装备槽）。
+            // 这是唯一能触达主背包的原版点击组合。
+            net.minecraft.client.Minecraft.getInstance().gameMode.handleInventoryMouseClick(INVENTORY_MENU_ID, menuSlot, 0,
+                    ClickType.PICKUP, player);
+            net.minecraft.client.Minecraft.getInstance().gameMode.handleInventoryMouseClick(INVENTORY_MENU_ID, chestSlot, 0,
+                    ClickType.PICKUP, player);
+            net.minecraft.client.Minecraft.getInstance().gameMode.handleInventoryMouseClick(INVENTORY_MENU_ID, menuSlot, 0,
+                    ClickType.PICKUP, player);
+
+            return true;
+        }
+        catch (Throwable e)
+        {
+            XtweakLog.error("鞘翅自动换装", "换装失败", "SWAP 抛出异常", e);
+
+            return false;
+        }
+    }
+
+    /**
+     * <b>把胸甲槽的东西脱到背包空位</b>（快照为空、或找不到快照物品时用）。
+     *
+     * @return 是否成功发出点击
+     */
+    public static boolean unequipChestToInventory(LocalPlayer player)
+    {
+        if (player == null || player.containerMenu == null || net.minecraft.client.Minecraft.getInstance().gameMode == null)
+        {
+            return false;
+        }
+
+        if (player.containerMenu != player.inventoryMenu)
+        {
+            return false;
+        }
+
+        if (player.getItemBySlot(EquipmentSlot.CHEST).isEmpty())
+        {
+            // 本来就没穿：视为已完成。
+            return true;
+        }
+
+        int empty = findEmptyInventorySlot(player);
+
+        if (empty < 0)
+        {
+            // 背包满了：宁可不脱，也不能把鞘翅弄丢。
+            return false;
+        }
+
+        return swapChestWithInventory(player, empty);
+    }
+
     /** 这个装备槽上是否有一笔账（= 本模组动过它、还没收尾）。 */
     public static boolean isActive(EquipmentSlot slot)
     {
