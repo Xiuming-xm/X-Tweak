@@ -184,8 +184,9 @@ public final class ElytraSwapState
         // ================= 2) 维护 / 退出 =================
         if (active)
         {
-            // 我们换上的鞘翅还在吗？只比物品类型（耐久一直在掉，比组件会失败）。
-            boolean stillOurs = sameItemType(chestSlot(player), equippedElytra);
+            // 我们换上的鞘翅还在吗？用「忽略耐久」的比较 —— 鞘翅耐久随飞行下降，
+            // 直接比组件会误判成"不是了"从而提前还原。
+            boolean stillOurs = sameStackIgnoringDamage(chestSlot(player), equippedElytra);
 
             if (stillOurs == false)
             {
@@ -332,19 +333,73 @@ public final class ElytraSwapState
     }
 
     /**
-     * 两个物品栈是不是<b>同一件东西</b>（只看物品类型，<b>不比耐久/组件</b>）。
+     * 两个物品栈是不是<b>同一件东西</b>。
      *
-     * <p>⚠️ 这是「切不回胸甲」的直接原因：之前用
-     * {@link ItemStack#isSameItemSameComponents} 比对，而<b>耐久会随使用变化</b> ——
-     * 快照记的是"穿鞘翅之前的胸甲（满耐久）"，回来时已经掉了一点耐久，
-     * 组件不再相等 ⇒ 找不到 ⇒ 走"背包里没有"分支 ⇒ 只脱下鞘翅、胸甲悬空。</p>
+     * <h2>比较规则（用户口径）</h2>
      *
-     * <p>所以还原时<b>只按物品类型</b>匹配（{@link ItemStack#isSameItem}），
-     * 耐久/附魔/名称一律忽略。</p>
+     * <p>名称、附魔、纹饰这类<b>不会变</b>的东西要参与比较（否则分不清两个同名胸甲）；
+     * 只有 <b>{@code DAMAGE}（耐久）会随使用变化</b>，必须忽略 —— 否则
+     * "穿鞘翅前满耐久的胸甲"与"落地时掉了耐久的胸甲"比对失败，
+     * 找不到快照物品 ⇒ 只脱下鞘翅、胸甲悬空（就是「切成胸甲就切不回去」）。</p>
+     *
+     * <h2>做法</h2>
+     *
+     * <p>把两边的 {@code DAMAGE} 组件<b>临时归零</b>再比 {@code isSameItemSameComponents}，
+     * 比完在 {@code finally} 里还原。于是：</p>
+     *
+     * <ul>
+     *   <li>名称 / 附魔 / 纹饰 / 自定义名 / 其它组件 —— <b>全部参与比较</b>；</li>
+     *   <li>只有耐久被排除；</li>
+     *   <li>不改动玩家背包里的真实数据（还原为原值）。</li>
+     * </ul>
+     *
+     * <p>{@code REPAIR_COST} 只在铁砧操作后变、飞行中不会动，保留比较是安全的。</p>
      */
-    private static boolean sameItemType(ItemStack a, ItemStack b)
+    private static boolean sameStackIgnoringDamage(ItemStack a, ItemStack b)
     {
-        return a.isEmpty() == false && b.isEmpty() == false && ItemStack.isSameItem(a, b);
+        if (a.isEmpty() != b.isEmpty())
+        {
+            return false;
+        }
+
+        if (a.isEmpty())
+        {
+            return true;
+        }
+
+        if (ItemStack.isSameItem(a, b) == false)
+        {
+            return false;
+        }
+
+        var damageType = net.minecraft.core.component.DataComponents.DAMAGE;
+        Integer aDamage = a.get(damageType);
+        Integer bDamage = b.get(damageType);
+
+        // 两边都没有 DAMAGE（不可损物品）：直接比组件。
+        if (aDamage == null && bDamage == null)
+        {
+            return ItemStack.isSameItemSameComponents(a, b);
+        }
+
+        try
+        {
+            a.set(damageType, Integer.valueOf(0));
+            b.set(damageType, Integer.valueOf(0));
+
+            return ItemStack.isSameItemSameComponents(a, b);
+        }
+        catch (Throwable ignored)
+        {
+            // 组件不可写时退回「只比物品类型」—— 宁可宽松，也不要卡住还原。
+            return true;
+        }
+        finally
+        {
+            // 还原真实耐久（玩家背包数据必须保持原样）。
+            a.set(damageType, aDamage);
+            b.set(damageType, bDamage);
+        }
     }
 
     /** 背包里找快照物品。 */
@@ -361,8 +416,8 @@ public final class ElytraSwapState
         {
             ItemStack stack = inventory.getItem(i);
 
-            // 只按物品类型匹配（不比耐久/组件）—— 见 sameItemType 的注释。
-            if (sameItemType(stack, snapshot))
+            // 名称/附魔要比，耐久忽略 —— 见 sameStackIgnoringDamage 的注释。
+            if (sameStackIgnoringDamage(stack, snapshot))
             {
                 return i;
             }
