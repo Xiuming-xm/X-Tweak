@@ -58,6 +58,15 @@ public final class ElytraSwapState
     /** 判定「正在下落」的竖直速度阈值（格/tick）。 */
     private static final double FALLING_VELOCITY = -0.08D;
 
+    /**
+     * 换装后允许继续尝试「接上滑翔」的 tick 窗口。
+     *
+     * <p>为什么需要：换装（SWAP 点击）要等一 tick 服务端才确认，当刻
+     * {@code tryToStartFallFlying()} 可能因为「胸甲槽还没同步成鞘翅」而返回 false
+     * —— 用户实测的「第二步尝试滑翔然后瞬间恢复站立、飞不起来」就是它。</p>
+     */
+    private static final int GLIDE_RETRY_WINDOW = 10;
+
     /** 快照：换鞘翅之前胸甲槽里的东西（可能是空）。 */
     private static ItemStack snapshot = ItemStack.EMPTY;
 
@@ -79,6 +88,16 @@ public final class ElytraSwapState
 
     /** 重试冷却。 */
     private static int retryCooldown;
+
+    /**
+     * 换上鞘翅之后，还剩几 tick 可以继续尝试「接上滑翔」。
+     *
+     * <p>为什么需要重试：换装（SWAP 点击）<b>要等一 tick</b> 服务端才确认，
+     * 当刻 {@code tryToStartFallFlying()} 可能因为"胸甲槽还没同步成鞘翅"而返回 false
+     * —— 用户实测的「第二步尝试滑翔然后瞬间恢复站立、飞不起来」就是它。
+     * 这里给它几 tick 的窗口，每次 tick 都试，成功即停。</p>
+     */
+    private static int glideRetryTicks;
 
     private ElytraSwapState()
     {
@@ -181,6 +200,26 @@ public final class ElytraSwapState
             }
         }
 
+        // ================= 1.5) 接滑翔重试 =================
+        //
+        // 换装那一 tick 服务端可能还没确认胸甲槽已变成鞘翅，
+        // tryToStartFallFlying() 会失败 ⇒ 在窗口内继续尝试，直到真的滑翔起来。
+        if (glideRetryTicks > 0 && active && onGround == false)
+        {
+            if (player.isFallFlying())
+            {
+                glideRetryTicks = 0;
+            }
+            else if (ElytraGlideStart.start(player))
+            {
+                glideRetryTicks = 0;
+            }
+            else
+            {
+                --glideRetryTicks;
+            }
+        }
+
         // ================= 2) 维护 / 退出 =================
         if (active)
         {
@@ -253,7 +292,11 @@ public final class ElytraSwapState
         XtweakLog.info("鞘翅自动换装", "进入",
                 "鞘翅=" + equippedElytra.getItem() + " 模式=" + (bounce ? "弹跳" : "无限耐久"));
 
-        ElytraGlideStart.start(player);
+        // 换装后立刻尝试接上滑翔；失败则在随后几 tick 继续重试（见 glideRetryTicks）。
+        if (ElytraGlideStart.start(player) == false)
+        {
+            glideRetryTicks = GLIDE_RETRY_WINDOW;
+        }
 
         return true;
     }

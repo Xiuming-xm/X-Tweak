@@ -842,16 +842,38 @@ public final class StackedBarsRenderer
             gui.xtweak$invokeRenderFood(guiGraphics, player, foodY(guiHeight), rightX);
         }
 
-        // ⚠️ 关键：第 3 个参数必须传 <b>0</b>，不能传 vehicleHearts。
+        // ⚠️ 氧气泡的 y 由原版方法<b>自己再减一次</b>，必须补偿。
         //
-        // 原版 renderAirBubbles 内部会按 vehicleHearts 再算一次上移量
-        // （javap：{@code ceil(vehicleHearts/10)-1} 行 × 10 像素），而我们已经用
-        // airY(...) 手动把氧气放在「饥饿上一行」。两处一起算 ⇒ 氧气被额外顶上去，
-        // 正好撞到载具血条那一行 —— 这就是用户看到的「氧气与载具血条重叠」。
+        // javap 实测 renderAirBubbles(GuiGraphics, Player, vehicleHearts, baseY, rightX)：
         //
-        // 传 0 之后：内部上移量恒为 0，气泡 y 完全等于我们给的 airY(...)。
-        gui.xtweak$invokeRenderAirBubbles(guiGraphics, player, 0,
-                airY(guiHeight, vehicleHearts), rightX);
+        //   40: aload_0 / 41: iload_3(vehicleHearts) / 42: iload 4(baseY)
+        //   44: invokevirtual method_65019(II)I     ← baseY 被改写
+        //   47: istore 4
+        //
+        // 而 method_65019 的字节码是：
+        //   int rows = method_1733(vehicleHearts) - 1;   // ceil(vehicleHearts / 10) - 1
+        //   baseY -= rows * 10;
+        //
+        // 也就是说：我们传进去的 baseY 会先被扣掉「载具血条占的行数 × 10」。
+        // 所以要让气泡最终落在 airY(...) 那一行，<b>必须把这个量加回去</b>。
+        //
+        // 上一版的两个错：
+        //   ① 传 vehicleHearts = 0 —— 参数含义变了，且让方法内部认为"没有载具"；
+        //   ② 传 airY(...) 当 baseY —— 被内部再减一次 ⇒ 气泡跑到最下面一行，压住饥饿值。
+        //      （用户实测：「氧气行变成最下一行了，和饥饿值重叠」）
+        int airCompensation = vehicleAirRows(vehicleHearts) * ROW_SPACING;
+
+        gui.xtweak$invokeRenderAirBubbles(guiGraphics, player, vehicleHearts,
+                airY(guiHeight, vehicleHearts) + airCompensation, rightX);
+    }
+
+    /**
+     * 载具血条占了几行 —— 与原版 {@code Gui} 的 {@code method_1733(v) - 1} 一致
+     * （javap：{@code ceil(vehicleHearts / 10.0f) - 1}）。
+     */
+    public static int vehicleAirRows(int vehicleHearts)
+    {
+        return Math.max(0, Mth.ceil(vehicleHearts / 10.0F) - 1);
     }
 
     /**

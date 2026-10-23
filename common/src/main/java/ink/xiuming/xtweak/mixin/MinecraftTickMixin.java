@@ -79,14 +79,24 @@ public abstract class MinecraftTickMixin
         }
 
         HarvestAutoSeed.onClientTick();
-        ElytraDurabilityGuard.onClientTick();
 
-        // 鞘翅自动换装（弹跳 / 无限耐久）—— 统一状态机（2026-10-23 重写）。
+        // 鞘翅自动换装（弹跳 / 无限耐久）—— 统一状态机。
+        //
+        // ⚠️ 2026-10-23 关键修复：这里<b>不再</b>调用 ElytraDurabilityGuard 与
+        // ElytraAutoSwitch —— 它们是<b>旧的两套</b>换甲实现（各自有账本 / 缓冲格 /
+        // 重试预算），与 ElytraSwapState 同时运行时会<b>三方争抢胸甲槽</b>：
+        //
+        //   用户实测现象：空中连按 3 次空格 ⇒ 换上鞘翅 → 被旧逻辑当成"盔甲"又卸下
+        //   → 胸甲不复原 / 穿着鞘翅直接掉下来 / 开自动换鞘翅反而飞不起来。
+        //
+        // 现在胸甲槽的自动换装<b>只有 ElytraSwapState 一个owner</b>，
+        // 旧类的代码保留（不删，避免大面积改动）但<b>不再驱动</b>。
+        // 猪灵防仇恨（PiglinGoldArmor）走的是其它槽位，不受影响。
         ElytraSwapState.onClientTick(
                 XTweakConfigs.Features.ELYTRA_BOUNCE.getBooleanValue(),
                 XTweakConfigs.Features.ELYTRA_DURABILITY.getBooleanValue());
+
         PiglinGoldArmor.onClientTick();
-        ElytraAutoSwitch.onClientTick();
         ElytraBounce.onClientTick();
 
 
