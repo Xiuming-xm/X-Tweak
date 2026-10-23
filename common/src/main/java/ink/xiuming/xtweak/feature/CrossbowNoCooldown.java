@@ -138,6 +138,25 @@ public final class CrossbowNoCooldown
      * <p>每 tick 由 {@code LocalPlayerAutoFireMixin} 调一次；只在开关+子项都开时动作。
      * 开火走原版 {@code gameMode.useItem(player, hand)} —— 服务端正常处理与校验。</p>
      */
+    /**
+     * <b>自动发射（长按右键版）</b>—— 用户口径：<b>长按</b>才连续发射，松开就停。
+     *
+     * <h2>之前为什么会"抽筋"</h2>
+     *
+     * <p>旧实现<b>不看玩家有没有按右键</b>，每 tick 主动调 {@code useItem}：
+     * 未装填就起手 → 原版每 tick 又因为"没用按键"把使用状态取消 →
+     * 下一 tick 我们又起手 …… 结果就是持续起手/取消的抖动，
+     * 而且把巴隆类物品（弓）也一起拉扯，表现为"一直抽搐拉不上"。</p>
+     *
+     * <h2>现在的口径</h2>
+     *
+     * <ul>
+     *   <li><b>按住右键</b>：已装填 ⇒ 松手发射（立刻打出去），随后自动重新装填（配合秒装填 1 tick 充满）；</li>
+     *   <li><b>松开右键</b>：主动把弩补满一次 —— <b>确保松开时手里一定有一根箭</b>
+     *       （这就是用户要的"每次松开右键后装填一次"）；</li>
+     *   <li>完全不碰弓等其它物品：只处理 {@code CrossbowItem}，且只在<b>持弩</b>时动作。</li>
+     * </ul>
+     */
     public static void onClientTick()
     {
         if (isEnabled() == false
@@ -155,12 +174,83 @@ public final class CrossbowNoCooldown
         }
 
         LocalPlayer player = minecraft.player;
+        boolean holdingUse = minecraft.options != null
+                && minecraft.options.keyUse != null
+                && minecraft.options.keyUse.isDown();
+
+        // 只处理手里的弩；没拿弩就什么都不做（绝不碰弓）。
+        net.minecraft.world.InteractionHand heldHand = null;
+        ItemStack heldStack = ItemStack.EMPTY;
+
+        for (net.minecraft.world.InteractionHand hand : net.minecraft.world.InteractionHand.values())
+        {
+            ItemStack stack = player.getItemInHand(hand);
+
+            if (heldStack.isEmpty() && stack.isEmpty() == false
+                    && stack.getItem() instanceof net.minecraft.world.item.CrossbowItem)
+            {
+                heldHand = hand;
+                heldStack = stack;
+            }
+        }
+
+        if (heldHand == null)
+        {
+            return;
+        }
+
         long tick = player.tickCount;
 
         if (tick == lastAutoFireTick)
         {
             return;
         }
+
+        lastAutoFireTick = tick;
+
+        boolean charged = net.minecraft.world.item.CrossbowItem.isCharged(heldStack);
+
+        if (holdingUse)
+        {
+            // 长按：已装填就立刻打出去（松手发射走原版 RELEASE_USE_ITEM），
+            // 打出去之后下一 tick 会自动重新装填（秒装填只需 1 tick）。
+            if (charged && player.isUsingItem() == false)
+            {
+                minecraft.gameMode.useItem(player, heldHand);
+            }
+            else if (charged && player.isUsingItem())
+            {
+                player.releaseUsingItem();
+            }
+
+            return;
+        }
+
+        // 已经松开右键：确保手里有箭（每次松开都补一次装填）。
+        if (charged == false && player.isUsingItem() == false)
+        {
+            minecraft.gameMode.useItem(player, heldHand);
+        }
+    }
+
+    /** 松开右键的那一刻（由 mixin 调用）：确保弩是满的。 */
+    public static void onUseKeyReleased()
+    {
+        if (isEnabled() == false
+                || PersonalConfig.CrossbowNoCooldown.AUTO_FIRE.getBooleanValue() == false)
+        {
+            return;
+        }
+
+        Minecraft minecraft = Minecraft.getInstance();
+
+        if (minecraft == null || minecraft.player == null || minecraft.gameMode == null
+                || minecraft.screen != null)
+        {
+            return;
+        }
+
+        LocalPlayer player = minecraft.player;
 
         for (net.minecraft.world.InteractionHand hand : net.minecraft.world.InteractionHand.values())
         {
@@ -171,24 +261,9 @@ public final class CrossbowNoCooldown
                 continue;
             }
 
-            lastAutoFireTick = tick;
-
-            if (net.minecraft.world.item.CrossbowItem.isCharged(stack))
+            if (net.minecraft.world.item.CrossbowItem.isCharged(stack) == false
+                    && player.isUsingItem() == false)
             {
-                // 已装填 ⇒ 松手发射（原版真正的开火时机，会发 RELEASE_USE_ITEM）。
-                if (player.isUsingItem())
-                {
-                    player.releaseUsingItem();
-                }
-                else
-                {
-                    // 还没进入使用状态：先起手，下一 tick 就能"松手"发射。
-                    minecraft.gameMode.useItem(player, hand);
-                }
-            }
-            else if (player.isUsingItem() == false)
-            {
-                // 未装填 ⇒ 开始蓄力（配合瞬间装填，下一 tick 就充满）。
                 minecraft.gameMode.useItem(player, hand);
             }
 

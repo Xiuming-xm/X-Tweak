@@ -35,6 +35,7 @@
     "EntityScaleGuardMixin",
     "CrossbowNoCooldownMixin",
     "CrossbowInstantReloadMixin",
+    "CrossbowUseReleaseMixin",
     "CrossbowReleasePowerMixin",
     "CrossbowEarlyReleaseMixin",
     "CrossbowCooldownNotifyMixin",
