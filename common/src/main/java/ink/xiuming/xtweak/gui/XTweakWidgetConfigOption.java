@@ -90,6 +90,8 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
     @Override
     protected void addConfigOption(int x, int y, int labelWidth, int configWidth, IConfigBase config)
     {
+        ink.xiuming.xtweak.requirements.FeatureRequirements.refresh(config);
+
         // 故障功能（FeatureGuard 判定为「首次执行就抛异常」并被跳过）：
         // 先把说明追加进 tooltip（malilib 的 addConfigOption 内部会读 config.getComment()，
         // 所以必须赶在 super 之前改），再在下面把这一行的控件全部禁用。

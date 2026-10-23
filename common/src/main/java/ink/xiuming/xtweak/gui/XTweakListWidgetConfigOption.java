@@ -420,6 +420,8 @@ public class XTweakListWidgetConfigOption extends XTweakWidgetConfigOption
      */
     private boolean prepareRow(IConfigBase config)
     {
+        ink.xiuming.xtweak.requirements.FeatureRequirements.refresh(config);
+
         boolean failed = FeatureGuard.isConfigFailed(config);
 
         if (failed)
