@@ -3652,6 +3652,20 @@ public class PersonalConfig
                 "平滑模式 —— 不切甲、直接跳过本地扣耐久判定；滑翔全程连续不掉速"
                         + "[默认开；关掉则退回周期切甲，会短暂中断滑翔]")
                 .apply("xtweak.config");
+        /**
+         * <b>换出保持 tick</b>（默认 <b>2</b>，范围 1~6）。
+         *
+         * <p>切甲时必须让<b>服务端在它自己的某个 tick</b> 里看到「胸甲槽不是鞘翅」，
+         * 它才会把 {@code fallFlyTicks} 归零。若换出与换回在同一 tick 内完成，
+         * 服务端会把两个点击包合并处理，看到的仍是鞘翅
+         * ⇒ 出现「有切甲声但耐久照掉、滑翔毫无受阻」（实机已验证）。</p>
+         *
+         * <p>低延迟服 2 tick 足够；若耐久仍在掉，逐级调到 3~4。</p>
+         */
+        public static final ConfigInteger HOLD_TICKS = new ConfigInteger(
+                "elytraFastHoldTicks", 2, 1, 6, true,
+                "换出保持 tick —— 胸甲换出后保持多久再换回[默认 2；耐久仍在掉就调到 3~4]")
+                .apply("xtweak.config");
         /** <b>保存/恢复速度</b>（默认<b>开</b>）—— 消除切甲窗口的减速。 */
         public static final ConfigBoolean PRESERVE_SPEED = new ConfigBoolean(
                 "elytraFastPreserveSpeed", true,
@@ -3659,7 +3673,7 @@ public class PersonalConfig
                 .apply("xtweak.config");
 
         public static final ImmutableList<IConfigBase> OPTIONS =
-                ImmutableList.of(GLIDE_TICKS, ARMOR_TICKS, AUTO_SWITCH, SMOOTH_MODE, SWAP_TICKS, PRESERVE_SPEED);
+                ImmutableList.of(GLIDE_TICKS, ARMOR_TICKS, AUTO_SWITCH, SMOOTH_MODE, SWAP_TICKS, HOLD_TICKS, PRESERVE_SPEED);
     }
 
     /**

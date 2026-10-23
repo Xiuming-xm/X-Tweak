@@ -1454,5 +1454,8 @@
   "xtweak.config.comment.elytraFastSwapTicks": "Ticks between armor swaps [4~19; only used when Smooth Mode is off]",
   "xtweak.config.name.elytraFastPreserveSpeed": "Preserve Speed",
   "xtweak.config.prettyName.elytraFastPreserveSpeed": "Preserve Speed",
-  "xtweak.config.comment.elytraFastPreserveSpeed": "Keeps velocity across the swap window [only used when Smooth Mode is off]"
+  "xtweak.config.comment.elytraFastPreserveSpeed": "Keeps velocity across the swap window [only used when Smooth Mode is off]",
+  "xtweak.config.name.elytraFastHoldTicks": "Swap Hold",
+  "xtweak.config.prettyName.elytraFastHoldTicks": "Swap Hold",
+  "xtweak.config.comment.elytraFastHoldTicks": "Ticks to keep the chestplate swapped out before swapping back [default 2; raise to 3-4 if durability still drops]"
 }

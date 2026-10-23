@@ -1454,5 +1454,8 @@
   "xtweak.config.comment.elytraFastSwapTicks": "多少 tick 后切一次甲[范围 4~19；仅在关闭平滑模式时生效]",
   "xtweak.config.name.elytraFastPreserveSpeed": "保存恢复速度",
   "xtweak.config.prettyName.elytraFastPreserveSpeed": "保存恢复速度",
-  "xtweak.config.comment.elytraFastPreserveSpeed": "切甲期间保留速度，避免明显减速[仅在关闭平滑模式时生效]"
+  "xtweak.config.comment.elytraFastPreserveSpeed": "切甲期间保留速度，避免明显减速[仅在关闭平滑模式时生效]",
+  "xtweak.config.name.elytraFastHoldTicks": "换出保持",
+  "xtweak.config.prettyName.elytraFastHoldTicks": "换出保持",
+  "xtweak.config.comment.elytraFastHoldTicks": "胸甲换出后保持多久再换回[默认 2；耐久仍在掉就调到 3~4]"
 }

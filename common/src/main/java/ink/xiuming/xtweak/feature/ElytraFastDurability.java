@@ -1,5 +1,6 @@
 package ink.xiuming.xtweak.feature;
 
+import ink.xiuming.xtweak.config.PersonalConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -65,6 +66,7 @@ public final class ElytraFastDurability
     private static int phaseTicks;
     private static int takeoffTicks;
     private static int interruptTicks;
+    private static int holdTicks;
     private static Vec3 savedVelocity = Vec3.ZERO;
     private static int airTicks;
     private static boolean lastJumpDown;
@@ -77,6 +79,9 @@ public final class ElytraFastDurability
 
     /** 起飞重试窗口（tick）。 */
     private static final int TAKEOFF_WINDOW = 10;
+
+    /** 换装包发到服务端并生效所需的等待 tick（低于此值发包基本必然失败）。 */
+    private static final int PLAYER_SYNC_TICKS = 2;
 
     /** 滑翔中断后重试间隔（tick）。 */
     private static final int INTERRUPT_RETRY_TICKS = 4;
@@ -102,6 +107,17 @@ public final class ElytraFastDurability
         lastJumpDown = false;
     }
 
+    /**
+     * 现在是否处于「切甲窗口」—— 需要客户端强制保持滑翔标志。
+     *
+     * <p>只有 {@code SWAPPED_OUT}（胸甲在胸甲槽里、等 2 tick 让服务端归零计数）
+     * 与 {@code RESTORE}（正在换回鞘翅）这两个阶段需要。
+     * 其它阶段一律返回 false，让原版自己说了算。</p>
+     */
+    public static boolean shouldKeepGlidingLocally()
+    {
+        return phase == Phase.SWAPPED_OUT || phase == Phase.RESTORE;
+    }
     /** 是否由我们接管着胸甲槽。 */
     public static boolean isActive()
     {
@@ -220,6 +236,24 @@ public final class ElytraFastDurability
             return;
         }
 
+        // ⚠️ 不再每 tick 都 start：
+        // 客户端本地预测早就显示鞘翅了，但服务端可能还没处理那个 SWAP 包；
+        // 此时 start() 必然失败，而服务端还会因 canGlide()=false 把玩家踢出滑翔
+        // ⇒ 每 tick 试一次就是「起飞时疯狂扑腾」。
+        // 改为：先等 PLAYER_SYNC_TICKS 让服务端消化换装包，再尝试；
+        // 之后仍失败就按 INTERRUPT_RETRY_TICKS 间隔重试。
+        int waited = TAKEOFF_WINDOW - takeoffTicks;
+
+        if (waited < PLAYER_SYNC_TICKS)
+        {
+            return;
+        }
+
+        if (((waited - PLAYER_SYNC_TICKS) % INTERRUPT_RETRY_TICKS) != 0)
+        {
+            return;
+        }
+
         ElytraGlideStart.start(player);
     }
 
@@ -275,64 +309,51 @@ public final class ElytraFastDurability
         }
 
         // ============================================================
-        // 关键：在<b>同一 tick</b> 内走完「换胸甲 → 立刻换回鞘翅 → 重发滑翔」。
+        // 切甲：换出胸甲 ⇒ <b>保持 HOLD 个 tick</b> ⇒ 换回鞘翅。
         //
-        // 旧实现把这三步拆到 SWAPPED_OUT / RESTORE 两个阶段（跨 2~8 tick），
-        // 滑翔中断太久 ⇒ 速度衰减 ⇒ 速度低时 tryToStartFallFlying 又容易失败
-        // ⇒ 用户看到的「速度一降就开始扑腾（滑翔/站立来回切）」。
+        // 为什么不能在同一 tick 内换出又换回（实机证据）：
+        //   用户实测「有切甲声，但耐久照样掉、滑翔毫无受阻」
+        //   ⇒ 服务端把两个 ContainerClickPacket 一起处理，
+        //     它 tick 结算 updateFallFlying 时胸甲槽已经又是鞘翅了
+        //   ⇒ canGlide() 仍为 true ⇒ fallFlyTicks 不清零 ⇒ 耐久照掉。
         //
-        // 现在：SWAP 换胸甲后立刻再 SWAP 换回（两次点击在同一个 tick 内发完），
-        // 滑翔最多只中断 1 tick，速度几乎不受影响。
-        //
-        // 服务端仍会看到「胸甲槽短暂不是鞘翅」并可能退滑翔，
-        // 但我们当刻就重发 START_FALL_FLYING，下一 tick 就恢复。
+        // 所以必须让服务端在<b>它自己的某个 tick</b> 里看到「胸甲槽不是鞘翅」，
+        // 也就是换出与换回之间要跨若干服务端 tick（含网络往返）。
+        // HOLD 默认 2 tick：低延迟服足够，高延迟服可调到 3~4。
         // ============================================================
 
-        // ① 换胸甲进来（制造 canGlide()=false 的时机）
-        boolean swappedOut = ArmorSlotSwap.swapChestWithInventory(player, partnerSlot);
-
-        // ② 立刻换回鞘翅（同一个 tick）
-        boolean swappedBack = false;
-
-        if (swappedOut)
-        {
-            swappedBack = ArmorSlotSwap.swapChestWithInventory(player, partnerSlot);
-        }
-
-        if (swappedOut == false || swappedBack == false)
+        if (ArmorSlotSwap.swapChestWithInventory(player, partnerSlot) == false)
         {
             glideTicks = 0;
 
             return;
         }
 
-        // ③ 确认鞘翅真的回到胸甲槽了，再重发滑翔
-        if (isWearingElytra(player))
-        {
-            ElytraGlideStart.start(player);
-        }
-
-        // ④ 恢复速度（跳过这一 tick 的损失）
-        if (preserveSpeed && savedVelocity.lengthSqr() > 1.0E-6D)
-        {
-            player.setDeltaMovement(savedVelocity);
-        }
-
-        savedVelocity = Vec3.ZERO;
-        glideTicks = 0;
-        phase = Phase.GLIDING;
+        // 进入「保持」阶段：不再发 start（发了也会因 canGlide 竞争而抖），
+        // 只等 holdTicks 到期再换回。
+        phase = Phase.SWAPPED_OUT;
         phaseTicks = 0;
+        holdTicks = Math.max(1, Math.min(6, PersonalConfig.ElytraDurability.HOLD_TICKS.getIntegerValue()));
     }
 
+    /**
+     * SWAPPED_OUT：胸甲在胸甲槽里，<b>等 holdTicks</b> 让服务端完成一次 tick 结算
+     * （它会看到 canGlide()=false ⇒ 退滑翔 ⇒ fallFlyTicks 归零），然后换回鞘翅。
+     *
+     * <p><b>这期间绝不再发 START_FALL_FLYING</b>：胸甲槽不是鞘翅时发包必然失败，
+     * 每 tick 重试就是用户看到的「起飞/滑翔时不停扑腾」的来源。</p>
+     */
     private static void tickSwappedOut(LocalPlayer player)
     {
         ++phaseTicks;
 
-        if (player.isFallFlying() == false || phaseTicks >= MAX_PHASE_TICKS)
+        if (phaseTicks < holdTicks && phaseTicks < MAX_PHASE_TICKS)
         {
-            phase = Phase.RESTORE;
-            phaseTicks = 0;
+            return;
         }
+
+        phase = Phase.RESTORE;
+        phaseTicks = 0;
     }
 
     private static void tickRestore(LocalPlayer player, boolean preserveSpeed)
