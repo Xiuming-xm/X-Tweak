@@ -37,13 +37,18 @@ import net.minecraft.world.item.Items;
  *       <td>只有<b>蹲下</b>才还原；落地后离地再下落会自动重新滑翔（弹起来）</td></tr>
  * </table>
  *
- * <h2>为什么用「我们换上的那件鞘翅」判身份，而不是 {@code Items.ELYTRA}</h2>
+ * <h2>身份判定与还原匹配（2026-10-23 修正）</h2>
  *
- * <p>上一版用 {@code chestSlot.getItem() != Items.ELYTRA} 当兜底，于是
- * <b>模组鞘翅</b>（不是 {@code minecraft:elytra}）一换上就被判成「不是鞘翅」⇒
- * 立刻走还原 ⇒ 用户看到的「换成胸甲就切不回去、从空中直接掉下来」。
- * 现在记录<b>我们换上的那件鞘翅</b>并用 {@link ItemStack#isSameItem} 比较，
- * 换的是什么都认得。</p>
+ * <p>鞘翅<b>就是原版鞘翅</b>（{@code Items.ELYTRA}），没有别的种类。</p>
+ *
+ * <ul>
+ *   <li><b>是否还是我们换上的鞘翅</b>：只比<b>物品类型</b>（{@code isSameItem}）。
+ *       不能比组件 —— 鞘翅耐久会随飞行下降，比组件会判成"不是了"从而误还原。</li>
+ *   <li><b>还原快照物品</b>：同样只比<b>物品类型</b>。之前用
+ *       {@code isSameItemSameComponents}，胸甲掉一点耐久就找不到 ⇒
+ *       走"背包里没有"分支 ⇒ 只脱下鞘翅、胸甲悬空 —— 这正是用户报的
+ *       「切成胸甲就切不回去、从空中直接掉下来」。</li>
+ * </ul>
  */
 public final class ElytraSwapState
 {
@@ -179,9 +184,8 @@ public final class ElytraSwapState
         // ================= 2) 维护 / 退出 =================
         if (active)
         {
-            // 我们换上的鞘翅还在吗？（用 isSameItem，模组鞘翅也认得）
-            boolean stillOurs = equippedElytra.isEmpty() == false
-                    && ItemStack.isSameItem(chestSlot(player), equippedElytra);
+            // 我们换上的鞘翅还在吗？只比物品类型（耐久一直在掉，比组件会失败）。
+            boolean stillOurs = sameItemType(chestSlot(player), equippedElytra);
 
             if (stillOurs == false)
             {
@@ -314,44 +318,33 @@ public final class ElytraSwapState
     }
 
     /**
-     * 这是不是一件<b>能当鞘翅用</b>的物品。
+     * 这是不是<b>鞘翅</b>。
      *
-     * <p>1.21.11 已经<b>没有</b> {@code Item#canElytraFly}（那是旧版 API，javap 实测不存在）。
-     * 现在的判据是数据组件：</p>
+     * <p>就是原版鞘翅：{@code stack.is(Items.ELYTRA)}，没有别的种类。</p>
      *
-     * <ul>
-     *   <li>原版鞘翅：{@code stack.is(Items.ELYTRA)}；</li>
-     *   <li>模组鞘翅：它的 {@code EQUIPPABLE} 组件<b>允许装在 CHEST 槽</b>，
-     *       且 {@code GLIDER} 组件存在（1.21.x 引入，鞘翅的标志）；
-     *       这里用「能装胸甲 + 不是胸甲防具」的组合判断，
-     *       避免把普通胸甲也当成鞘翅。</li>
-     * </ul>
+     * <p>⚠️ 之前这里还额外比对 {@code GLIDER} 组件、并称"模组鞘翅"，
+     * 那是多余的猜测 —— 用户明确说明<b>没有模组鞘翅，就是原版鞘翅</b>。
+     * 判据越简单越不容易出错。</p>
      */
     private static boolean isElytra(ItemStack stack)
     {
-        if (stack.isEmpty())
-        {
-            return false;
-        }
+        return stack.isEmpty() == false && stack.is(Items.ELYTRA);
+    }
 
-        if (stack.is(Items.ELYTRA))
-        {
-            return true;
-        }
-
-        try
-        {
-            // 原版鞘翅的标志：GLIDER 组件（intermediary field_54197 = DataComponents.GLIDER）。
-            // 模组鞘翅若不设这个组件，通常也会 is(Items.ELYTRA) 或继承原版鞘翅物品，
-            // 所以这里作为「额外」判据，取不到就退回 false（不误判普通胸甲）。
-            var glider = net.minecraft.core.component.DataComponents.GLIDER;
-
-            return stack.get(glider) != null;
-        }
-        catch (Throwable ignored)
-        {
-            return false;
-        }
+    /**
+     * 两个物品栈是不是<b>同一件东西</b>（只看物品类型，<b>不比耐久/组件</b>）。
+     *
+     * <p>⚠️ 这是「切不回胸甲」的直接原因：之前用
+     * {@link ItemStack#isSameItemSameComponents} 比对，而<b>耐久会随使用变化</b> ——
+     * 快照记的是"穿鞘翅之前的胸甲（满耐久）"，回来时已经掉了一点耐久，
+     * 组件不再相等 ⇒ 找不到 ⇒ 走"背包里没有"分支 ⇒ 只脱下鞘翅、胸甲悬空。</p>
+     *
+     * <p>所以还原时<b>只按物品类型</b>匹配（{@link ItemStack#isSameItem}），
+     * 耐久/附魔/名称一律忽略。</p>
+     */
+    private static boolean sameItemType(ItemStack a, ItemStack b)
+    {
+        return a.isEmpty() == false && b.isEmpty() == false && ItemStack.isSameItem(a, b);
     }
 
     /** 背包里找快照物品。 */
@@ -368,7 +361,8 @@ public final class ElytraSwapState
         {
             ItemStack stack = inventory.getItem(i);
 
-            if (stack.isEmpty() == false && ItemStack.isSameItemSameComponents(stack, snapshot))
+            // 只按物品类型匹配（不比耐久/组件）—— 见 sameItemType 的注释。
+            if (sameItemType(stack, snapshot))
             {
                 return i;
             }
