@@ -274,14 +274,53 @@ public final class ElytraFastDurability
             savedVelocity = player.getDeltaMovement();
         }
 
-        if (ArmorSlotSwap.swapChestWithInventory(player, partnerSlot) == false)
+        // ============================================================
+        // 关键：在<b>同一 tick</b> 内走完「换胸甲 → 立刻换回鞘翅 → 重发滑翔」。
+        //
+        // 旧实现把这三步拆到 SWAPPED_OUT / RESTORE 两个阶段（跨 2~8 tick），
+        // 滑翔中断太久 ⇒ 速度衰减 ⇒ 速度低时 tryToStartFallFlying 又容易失败
+        // ⇒ 用户看到的「速度一降就开始扑腾（滑翔/站立来回切）」。
+        //
+        // 现在：SWAP 换胸甲后立刻再 SWAP 换回（两次点击在同一个 tick 内发完），
+        // 滑翔最多只中断 1 tick，速度几乎不受影响。
+        //
+        // 服务端仍会看到「胸甲槽短暂不是鞘翅」并可能退滑翔，
+        // 但我们当刻就重发 START_FALL_FLYING，下一 tick 就恢复。
+        // ============================================================
+
+        // ① 换胸甲进来（制造 canGlide()=false 的时机）
+        boolean swappedOut = ArmorSlotSwap.swapChestWithInventory(player, partnerSlot);
+
+        // ② 立刻换回鞘翅（同一个 tick）
+        boolean swappedBack = false;
+
+        if (swappedOut)
+        {
+            swappedBack = ArmorSlotSwap.swapChestWithInventory(player, partnerSlot);
+        }
+
+        if (swappedOut == false || swappedBack == false)
         {
             glideTicks = 0;
 
             return;
         }
 
-        phase = Phase.SWAPPED_OUT;
+        // ③ 确认鞘翅真的回到胸甲槽了，再重发滑翔
+        if (isWearingElytra(player))
+        {
+            ElytraGlideStart.start(player);
+        }
+
+        // ④ 恢复速度（跳过这一 tick 的损失）
+        if (preserveSpeed && savedVelocity.lengthSqr() > 1.0E-6D)
+        {
+            player.setDeltaMovement(savedVelocity);
+        }
+
+        savedVelocity = Vec3.ZERO;
+        glideTicks = 0;
+        phase = Phase.GLIDING;
         phaseTicks = 0;
     }
 
