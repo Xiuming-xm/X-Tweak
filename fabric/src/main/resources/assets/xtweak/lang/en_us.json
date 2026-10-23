@@ -1393,5 +1393,8 @@
   "xtweak.config.comment.crossbowInstantReload": "Reload time is reduced to 2 ticks; with the cooldown removed you can fire continuously [includes the first shot; on by default]",
   "xtweak.config.comment.localFlightAntiCheatCompat": "Strips the flying flag from the abilities packet sent to the server (local flight keeps working) so you are not kicked for 'Flying is not enabled', plus periodic slight descent [local state and reports only, no custom packets; off by default]",
   "xtweak.gui.tab.all": "All",
-  "xtweak.hotkeys.category.all": "All"
+  "xtweak.hotkeys.category.all": "All",
+  "xtweak.config.name.crossbowAutoFire": "Auto Fire",
+  "xtweak.config.prettyName.crossbowAutoFire": "Auto Fire",
+  "xtweak.config.comment.crossbowAutoFire": "Fires automatically once loaded [combine with instant reload for continuous fire; off by default]"
 }

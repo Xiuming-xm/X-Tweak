@@ -4432,6 +4432,17 @@ public class PersonalConfig
      */
     public static class CrossbowNoCooldown
     {
+        /**
+         * <b>自动发射</b>（2026-10-23 新增，用户口径）—— 装满就自动射出去，不用再按右键。
+         *
+         * <p>实现：每 tick 检查主/副手的弩是否已充满（{@code CrossbowItem.isCharged}），
+         * 充满就调一次原版的"使用物品"（{@code gameMode.useItem}）—— 这是弩真正开火的入口，
+         * 服务端照常校验，比伪造包干净。</p>
+         */
+        public static final ConfigBoolean AUTO_FIRE = new ConfigBoolean(
+                "crossbowAutoFire", false,
+                "自动发射 —— 装填满后自动射出[配合瞬间装填可连续射击；默认关]")
+                .apply("xtweak.config");
         /** MC-306408：剩余 ≤ 2 tick 时松手也算完成装填。 */
                 /**
          * <b>瞬间装填（连发）</b>（用户口径）—— <b>第一次仍按原版速度装填</b>，
@@ -4453,7 +4464,7 @@ public class PersonalConfig
                         + "[这是判断免冷却是否被服务端接受的唯一依据；默认开]").apply("xtweak.config");
 
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
-                INSTANT_RELOAD, QUICK_CHARGE_EARLY_RELEASE, SHOW_SERVER_COOLDOWN);
+                INSTANT_RELOAD, AUTO_FIRE, QUICK_CHARGE_EARLY_RELEASE, SHOW_SERVER_COOLDOWN);
     }
     public static class GuiUseFix
     {

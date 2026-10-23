@@ -30,6 +30,11 @@ public enum ConfigGuiTab
      * （范围填充 / 容器填充 / 活塞破坏 / 睡眠怪物这四类高亮框的颜色、粗细、
      * 是否穿透渲染、是否渲染面）。排在最前。</p>
      */
+    /**
+     * <b>全部</b>（2026-10-23 新增）—— 聚合页：所有一级功能按其它分类的原顺序排列，方便搜索。
+     * 声明在最前面 ⇒ 页签排第一个。
+     */
+    ALL(FeatureCategories.Category.ALL),
     GENERAL(FeatureCategories.Category.GENERAL),
     AUTO(FeatureCategories.Category.AUTO),
     MOVEMENT(FeatureCategories.Category.MOVEMENT),

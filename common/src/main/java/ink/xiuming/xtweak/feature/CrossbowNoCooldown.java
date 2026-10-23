@@ -57,6 +57,34 @@ public final class CrossbowNoCooldown
     }
 
 
+
+    /** 诊断文件（每次启动覆盖，最多保留 64 行）。 */
+    private static final java.util.List<String> DIAG_LINES = new java.util.ArrayList<>();
+
+    /** 把诊断写进 {@code <gameDir>/xtweak/diag-crossbow.txt}（同时打聊天栏）。 */
+    private static void appendDiagFile(String line)
+    {
+        try
+        {
+            synchronized (DIAG_LINES)
+            {
+                if (DIAG_LINES.size() < 64)
+                {
+                    DIAG_LINES.add(line);
+                }
+
+                java.nio.file.Path dir = net.fabricmc.loader.api.FabricLoader.getInstance()
+                        .getGameDir().resolve("xtweak");
+                java.nio.file.Files.createDirectories(dir);
+                java.nio.file.Files.write(dir.resolve("diag-crossbow.txt"), DIAG_LINES,
+                        java.nio.charset.StandardCharsets.UTF_8);
+            }
+        }
+        catch (Throwable ignored)
+        {
+            // 诊断失败不影响游戏。
+        }
+    }
     /** 已经提示过的诊断键（每个只提示一次）。 */
     private static final java.util.Set<String> DIAG_SHOWN = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
@@ -78,14 +106,11 @@ public final class CrossbowNoCooldown
 
             Minecraft minecraft = Minecraft.getInstance();
 
-            if (minecraft == null || minecraft.player == null)
-            {
-                return;
-            }
-
             String item = stack == null || stack.isEmpty() ? "<空>" : stack.getItem().toString();
             boolean crossbow = stack != null && stack.isEmpty() == false
                     && stack.getItem() instanceof net.minecraft.world.item.CrossbowItem;
+
+            appendDiagFile(where + " | item=" + item + " | crossbow=" + crossbow + " | on=" + isEnabled());
 
             minecraft.player.displayClientMessage(net.minecraft.network.chat.Component.literal(
                     "[X-Tweak·诊断] " + where + " | 物品=" + item + " | 判定弩=" + crossbow
@@ -94,6 +119,58 @@ public final class CrossbowNoCooldown
         catch (Throwable ignored)
         {
             // 诊断本身绝不影响游戏。
+        }
+    }
+
+    /** 上一次自动发射的 tick（防止同一 tick 重复触发）。 */
+    private static long lastAutoFireTick = Long.MIN_VALUE;
+
+    /**
+     * 自动发射：装满就射。
+     *
+     * <p>每 tick 由 {@code LocalPlayerAutoFireMixin} 调一次；只在开关+子项都开时动作。
+     * 开火走原版 {@code gameMode.useItem(player, hand)} —— 服务端正常处理与校验。</p>
+     */
+    public static void onClientTick()
+    {
+        if (isEnabled() == false
+                || PersonalConfig.CrossbowNoCooldown.AUTO_FIRE.getBooleanValue() == false)
+        {
+            return;
+        }
+
+        Minecraft minecraft = Minecraft.getInstance();
+
+        if (minecraft == null || minecraft.player == null || minecraft.gameMode == null)
+        {
+            return;
+        }
+
+        long tick = minecraft.player.tickCount;
+
+        if (tick == lastAutoFireTick)
+        {
+            return;
+        }
+
+        for (net.minecraft.world.InteractionHand hand : net.minecraft.world.InteractionHand.values())
+        {
+            ItemStack stack = minecraft.player.getItemInHand(hand);
+
+            if (stack.isEmpty() || stack.getItem() instanceof net.minecraft.world.item.CrossbowItem == false)
+            {
+                continue;
+            }
+
+            if (net.minecraft.world.item.CrossbowItem.isCharged(stack) == false)
+            {
+                continue;
+            }
+
+            lastAutoFireTick = tick;
+            minecraft.gameMode.useItem(minecraft.player, hand);
+
+            return;
         }
     }
     /** 总开关（一级开关 {@code crossbowNoCooldown}，特殊类）。 */

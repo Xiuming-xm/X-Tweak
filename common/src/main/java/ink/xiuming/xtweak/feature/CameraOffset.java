@@ -141,6 +141,14 @@ public final class CameraOffset
     private static float lastYaw;
     private static boolean hasYaw;
 
+    /** 连续"没动"的帧数（用累计位移判断，比单帧速度可靠）。 */
+    private static int idleFrames;
+
+    /** 上一次记录的位置与朝向。 */
+    private static double lastX, lastY, lastZ;
+    private static boolean hasLastPos;
+    private static float lastYawForIdle;
+
     /** 上一帧的 {@code System.nanoTime()}（算 dt 用；0 = 还没采过）。 */
     private static long lastFrameNanos;
 
@@ -212,27 +220,39 @@ public final class CameraOffset
 
         
 
-         // ② 静止时直接不叠加：正弦摆动在待机时会变成"视角一抖一抖"，用死区挡掉。
+                   // ② 待机判定（累计位移）：单帧速度有噪声（落地/摩擦），所以看最近几帧
+          //    有没有真的移动或转视角；连续 4 帧几乎不动 ⇒ 不叠加，彻底消掉待机微晃。
+          double px = entity.getX();
+          double py = entity.getY();
+          double pz = entity.getZ();
+          float yawNow = entity.getYRot();
 
-         Vec3 still = entity.getDeltaMovement();
+          if (hasLastPos)
+          {
+              double moved = Math.abs(px - lastX) + Math.abs(py - lastY) + Math.abs(pz - lastZ);
+              double turned = Math.abs(Mth.wrapDegrees(yawNow - lastYawForIdle));
 
-        
+              idleFrames = (moved < 0.002D && turned < 0.05D) ? idleFrames + 1 : 0;
+          }
+          else
+          {
+              hasLastPos = true;
+              idleFrames = 0;
+          }
 
-         if (still != null && still.horizontalDistanceSqr() < 1.0E-4D && Math.abs(still.y) < 0.01D)
+          lastX = px;
+          lastY = py;
+          lastZ = pz;
+          lastYawForIdle = yawNow;
 
-         {
+          if (idleFrames >= 4)
+          {
+              reset();
 
-             reset();
+              return false;
+          }
 
-        
-
-             return false;
-
-         }
-
-        
-
-         double strength = PersonalConfig.CameraOffset.STRENGTH.getDoubleValue();
+          double strength = PersonalConfig.CameraOffset.STRENGTH.getDoubleValue();
         double maxRotation = PersonalConfig.CameraOffset.MAX_ROTATION.getDoubleValue();
         double degreesPerSpeed = PersonalConfig.CameraOffset.DEGREES_PER_SPEED.getDoubleValue();
         double speedCap = PersonalConfig.CameraOffset.SPEED_CAP.getDoubleValue();

@@ -1393,5 +1393,8 @@
   "xtweak.config.comment.crossbowInstantReload": "装填时间压到 2 tick，配合免冷却可连续发射[包括第一发；默认开]",
   "xtweak.config.comment.localFlightAntiCheatCompat": "把发给服务端的飞行标志抹掉（本地照飞），避免「此服务器未启用飞行」被踢；同时周期性轻微下沉[只改本地状态与上报，不发自定义包；默认关]",
   "xtweak.gui.tab.all": "全部",
-  "xtweak.hotkeys.category.all": "全部"
+  "xtweak.hotkeys.category.all": "全部",
+  "xtweak.config.name.crossbowAutoFire": "自动发射",
+  "xtweak.config.prettyName.crossbowAutoFire": "自动发射",
+  "xtweak.config.comment.crossbowAutoFire": "装填满后自动射出[配合瞬间装填可连续射击；默认关]"
 }
