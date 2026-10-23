@@ -3633,6 +3633,25 @@ public class PersonalConfig
                 "多少 tick 后切一次甲[范围 4~19；原版每 20 tick 扣 1 点耐久，必须小于 20]")
                 .apply("xtweak.config");
 
+        /**
+         * <b>平滑模式</b>（默认<b>开</b>）—— 不切甲，直接让本地跳过原版的
+         * {@code updateFallFlying()}，因此<b>完全不中断滑翔、不掉速、不抖动</b>。
+         *
+         * <p>原理见 {@code mixin/ElytraSmoothModeMixin}：{@code aiStep} 里
+         * {@code if (isFallFlying()) updateFallFlying();}，而 {@code updateFallFlying}
+         * 才是 {@code fallFlyTicks++} 与 {@code hurtAndBreak(1, ...)} 的入口。
+         * 拦住那次 {@code isFallFlying()} 判定即可永久免耐久。</p>
+         *
+         * <p><b>打开时</b>：不做切甲循环（{@code SWAP_TICKS} 不生效），滑翔全程连续。<br>
+         * <b>关闭时</b>：退回「周期切甲」方案（会短暂中断滑翔，可能掉速）。</p>
+         *
+         * <p>这是纯客户端状态欺骗：单人 / 整合包完全有效，严格反作弊服有风险。</p>
+         */
+        public static final ConfigBoolean SMOOTH_MODE = new ConfigBoolean(
+                "elytraFastSmoothMode", true,
+                "平滑模式 —— 不切甲、直接跳过本地扣耐久判定；滑翔全程连续不掉速"
+                        + "[默认开；关掉则退回周期切甲，会短暂中断滑翔]")
+                .apply("xtweak.config");
         /** <b>保存/恢复速度</b>（默认<b>开</b>）—— 消除切甲窗口的减速。 */
         public static final ConfigBoolean PRESERVE_SPEED = new ConfigBoolean(
                 "elytraFastPreserveSpeed", true,
@@ -3640,7 +3659,7 @@ public class PersonalConfig
                 .apply("xtweak.config");
 
         public static final ImmutableList<IConfigBase> OPTIONS =
-                ImmutableList.of(GLIDE_TICKS, ARMOR_TICKS, AUTO_SWITCH, SWAP_TICKS, PRESERVE_SPEED);
+                ImmutableList.of(GLIDE_TICKS, ARMOR_TICKS, AUTO_SWITCH, SMOOTH_MODE, SWAP_TICKS, PRESERVE_SPEED);
     }
 
     /**

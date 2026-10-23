@@ -38,6 +38,7 @@
     "CrossbowUseReleaseMixin",
     "CrossbowInstantLoadMixin",
     "CrossbowChargeInvoker",
+    "ElytraSmoothModeMixin",
     "CrossbowShootInvoker",
     "CrossbowReleasePowerMixin",
     "CrossbowEarlyReleaseMixin",

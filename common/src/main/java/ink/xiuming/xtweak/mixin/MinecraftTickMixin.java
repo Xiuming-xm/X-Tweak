@@ -116,10 +116,14 @@ public abstract class MinecraftTickMixin
             // 为什么换掉旧的 ElytraDurabilityGuard：它靠"等确认/RTT 自适应"，
             // 中断滑翔的窗口太长，用户实测<b>减速非常严重</b>。
             // 新版在同一个 tick 内换回并重发 START_FALL_FLYING，并把速度写回去。
+            // 平滑模式：不切甲，只负责「自动穿鞘翅起飞」；耐久由 mixin 直接跳过扣耐久判定。
+            // 非平滑模式：跑周期切甲循环（会短暂中断滑翔）。
+            boolean smooth = PersonalConfig.ElytraDurability.SMOOTH_MODE.getBooleanValue();
+
             ElytraFastDurability.onClientTick(
                     PersonalConfig.ElytraDurability.AUTO_SWITCH.getBooleanValue(),
                     PersonalConfig.ElytraDurability.SWAP_TICKS.getIntegerValue(),
-                    true,
+                    smooth == false,
                     PersonalConfig.ElytraDurability.PRESERVE_SPEED.getBooleanValue());
 
             // 状态机在此模式下不接管。

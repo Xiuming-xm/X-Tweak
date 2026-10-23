@@ -1445,5 +1445,14 @@
   "xtweak.config.name.cameraOffsetSmoothing": "View Smoothing",
   "xtweak.config.prettyName.cameraOffsetSmoothing": "View Smoothing",
   "xtweak.config.comment.cameraOffsetSmoothing": "Mouse view inertia; 0 = follow mouse exactly (recommended), higher = laggier [0~3, default 0]",
-  "xtweak.config.comment.cameraOffsetThirdPerson": "Also apply the same offsets in third person; off by default"
+  "xtweak.config.comment.cameraOffsetThirdPerson": "Also apply the same offsets in third person; off by default",
+  "xtweak.config.name.elytraFastSmoothMode": "Smooth Mode",
+  "xtweak.config.prettyName.elytraFastSmoothMode": "Smooth Mode",
+  "xtweak.config.comment.elytraFastSmoothMode": "Skips the local durability check instead of swapping armor; gliding never breaks or slows [on by default; disable to fall back to periodic armor swapping]",
+  "xtweak.config.name.elytraFastSwapTicks": "Swap Interval",
+  "xtweak.config.prettyName.elytraFastSwapTicks": "Swap Interval",
+  "xtweak.config.comment.elytraFastSwapTicks": "Ticks between armor swaps [4~19; only used when Smooth Mode is off]",
+  "xtweak.config.name.elytraFastPreserveSpeed": "Preserve Speed",
+  "xtweak.config.prettyName.elytraFastPreserveSpeed": "Preserve Speed",
+  "xtweak.config.comment.elytraFastPreserveSpeed": "Keeps velocity across the swap window [only used when Smooth Mode is off]"
 }

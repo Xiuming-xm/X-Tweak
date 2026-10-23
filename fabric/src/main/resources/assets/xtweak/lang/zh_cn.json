@@ -1445,5 +1445,14 @@
   "xtweak.config.name.cameraOffsetSmoothing": "视角平滑",
   "xtweak.config.prettyName.cameraOffsetSmoothing": "视角平滑",
   "xtweak.config.comment.cameraOffsetSmoothing": "鼠标视角的惯性拖尾，0 = 完全跟随（推荐），越大越拖，默认 0[范围 0~3]",
-  "xtweak.config.comment.cameraOffsetThirdPerson": "打开后第三人称也应用同一套偏移，默认关"
+  "xtweak.config.comment.cameraOffsetThirdPerson": "打开后第三人称也应用同一套偏移，默认关",
+  "xtweak.config.name.elytraFastSmoothMode": "平滑模式",
+  "xtweak.config.prettyName.elytraFastSmoothMode": "平滑模式",
+  "xtweak.config.comment.elytraFastSmoothMode": "不切甲、直接跳过本地扣耐久判定；滑翔全程连续不掉速[默认开；关掉则退回周期切甲，会短暂中断滑翔]",
+  "xtweak.config.name.elytraFastSwapTicks": "切甲间隔",
+  "xtweak.config.prettyName.elytraFastSwapTicks": "切甲间隔",
+  "xtweak.config.comment.elytraFastSwapTicks": "多少 tick 后切一次甲[范围 4~19；仅在关闭平滑模式时生效]",
+  "xtweak.config.name.elytraFastPreserveSpeed": "保存恢复速度",
+  "xtweak.config.prettyName.elytraFastPreserveSpeed": "保存恢复速度",
+  "xtweak.config.comment.elytraFastPreserveSpeed": "切甲期间保留速度，避免明显减速[仅在关闭平滑模式时生效]"
 }
