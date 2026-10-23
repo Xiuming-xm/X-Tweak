@@ -34,6 +34,7 @@ public abstract class CrossbowInstantReloadMixin
             require = 0)
     private void xtweak$instantReload(ItemStack stack, LivingEntity entity, CallbackInfoReturnable<Integer> cir)
     {
+        ink.xiuming.xtweak.feature.XtweakLog.once("diag.crossbow.getUseDuration", "无冷却弩", "诊断", "getUseDuration 拦截器 已触发（本会话只打这一条）");
         if (CrossbowNoCooldown.shouldInstantReload(stack))
         {
             cir.setReturnValue(Integer.valueOf(2));

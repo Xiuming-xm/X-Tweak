@@ -30,6 +30,7 @@ public abstract class CrossbowNoCooldownMixin
             require = 0)
     private void xtweak$skipCrossbowCooldown(ItemStack stack, int ticks, CallbackInfo ci)
     {
+        ink.xiuming.xtweak.feature.XtweakLog.once("diag.crossbow.addCooldown", "无冷却弩", "诊断", "addCooldown 拦截器 已触发（本会话只打这一条）");
         if (CrossbowNoCooldown.shouldCancelCooldown(stack))
         {
             // 只有弩、只有客户端：这次冷却不记。
