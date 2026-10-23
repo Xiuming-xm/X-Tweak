@@ -6,21 +6,28 @@ architectury {
     common(rootProject.enabled_platforms.split(","))
 }
 
-// ── 内嵌第三方源码：LattiCG（MIT）────────────────────────────────────
+// ── 内嵌第三方源码：LattiCG（MIT）——【当前未启用】─────────────────────
 //
 // LattiCG = 「把 java.util.Random 的输出不等式约束变成格问题」的求解器，
 // 是 SeedCrackerX 把结构通道从「几小时」变成「几秒」的关键。
 // 它的 LCG 参数与 Minecraft 的 LegacyRandomSource 逐位相同
 // （MULT=25214903917 / INC=11 / MOD=2^48），所以可以直接用它反推结构种子。
 //
-// 为什么内嵌源码而不是加依赖：
+// 【2026-10-23 停用】种子破解功能已整体下架（源码 / 注入 / worldgen 数据归档到
+//   F:\X-Tweak相关文件\.种子破解功能分离\），全工程对 com.seedfinding.* 的引用为 0。
+//   继续把它编进产物只会让读者误以为功能还在，并白占约 27% 的 jar 体积。
+//   源码目录 third_party/LattiCG/ 保留在磁盘上不动（MIT 源码 + 许可文件），只是不参与编译。
+//
+// 【恢复方式】若以后重新启用种子破解路线，把下面两行 srcDir 的注释去掉即可：
+//   sourceSets.main.java.srcDir rootProject.file('third_party/LattiCG/src/main/java')
+//   sourceSets.main.java.srcDir rootProject.file('third_party/LattiCG/src/latticgRuntime/java')
+//
+// 当初内嵌源码而不是加依赖的原因（留档）：
 //   · 它只发布在 https://maven.latticg.com 与 GitHub，本机网络到不了；
 //   · Modrinth / Maven Central 上没有这个坐标；
 //   · 内嵌源码时它的类会进模组自己的 jar，不需要玩家另外安装。
 // 许可：MIT（见 third_party/LattiCG/LICENSE），来源 https://github.com/mjtb49/LattiCG
 // 版本：v1.09
-sourceSets.main.java.srcDir rootProject.file('third_party/LattiCG/src/main/java')
-sourceSets.main.java.srcDir rootProject.file('third_party/LattiCG/src/latticgRuntime/java')
 
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
