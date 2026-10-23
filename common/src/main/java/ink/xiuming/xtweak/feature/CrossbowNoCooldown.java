@@ -173,6 +173,19 @@ public final class CrossbowNoCooldown
             return;
         }
     }
+
+    /**
+     * 这个 tick 要不要把弩的"充能结果"直接当成满。
+     *
+     * <p>原版 {@code releaseUsing} 里是 {@code power = getPowerForTime(duration - timeLeft)}，
+     * 所以<b>只压 duration 是不够的</b>：duration 变小会让"进度"一起变小，松手反而判定不充满
+     * （2026-10-23 实机：只剩首次装填仍需等满）。正确做法是把
+     * {@code getPowerForTime(...)} 的返回值直接压成 1.0。</p>
+     */
+    public static boolean shouldForceCharge()
+    {
+        return isEnabled() && PersonalConfig.CrossbowNoCooldown.INSTANT_RELOAD.getBooleanValue();
+    }
     /** 总开关（一级开关 {@code crossbowNoCooldown}，特殊类）。 */
     public static boolean isEnabled()
     {

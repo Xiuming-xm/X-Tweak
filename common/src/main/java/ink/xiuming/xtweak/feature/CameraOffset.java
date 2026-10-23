@@ -149,6 +149,9 @@ public final class CameraOffset
     private static boolean hasLastPos;
     private static float lastYawForIdle;
 
+    /** 平滑后的"活跃度"（0=待机/飞行，1=正常移动），避免开关式跳变造成抽搐。 */
+    private static double activity;
+
     /** 上一帧的 {@code System.nanoTime()}（算 dt 用；0 = 还没采过）。 */
     private static long lastFrameNanos;
 
@@ -200,23 +203,10 @@ public final class CameraOffset
             return false;
         }
 
-        // ① 飞行时直接不叠加：飞行速度大且方向自由，前飞→右偏、后飞→左偏就是它引起的。
-
-         if (entity instanceof net.minecraft.world.entity.player.Player player
-
-                 && player.getAbilities() != null
-
-                 && player.getAbilities().flying)
-
-         {
-
-             reset();
-
-        
-
-             return false;
-
-         }
+                  // ① 飞行时按"待机"处理（软处理：让活跃度淡出，避免突然跳变）。
+          boolean forcedIdle = entity instanceof net.minecraft.world.entity.player.Player player
+                  && player.getAbilities() != null
+                  && player.getAbilities().flying;
 
         
 
@@ -245,14 +235,23 @@ public final class CameraOffset
           lastZ = pz;
           lastYawForIdle = yawNow;
 
-          if (idleFrames >= 4)
+                    boolean idle = forcedIdle || idleFrames >= 3;
+
+          double target = idle ? 0.0D : 1.0D;
+          double blend = Mth.clamp(frameDeltaSeconds() * 8.0D, 0.0D, 1.0D);
+          activity += (target - activity) * blend;
+
+          // 淡到几乎为零时彻底停（此时偏移已经不可见，不会跳变）。
+          if (activity < 0.02D)
           {
               reset();
+
+              activity = 0.0D;
 
               return false;
           }
 
-          double strength = PersonalConfig.CameraOffset.STRENGTH.getDoubleValue();
+          double strength = PersonalConfig.CameraOffset.STRENGTH.getDoubleValue() * activity;
         double maxRotation = PersonalConfig.CameraOffset.MAX_ROTATION.getDoubleValue();
         double degreesPerSpeed = PersonalConfig.CameraOffset.DEGREES_PER_SPEED.getDoubleValue();
         double speedCap = PersonalConfig.CameraOffset.SPEED_CAP.getDoubleValue();
