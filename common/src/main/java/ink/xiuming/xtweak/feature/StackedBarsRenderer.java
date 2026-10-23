@@ -661,18 +661,43 @@ public final class StackedBarsRenderer
     }
 
     /**
-     * 氧气泡基线 y —— 同样<b>按原版坐标</b>算：饥饿条那一行再往上 10 像素，
-     * 之后每多一行载具血量再上移 10 像素（javap {@code Gui.txt:426-433} 的
-     * {@code renderAirBubbles(graphics, player, vehicleHearts, n, rightX)}，
-     * 其中 {@code n} 是原版在饥饿条之后 {@code iinc 15, -10} 得到的基线）。
+     * 氧气泡基线 y —— <b>固定贴在饥饿条上面一行</b>。
      *
-     * <p>与 {@link #foodY} 同理：氧气泡在右半屏，血量 / 护甲在左半屏，
-     * 所以堆叠血量不该动它 —— 只有「载具自己也显示血量」那一条照旧参与
-     * （那是原版为了不压住载具心形才有的上移）。</p>
+     * <p>用户口径（2026-10-23）：「氧气行应在饥饿行上面」。</p>
+     *
+     * <p>⚠️ 本轮修复：上一版是
+     * {@code vanillaHealthY - ROW_SPACING - vehicleHearts / PER_ROW * ROW_SPACING}，
+     * 也就是「载具血量行数越多，氧气再往上顶几行」。用户实测的后果是
+     * <b>氧气行与饥饿行叠在一起</b>（载具行数把氧气推到了别处，两行错位重叠）。
+     * 现在氧气<b>永远</b>只在饥饿上一行，载具血量行改由 {@link #vehicleBarY} 单独安排。</p>
+     *
+     * @param vehicleHearts 保留参数以兼容既有调用（本实现不再让它影响氧气位置）
      */
     public static int airY(int guiHeight, int vehicleHearts)
     {
-        return vanillaHealthY(guiHeight) - ROW_SPACING - vehicleHearts / PER_ROW * ROW_SPACING;
+        return vanillaHealthY(guiHeight) - ROW_SPACING;
+    }
+
+    /**
+     * 载具血量条（骑乘时画在右半屏）的基线 y。
+     *
+     * <p>用户口径（2026-10-23）：</p>
+     * <ul>
+     *   <li><b>有水（氧气未满）</b>：载具血量画在<b>第三行</b> —— 饥饿 → 氧气 → 载具；</li>
+     *   <li><b>没水（氧气满、不显示气泡）</b>：载具血量画在<b>第二行</b> —— 饥饿 → 载具。</li>
+     * </ul>
+     *
+     * <p>这样「骑乘时也强制显示数值条」的载具血条与氧气条<b>永不重叠</b>
+     * （原实现两者都用 {@code vanillaHealthY - ROW_SPACING} 附近的位置，于是叠在一起）。</p>
+     *
+     * @param hasAir 是否正在消耗氧气 —— 用
+     *               {@code player.getAirSupply() < player.getMaxAirSupply()} 判定
+     */
+    public static int vehicleBarY(int guiHeight, boolean hasAir)
+    {
+        return hasAir
+                ? vanillaHealthY(guiHeight) - ROW_SPACING * 2
+                : vanillaHealthY(guiHeight) - ROW_SPACING;
     }
 
     // ------------------------------------------------------------------
