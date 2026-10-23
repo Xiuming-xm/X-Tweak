@@ -275,6 +275,12 @@ public final class ElytraFastDurability
             return;
         }
 
+        // 落地重试期间（phase 仍是 GLIDING 但 partnerSlot>=0 且刚失败）不继续切甲循环。
+        if (phaseTicks > 0 && partnerSlot >= 0)
+        {
+            return;
+        }
+
         if (player.isFallFlying() == false)
         {
             glideTicks = 0;
@@ -355,6 +361,21 @@ public final class ElytraFastDurability
     {
         ++phaseTicks;
 
+        // ⚠️ 抵消「切甲往下掉一下」：
+        // 这段窗口里胸甲在胸甲槽 ⇒ 本地不再强制滑翔（否则与服务端退滑翔打架）
+        // ⇒ 客户端真的短暂退出滑翔 ⇒ 原版物理把竖直速度往下拉 ⇒ 掉高度。
+        // 这里把竖直速度<b>钳住不下降</b>（保持切甲前的那份），
+        // 于是高度基本不变，恢复滑翔时也不会因为掉速而"往下掉一下"。
+        if (savedVelocity.lengthSqr() > 1.0E-6D)
+        {
+            Vec3 now = player.getDeltaMovement();
+
+            // 只保竖直分量：水平交给原版（不干预前进），竖直不允许比切甲前更低。
+            double vy = Math.max(now.y, savedVelocity.y);
+
+            player.setDeltaMovement(now.x, vy, now.z);
+        }
+
         if (phaseTicks < holdTicks && phaseTicks < MAX_PHASE_TICKS)
         {
             return;
@@ -394,12 +415,29 @@ public final class ElytraFastDurability
 
     private static void restoreAndIdle(LocalPlayer player, String reason)
     {
+        // ⚠️ 必须检查换回结果（用户实测「小概率落地不会换回盔甲」）：
+        // 旧代码不看返回值就清空 partnerSlot，失败后状态机彻底丢失目标
+        // ⇒ 之后再也切不了甲（用户观察到「再次起飞也没有切甲行为」）。
         if (partnerSlot >= 0)
         {
-            ArmorSlotSwap.swapChestWithInventory(player, partnerSlot);
-        }
+            boolean restored = ArmorSlotSwap.swapChestWithInventory(player, partnerSlot);
 
-        XtweakLog.info("鞘翅无限耐久", "收尾", reason + "，已换回原装备");
+            if (restored == false)
+            {
+                // 保留 partnerSlot，下个 tick 再试；最多重试几次避免无限卡住。
+                if (++phaseTicks < MAX_PHASE_TICKS * 3)
+                {
+                    return;
+                }
+
+                XtweakLog.warn("鞘翅无限耐久", "收尾失败",
+                        reason + " 时未能换回原装备（重试 " + phaseTicks + " 次），保留记录以便稍后重试");
+            }
+            else
+            {
+                XtweakLog.info("鞘翅无限耐久", "收尾", reason + "，已换回原装备");
+            }
+        }
 
         phase = Phase.IDLE;
         partnerSlot = -1;
