@@ -2696,12 +2696,12 @@ public class XTweakConfigs
                         /** 演示子项：打开后不再检查版本（1.22）要求。 */
         public static final ConfigBoolean EXAMPLE_REQ_ALL_VERSIONS = new ConfigBoolean(
                 "exampleRequirementAllVersions", false,
-                "全版本兼容 —— 打开后不再要求版本 1.22[演示用；默认关]").apply(PREFIX);
+                "打开后不再检查版本要求[演示用；默认关]").apply(PREFIX);
 
         /** 演示子项：打开后假装 X-Test 模组已安装。 */
         public static final ConfigBoolean EXAMPLE_REQ_FAKE_MOD = new ConfigBoolean(
                 "exampleRequirementFakeMod", false,
-                "伪模组存在 —— 打开后假装 X-Test 模组已安装[演示用；默认关]").apply(PREFIX);
+                "打开后假装 X-Test1 已安装[演示用；默认关]").apply(PREFIX);
         public static final ConfigHotkeyedExampleGroup EXAMPLE_GROUP = new ConfigHotkeyedExampleGroup();
 
         // ---- 1~11：各种配置类型 ----
@@ -2754,7 +2754,7 @@ public class XTweakConfigs
             {
                 super("exampleRequirementDemo", false, "",
                         ImmutableList.of(EXAMPLE_REQ_ALL_VERSIONS, EXAMPLE_REQ_FAKE_MOD),
-                        "无用 —— 演示：前置条件不满足时不允许启用、名字标红并在 tooltip 写明原因（需要 X-Test 模组 + 版本 1.22，可用子项豁免）");
+                        "测试条件判断");
                 this.apply(PREFIX);
             }
         }

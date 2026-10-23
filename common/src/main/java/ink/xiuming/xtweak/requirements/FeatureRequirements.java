@@ -1,9 +1,11 @@
 package ink.xiuming.xtweak.requirements;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import fi.dy.masa.malilib.config.IConfigBase;
 import net.fabricmc.loader.api.FabricLoader;
@@ -12,74 +14,70 @@ import ink.xiuming.xtweak.compat.MinecraftVersion;
 import ink.xiuming.xtweak.config.XTweakConfigs;
 
 /**
- * <b>功能的前置条件（模组 / 版本）判定 + 配置界面标红</b>。
+ * <b>功能的前置条件（模组 / 版本）判定 + 配置界面标红与彩色条件块</b>。
  *
- * <h2>要解决什么</h2>
+ * <h2>界面表现（对齐 Tweakermore 的口径）</h2>
  *
- * <p>移植/整合包里，功能可能因为<b>前置模组没装</b>或<b>当前版本不兼容</b>而不可用。
- * 静默失效最坏：玩家以为开着，其实没作用。所以这里统一做三件事：</p>
+ * <pre>
+ * 条件测试                                  ← 不满足时名字标红
+ *   测试条件判断                             ← 原 comment 第一行
+ *   条件：                                   ← 固定文字（原色）
+ *   [版本：1.22                              ← 版本号：满足=绿，不满足=红（其余原色）
+ *   模组：(X-Test1/X-Test2)]                 ← 每个模组名各自上色；组内任一存在即满足
+ * </pre>
  *
- * <ol>
- *   <li><b>不允许启用</b>：条件不满足时，开关被禁用并强制为"关"（复用 {@code ConfigAvailability}）；</li>
- *   <li><b>标红</b>：配置界面的名字变成红色（{@code §c}），一眼看出"这项现在用不了"；</li>
- *   <li><b>Tooltip 写明原因</b>：列出需要哪些模组（<b>任一个</b>即可的写成"X 或 Y"）、
- *       已满足的项打 ✓、不满足的项打 ✗；版本不兼容时写明兼容的版本。</li>
- * </ol>
- *
- * <h2>口径</h2>
- *
+ * <h2>规则</h2>
  * <ul>
- *   <li>模组需求按<b>分组</b>组织：同一组内任一存在即满足（2 选 1），组与组之间<b>都要</b>满足；</li>
- *   <li>版本需求用 {@link MinecraftVersion} 比较，不用字符串；</li>
- *   <li>所有判定都是"读一次算一次"，不缓存；只在配置界面刷新时调用，热路径不碰。</li>
+ *   <li><b>模组</b>：按分组登记，<b>组内任一存在即满足</b>（所以写成 {@code X-Test1/X-Test2}）；</li>
+ *   <li><b>版本</b>：用 {@link MinecraftVersion} 解析比较，不用字符串；</li>
+ *   <li><b>只有版本号与模组名上色</b>，{@code 条件：}、{@code [}、{@code ]}、{@code 模组：(} 等结构文字保持原色；</li>
+ *   <li><b>不满足 ⇒ 不允许启用</b>：复用 {@code ConfigAvailability}（禁用 + 强制关）；</li>
+ *   <li>子项可以豁免条件（演示项：{@code 全版本兼容} / {@code 伪模组存在}）。</li>
  * </ul>
  */
 public final class FeatureRequirements
 {
+    /** 满足 = 绿。 */
+    public static final String OK_COLOR = "§a";
+
+    /** 不满足 = 红。 */
+    public static final String BAD_COLOR = "§c";
+
+    /** 恢复原色。 */
+    public static final String RESET = "§r";
+
     /** 一条模组需求：modId + 展示名。 */
     public record ModNeed(String modId, String displayName)
     {
-        public boolean present()
-        {
-            try
-            {
-                return FabricLoader.getInstance().isModLoaded(this.modId);
-            }
-            catch (Throwable ignored)
-            {
-                return false;
-            }
-        }
     }
 
     /** 一个功能的完整条件。 */
     public static final class Spec
     {
-        /** 模组需求分组：外层每一项是一组（组内任一即可）；空 = 无模组需求。 */
+        /** 模组需求分组：外层每一项是一组（组内任一即可）。 */
         public final List<List<ModNeed>> modGroups = new ArrayList<>();
 
-        /** 版本区间（null = 不限制）。 */
+        /** 版本需求（null = 不限制）。 */
         public String minVersion;
-        public String maxExclusive;
         public String versionDisplay;
 
-        /** 模组需求豁免（演示：伪模组存在）。 */
-        public java.util.function.BooleanSupplier modOverride;
-
-        /** 版本需求豁免（演示：全版本兼容）。 */
+        /** 版本豁免（演示：全版本兼容）。 */
         public java.util.function.BooleanSupplier versionOverride;
 
-        /** 额外条件（子项开关等），为空串时忽略。 */
-        public java.util.function.BooleanSupplier extra;
+        /** 伪模组：给定 modId 视为"存在"（演示：伪模组存在只提供 X-Test1）。 */
+        public Predicate<String> fakePresent;
 
-        /** 额外条件不满足时的说明。 */
-        public String extraNote;
+        /** 原 comment（用于每次重建 tooltip 时不重复叠加）。 */
+        public String baseComment;
     }
 
     private static final Map<String, Spec> SPECS = new LinkedHashMap<>();
 
-    /** 被标红过的配置 → 原始名字（用于恢复）。 */
-    private static final Map<IConfigBase, String> RED_MARKED = new java.util.IdentityHashMap<>();
+    /** 被改过的配置 → 原始名字（恢复用）。 */
+    private static final Map<IConfigBase, String> ORIGINAL_NAMES = new IdentityHashMap<>();
+
+    /** 被改过的配置 → 原始 comment。 */
+    private static final Map<IConfigBase, String> ORIGINAL_COMMENTS = new IdentityHashMap<>();
 
     private FeatureRequirements()
     {
@@ -94,20 +92,52 @@ public final class FeatureRequirements
         return spec;
     }
 
-    /** 条件是否全部满足。 */
+    /** 条件是否全部满足（没有登记的按满足处理）。 */
     public static boolean ok(String featureId)
     {
         Spec spec = SPECS.get(featureId);
 
-        return spec == null || missingLines(spec).isEmpty();
+        return spec == null || unmet(spec).isEmpty();
     }
 
-    /**
-     * 生成"不满足项"的说明行（全部满足时返回空表）。
-     *
-     * <p>格式：{@code 需求：X-Test（未安装）}、{@code 兼容版本：1.22}。</p>
-     */
-    public static List<String> missingLines(Spec spec)
+    /** 某个模组需求此刻是否"存在"（含伪模组与真实安装）。 */
+    private static boolean present(Spec spec, ModNeed need)
+    {
+        if (spec.fakePresent != null && spec.fakePresent.test(need.modId()))
+        {
+            return true;
+        }
+
+        try
+        {
+            return FabricLoader.getInstance().isModLoaded(need.modId());
+        }
+        catch (Throwable ignored)
+        {
+            return false;
+        }
+    }
+
+    /** 版本需求此刻是否满足。 */
+    private static boolean versionOk(Spec spec)
+    {
+        if (spec.minVersion == null)
+        {
+            return true;
+        }
+
+        if (spec.versionOverride != null && spec.versionOverride.getAsBoolean())
+        {
+            return true;
+        }
+
+        MinecraftVersion version = MinecraftVersion.current();
+
+        return version.isUnknown() == false && version.isAtLeast(spec.minVersion);
+    }
+
+    /** 不满足项清单（供禁用判定与日志使用）。 */
+    public static List<String> unmet(Spec spec)
     {
         List<String> lines = new ArrayList<>();
 
@@ -118,36 +148,21 @@ public final class FeatureRequirements
                 continue;
             }
 
-            boolean any = (spec.modOverride != null && spec.modOverride.getAsBoolean())
-                    || group.stream().anyMatch(ModNeed::present);
-
-            if (any == false)
+            if (group.stream().anyMatch(need -> present(spec, need)) == false)
             {
-                lines.add("需求：" + describe(group) + "（未安装）");
+                lines.add("模组：" + describe(group, spec, false));
             }
         }
 
-        if (spec.minVersion != null
-                && (spec.versionOverride == null || spec.versionOverride.getAsBoolean() == false))
+        if (versionOk(spec) == false)
         {
-            MinecraftVersion version = MinecraftVersion.current();
-
-            if (version.isUnknown() == false && version.isAtLeast(spec.minVersion) == false)
-            {
-                lines.add("兼容版本：" + spec.versionDisplay);
-            }
-        }
-
-        if (spec.extra != null && spec.extra.getAsBoolean() == false)
-        {
-            lines.add(spec.extraNote == null ? "条件不满足" : spec.extraNote);
+            lines.add("版本：" + spec.versionDisplay);
         }
 
         return lines;
     }
 
-    /** 把一组模组需求写成「X 或 Y」。 */
-    private static String describe(List<ModNeed> group)
+    private static String describe(List<ModNeed> group, Spec spec, boolean colored)
     {
         StringBuilder builder = new StringBuilder();
 
@@ -155,19 +170,82 @@ public final class FeatureRequirements
         {
             if (builder.length() > 0)
             {
-                builder.append(" 或 ");
+                builder.append('/');
             }
 
-            builder.append(need.displayName());
+            if (colored)
+            {
+                builder.append(present(spec, need) ? OK_COLOR : BAD_COLOR)
+                        .append(need.displayName())
+                        .append(RESET);
+            }
+            else
+            {
+                builder.append(need.displayName());
+            }
         }
 
         return builder.toString();
     }
 
     /**
-     * 刷新一个配置行的显示状态：条件不满足 ⇒ 名字标红 + 追加说明；满足 ⇒ 恢复原样。
+     * 生成条件块（带颜色、分行）。
      *
-     * <p>由 {@code XTweakWidgetConfigOption.addConfigOption} 在画每一行之前调用。</p>
+     * <pre>
+     * 条件：
+     * [版本：1.22
+     * 模组：(X-Test1/X-Test2)]
+     * </pre>
+     *
+     * @return 没有可显示的条件时返回空串
+     */
+    public static String conditionBlock(Spec spec)
+    {
+        List<String> parts = new ArrayList<>();
+
+        if (spec.minVersion != null)
+        {
+            parts.add("版本：" + (versionOk(spec) ? OK_COLOR : BAD_COLOR)
+                    + spec.versionDisplay + RESET);
+        }
+
+        for (List<ModNeed> group : spec.modGroups)
+        {
+            if (group.isEmpty() == false)
+            {
+                parts.add("模组：(" + describe(group, spec, true) + ")");
+            }
+        }
+
+        if (parts.isEmpty())
+        {
+            return "";
+        }
+
+        StringBuilder builder = new StringBuilder("\n条件：");
+
+        for (int i = 0; i < parts.size(); i++)
+        {
+            builder.append("\n");
+
+            if (i == 0)
+            {
+                builder.append("[");
+            }
+
+            builder.append(parts.get(i));
+
+            if (i == parts.size() - 1)
+            {
+                builder.append("]");
+            }
+        }
+
+        return builder.toString();
+    }
+
+    /**
+     * 刷新一行的显示：名字标红 + tooltip 追加彩色条件块（每次都从原 comment 重建，不会叠加）。
      */
     public static void refresh(IConfigBase config)
     {
@@ -177,48 +255,57 @@ public final class FeatureRequirements
         }
 
         Spec spec = SPECS.get(config.getName());
-        String original = RED_MARKED.get(config);
 
-        if (spec == null || missingLines(spec).isEmpty())
+        if (spec == null)
         {
-            if (original != null)
-            {
-                config.setTranslatedName(original);
-                RED_MARKED.remove(config);
-            }
-
             return;
         }
 
-        if (original == null)
+        // 第一次见到这个配置时记住原始名字与 comment。
+        String originalName = ORIGINAL_NAMES.get(config);
+
+        if (originalName == null)
         {
-            original = config.getTranslatedName();
-            RED_MARKED.put(config, original);
+            originalName = config.getTranslatedName();
+            ORIGINAL_NAMES.put(config, originalName);
+
+            String originalComment = config.getComment();
+
+            ORIGINAL_COMMENTS.put(config, originalComment);
+            spec.baseComment = originalComment;
         }
 
-        // 标红（保留原始名字，条件恢复时还原）。
-        config.setTranslatedName("§c" + original);
+        boolean satisfied = unmet(spec).isEmpty();
 
-        // 说明写进 tooltip（只在还没有写过时追加，避免重复）。
-        String notice = "§c✗ " + String.join("\n§c✗ ", missingLines(spec));
+        // 名字：不满足 ⇒ 红
+        config.setTranslatedName(satisfied ? originalName : BAD_COLOR + originalName);
 
-        if (config.getComment().contains(notice) == false)
-        {
-            config.setComment(config.getComment() + "\n" + notice);
-        }
+        // tooltip：原 comment + 条件块（始终重建，避免重复追加）
+        String base = ORIGINAL_COMMENTS.getOrDefault(config,
+                spec.baseComment == null ? config.getComment() : spec.baseComment);
+
+        config.setComment(base + conditionBlock(spec));
     }
 
-    /** 演示：登记「无用」开关的条件（需要 X-Test 模组 + 版本 1.22，两个子项可分别豁免）。 */
+    /** 演示：登记「条件测试」的条件（需要 X-Test1 或 X-Test2，且版本 ≥ 1.22；两个子项可分别豁免）。 */
     public static void registerDemo()
     {
         try
         {
             Spec spec = declare("exampleRequirementDemo");
-            spec.modGroups.add(List.of(new ModNeed("xtest", "X-Test")));
+
+            List<ModNeed> group = List.of(
+                    new ModNeed("xtest1", "X-Test1"),
+                    new ModNeed("xtest2", "X-Test2"));
+
+            spec.modGroups.add(group);
             spec.minVersion = "1.22";
             spec.versionDisplay = "1.22";
-            spec.modOverride = () -> XTweakConfigs.Instance.EXAMPLE_REQ_FAKE_MOD.getBooleanValue();
             spec.versionOverride = () -> XTweakConfigs.Instance.EXAMPLE_REQ_ALL_VERSIONS.getBooleanValue();
+
+            // 「伪模组存在」只提供 X-Test1 的"存在"。
+            spec.fakePresent = modId -> "xtest1".equals(modId)
+                    && XTweakConfigs.Instance.EXAMPLE_REQ_FAKE_MOD.getBooleanValue();
         }
         catch (Throwable ignored)
         {
@@ -226,26 +313,26 @@ public final class FeatureRequirements
         }
     }
 
-    /** 启动时注册：为带条件的配置接入「不满足则禁用 + 强制关」。 */
+    /** 启动时注册：带条件的开关接入「不满足 ⇒ 禁用 + 强制关」。 */
     public static void install()
     {
         try
         {
             registerDemo();
 
-            java.util.List<IConfigBase> installTargets = new java.util.ArrayList<>(XTweakConfigs.Features.OPTIONS);
-            installTargets.addAll(XTweakConfigs.Instance.OPTIONS);
+            List<IConfigBase> targets = new ArrayList<>(XTweakConfigs.Features.OPTIONS);
+            targets.addAll(XTweakConfigs.Instance.OPTIONS);
 
-            for (IConfigBase config : installTargets)
+            for (IConfigBase config : targets)
             {
                 if (config == null || SPECS.containsKey(config.getName()) == false)
                 {
                     continue;
                 }
 
-                String name = config.getName();
+                String id = config.getName();
 
-                ink.xiuming.xtweak.options.ConfigAvailability.register(config, () -> ok(name));
+                ink.xiuming.xtweak.options.ConfigAvailability.register(config, () -> ok(id));
                 ink.xiuming.xtweak.options.ConfigAvailability.registerLock(config, () ->
                 {
                     if (config instanceof fi.dy.masa.malilib.config.options.ConfigBoolean bool)

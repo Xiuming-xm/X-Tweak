@@ -1408,5 +1408,14 @@
   "xtweak.config.comment.exampleRequirementFakeMod": "Pretends the X-Test mod is installed [demo only; off by default]",
   "xtweak.config.name.exampleGroup": "Example Switch",
   "xtweak.config.prettyName.exampleGroup": "Example Switch",
-  "xtweak.config.comment.exampleGroup": "Example switch (group)"
+  "xtweak.config.comment.exampleGroup": "Example switch (group)",
+  "xtweak.config.name.exampleRequirementDemo": "Condition Test",
+  "xtweak.config.prettyName.exampleRequirementDemo": "Condition Test",
+  "xtweak.config.comment.exampleRequirementDemo": "Tests condition evaluation",
+  "xtweak.config.name.exampleRequirementAllVersions": "All Versions",
+  "xtweak.config.prettyName.exampleRequirementAllVersions": "All Versions",
+  "xtweak.config.comment.exampleRequirementAllVersions": "Waives the version requirement [demo only; off by default]",
+  "xtweak.config.name.exampleRequirementFakeMod": "Pretend Mod Present",
+  "xtweak.config.prettyName.exampleRequirementFakeMod": "Pretend Mod Present",
+  "xtweak.config.comment.exampleRequirementFakeMod": "Pretends X-Test1 is installed [demo only; off by default]"
 }

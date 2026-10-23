@@ -1408,5 +1408,14 @@
   "xtweak.config.comment.exampleRequirementFakeMod": "打开后假装 X-Test 模组已安装[演示用；默认关]",
   "xtweak.config.name.exampleGroup": "示例开关",
   "xtweak.config.prettyName.exampleGroup": "示例开关",
-  "xtweak.config.comment.exampleGroup": "示例开关（组）"
+  "xtweak.config.comment.exampleGroup": "示例开关（组）",
+  "xtweak.config.name.exampleRequirementDemo": "条件测试",
+  "xtweak.config.prettyName.exampleRequirementDemo": "条件测试",
+  "xtweak.config.comment.exampleRequirementDemo": "测试条件判断",
+  "xtweak.config.name.exampleRequirementAllVersions": "全版本兼容",
+  "xtweak.config.prettyName.exampleRequirementAllVersions": "全版本兼容",
+  "xtweak.config.comment.exampleRequirementAllVersions": "打开后不再检查版本要求[演示用；默认关]",
+  "xtweak.config.name.exampleRequirementFakeMod": "伪模组存在",
+  "xtweak.config.prettyName.exampleRequirementFakeMod": "伪模组存在",
+  "xtweak.config.comment.exampleRequirementFakeMod": "打开后假装 X-Test1 已安装[演示用；默认关]"
 }

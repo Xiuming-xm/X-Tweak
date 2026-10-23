@@ -1,6 +1,7 @@
 package ink.xiuming.xtweak.feature;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
@@ -147,12 +148,14 @@ public final class CrossbowNoCooldown
 
         Minecraft minecraft = Minecraft.getInstance();
 
-        if (minecraft == null || minecraft.player == null || minecraft.gameMode == null)
+        if (minecraft == null || minecraft.player == null || minecraft.gameMode == null
+                || minecraft.screen != null)
         {
             return;
         }
 
-        long tick = minecraft.player.tickCount;
+        LocalPlayer player = minecraft.player;
+        long tick = player.tickCount;
 
         if (tick == lastAutoFireTick)
         {
@@ -161,20 +164,33 @@ public final class CrossbowNoCooldown
 
         for (net.minecraft.world.InteractionHand hand : net.minecraft.world.InteractionHand.values())
         {
-            ItemStack stack = minecraft.player.getItemInHand(hand);
+            ItemStack stack = player.getItemInHand(hand);
 
             if (stack.isEmpty() || stack.getItem() instanceof net.minecraft.world.item.CrossbowItem == false)
             {
                 continue;
             }
 
-            if (net.minecraft.world.item.CrossbowItem.isCharged(stack) == false)
-            {
-                continue;
-            }
-
             lastAutoFireTick = tick;
-            minecraft.gameMode.useItem(minecraft.player, hand);
+
+            if (net.minecraft.world.item.CrossbowItem.isCharged(stack))
+            {
+                // 已装填 ⇒ 松手发射（原版真正的开火时机，会发 RELEASE_USE_ITEM）。
+                if (player.isUsingItem())
+                {
+                    player.releaseUsingItem();
+                }
+                else
+                {
+                    // 还没进入使用状态：先起手，下一 tick 就能"松手"发射。
+                    minecraft.gameMode.useItem(player, hand);
+                }
+            }
+            else if (player.isUsingItem() == false)
+            {
+                // 未装填 ⇒ 开始蓄力（配合瞬间装填，下一 tick 就充满）。
+                minecraft.gameMode.useItem(player, hand);
+            }
 
             return;
         }
