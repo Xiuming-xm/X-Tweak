@@ -45,6 +45,9 @@ public final class CrossbowNoCooldown
     /** 动作栏提示的最小间隔（毫秒），避免连续包刷屏。 */
     private static final long NOTIFY_INTERVAL_MS = 1000L;
 
+    /** 生效日志只打一次。 */
+    private static boolean loggedActive;
+
     private static long lastNotifyAt;
 
 
@@ -78,7 +81,17 @@ public final class CrossbowNoCooldown
             return false;
         }
 
-        return stack.is(Items.CROSSBOW);
+        // 用 instanceof 而不是 registry 比对：模组弩（继承 CrossbowItem）同样生效。
+        boolean crossbow = stack.getItem() instanceof net.minecraft.world.item.CrossbowItem;
+
+        if (crossbow && loggedActive == false)
+        {
+            loggedActive = true;
+            ink.xiuming.xtweak.feature.XtweakLog.info("无冷却弩", "生效",
+                    "已接管弩的冷却记账与装填时长（本会话只打这一条）");
+        }
+
+        return crossbow;
     }
 
     /**
@@ -93,7 +106,7 @@ public final class CrossbowNoCooldown
                 && PersonalConfig.CrossbowNoCooldown.INSTANT_RELOAD.getBooleanValue()
                 && stack != null
                 && stack.isEmpty() == false
-                && stack.is(Items.CROSSBOW);
+                && stack.getItem() instanceof net.minecraft.world.item.CrossbowItem;
     }
 
     /** 提前松手的子项：这一帧要不要把"未完成"当成"已完成"。 */

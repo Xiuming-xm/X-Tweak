@@ -41,6 +41,9 @@ public final class AntiCheatFlightCompat
     private static int fallCounter;
 
     /** 回补剩余 tick。 */
+
+    /** 生效日志只打一次。 */
+    private static boolean loggedActive;
     private static int restoreTicks;
 
     private AntiCheatFlightCompat()

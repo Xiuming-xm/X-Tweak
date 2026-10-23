@@ -36,4 +36,24 @@ public abstract class CrossbowNoCooldownMixin
             ci.cancel();
         }
     }
+    /**
+     * 另一个重载：{@code addCooldown(Identifier, int)}（按冷却组）。
+     *
+     * <p>原版两条路径都可能用到它（{@code UseCooldown} 按组件分组时）。
+     * 只取消<b>冷却组名里含 crossbow</b> 的，其它物品一律原样。</p>
+     */
+    @Inject(
+            method = "addCooldown(Lnet/minecraft/resources/Identifier;I)V",
+            at = @At("HEAD"),
+            cancellable = true,
+            require = 0)
+    private void xtweak$skipCrossbowGroupCooldown(net.minecraft.resources.Identifier group, int ticks,
+            CallbackInfo ci)
+    {
+        if (group != null && group.getPath().contains("crossbow")
+                && CrossbowNoCooldown.isEnabled())
+        {
+            ci.cancel();
+        }
+    }
 }

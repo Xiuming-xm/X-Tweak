@@ -1390,5 +1390,6 @@
   "xtweak.config.comment.localFlightAntiCheatRestore": "下沉后慢慢爬回原高度[会有轻微上下浮动；默认关]",
   "xtweak.config.name.crossbowInstantReload": "瞬间装填",
   "xtweak.config.prettyName.crossbowInstantReload": "瞬间装填",
-  "xtweak.config.comment.crossbowInstantReload": "装填时间压到 2 tick，配合免冷却可连续发射[包括第一发；默认开]"
+  "xtweak.config.comment.crossbowInstantReload": "装填时间压到 2 tick，配合免冷却可连续发射[包括第一发；默认开]",
+  "xtweak.config.comment.localFlightAntiCheatCompat": "把发给服务端的飞行标志抹掉（本地照飞），避免「此服务器未启用飞行」被踢；同时周期性轻微下沉[只改本地状态与上报，不发自定义包；默认关]"
 }
