@@ -139,102 +139,122 @@ public final class CrossbowNoCooldown
      * 开火走原版 {@code gameMode.useItem(player, hand)} —— 服务端正常处理与校验。</p>
      */
     /**
-     * 每个客户端 tick 调用：维护「已装填」状态 + 长按自动发射。
+     * <b>把当前手持的弩补成"已装填"</b>（不进入任何使用状态）。
      *
-     * <h2>为什么"显示已装填却不能右键发射"</h2>
+     * <p>由 {@code CrossbowInstantLoadMixin} 在 {@code Minecraft.startUseItem()} 的 HEAD 调用：
+     * 紧接着原版的 {@code use} 就会命中"已装填 ⇒ performShooting"分支，
+     * <b>由原版自己发包</b>，服务端正常结算。</p>
      *
-     * <p>javap 实测 {@code CrossbowItem.use}：只有 {@code CHARGED_PROJECTILES} 非空
-     * 且 {@code !isEmpty()} 时才走 {@code performShooting} 立刻开火；
-     * 否则进入原版装填流程（{@code startUsingItem}）。玩家按住右键时，
-     * 第一次 {@code use} 会<b>抢在我们装填之前</b> —— 所以出现
-     * "先射一发然后拉弩"，以及"显示已装填但右键不能发射"（组件在，但 use 的时机被原版先吃掉）。</p>
-     *
-     * <h2>现在</h2>
-     *
-     * <ol>
-     *   <li>每 tick 先<b>直接写已装填</b>（{@code tryLoadProjectiles}）—— 不碰使用状态，所以不抖；</li>
-     *   <li>自动发射子项：<b>按住右键且已装填</b>时，我们自己调
-     *       {@code performShooting}（intermediary {@code method_7777}，经 invoker），
-     *       <b>不经过 use</b> ⇒ 不会被原版"先射一发再拉弩"的时序打乱；
-     *       射完下一 tick 立刻又是已装填状态 ⇒ 连发；</li>
-     *   <li>不按右键时什么都不做（保持已装填即可，玩家随时右键立刻能射）。</li>
-     * </ol>
+     * <p>为什么不在每 tick 主动调用：那会让原版反复起手/取消（抽搐），
+     * 且无法解决"发包"问题 —— 只有原版的 {@code use} 才会发包。</p>
      */
-    public static void onClientTick()
+    public static void preloadHeldCrossbow(Minecraft minecraft)
     {
-        if (isEnabled() == false)
+        if (isEnabled() == false
+                || PersonalConfig.CrossbowNoCooldown.INSTANT_RELOAD.getBooleanValue() == false)
         {
             return;
         }
 
-        Minecraft minecraft = Minecraft.getInstance();
-
-        if (minecraft == null || minecraft.player == null || minecraft.gameMode == null
-                || minecraft.screen != null)
+        if (minecraft == null || minecraft.player == null || minecraft.screen != null)
         {
             return;
         }
 
         LocalPlayer player = minecraft.player;
 
-        net.minecraft.world.InteractionHand heldHand = null;
-        ItemStack heldStack = ItemStack.EMPTY;
+        for (net.minecraft.world.InteractionHand hand : net.minecraft.world.InteractionHand.values())
+        {
+            ItemStack stack = player.getItemInHand(hand);
+
+            if (stack.isEmpty() || stack.getItem() instanceof net.minecraft.world.item.CrossbowItem == false)
+            {
+                continue;
+            }
+
+            if (net.minecraft.world.item.CrossbowItem.isCharged(stack))
+            {
+                return;
+            }
+
+            try
+            {
+                ink.xiuming.xtweak.mixin.CrossbowChargeInvoker.xtweak$tryLoadProjectiles(player, stack);
+            }
+            catch (Throwable ignored)
+            {
+                // 没有弹药等情况：交给原版流程。
+            }
+
+            return;
+        }
+    }
+
+    /**
+     * 每个客户端 tick：处理「自动发射」子项（长按右键连发）。
+     *
+     * <p><b>不再自己调 performShooting</b>（那不发包，实机表现为"射不出去"）。
+     * 自动发射 = 当按住右键且弩已装填时，让原版走一次完整的 {@code startUseItem}
+     * （它会先经过 {@link #preloadHeldCrossbow} 补装填，再由原版 {@code use} 发包开火）。</p>
+     */
+    public static void onClientTick()
+    {
+        if (isEnabled() == false
+                || PersonalConfig.CrossbowNoCooldown.AUTO_FIRE.getBooleanValue() == false)
+        {
+            return;
+        }
+
+        Minecraft minecraft = Minecraft.getInstance();
+
+        if (minecraft == null || minecraft.player == null || minecraft.screen != null)
+        {
+            return;
+        }
+
+        if (minecraft.options == null || minecraft.options.keyUse == null
+                || minecraft.options.keyUse.isDown() == false)
+        {
+            return;
+        }
+
+        LocalPlayer player = minecraft.player;
+        long tick = player.tickCount;
+
+        if (tick == lastAutoFireTick)
+        {
+            return;
+        }
 
         for (net.minecraft.world.InteractionHand hand : net.minecraft.world.InteractionHand.values())
         {
             ItemStack stack = player.getItemInHand(hand);
 
-            if (heldStack.isEmpty() && stack.isEmpty() == false
-                    && stack.getItem() instanceof net.minecraft.world.item.CrossbowItem)
+            if (stack.isEmpty() || stack.getItem() instanceof net.minecraft.world.item.CrossbowItem == false)
             {
-                heldHand = hand;
-                heldStack = stack;
+                continue;
             }
-        }
 
-        if (heldHand == null)
-        {
-            return;
-        }
+            // 先补装填，再让原版完整走一次 use（发包开火）。
+            preloadHeldCrossbow(minecraft);
 
-        long tick = player.tickCount;
-        boolean charged = net.minecraft.world.item.CrossbowItem.isCharged(heldStack);
-        boolean holdingUse = minecraft.options != null
-                && minecraft.options.keyUse != null
-                && minecraft.options.keyUse.isDown();
-
-        // ① 自动发射（子项）：按住右键 + 已装填 ⇒ 自己调 performShooting 立刻开火。
-        //    不走 use ⇒ 不会被"先射一发再拉弩"的时序打乱；射完下一 tick 又会装填。
-        if (PersonalConfig.CrossbowNoCooldown.AUTO_FIRE.getBooleanValue()
-                && holdingUse && charged && tick != lastAutoFireTick)
-        {
-            lastAutoFireTick = tick;
-
-            try
+            if (net.minecraft.world.item.CrossbowItem.isCharged(stack) && minecraft.gameMode != null)
             {
-                // CrossbowItem 是类，用 (Object) 中转后强转到 mixin 接口。
-                ((ink.xiuming.xtweak.mixin.CrossbowShootInvoker) (Object) heldStack.getItem())
-                        .xtweak$shoot(player.level(), player, heldHand, heldStack, 1.0F, 0.0F, null);
-            }
-            catch (Throwable ignored)
-            {
-                // 发射失败就退回原版 use。
+                lastAutoFireTick = tick;
+
+                try
+                {
+                    // 走原版发包入口（MultiPlayerGameMode.useItem → ServerboundUseItemPacket）。
+                    // 已装填的弩在 use 里会立刻 performShooting 并由服务端结算。
+                    minecraft.gameMode.useItem(player, hand);
+                }
+                catch (Throwable ignored)
+                {
+                    // 失败就什么都不做，绝不反复起手。
+                }
             }
 
             return;
-        }
-
-        // ② 瞬间装填（子项）：直接把「已装填」组件写上，不进入任何使用状态。
-        if (PersonalConfig.CrossbowNoCooldown.INSTANT_RELOAD.getBooleanValue() && charged == false)
-        {
-            try
-            {
-                ink.xiuming.xtweak.mixin.CrossbowChargeInvoker.xtweak$tryLoadProjectiles(player, heldStack);
-            }
-            catch (Throwable ignored)
-            {
-                // 没有弹药等情况：保持原样。
-            }
         }
     }
 

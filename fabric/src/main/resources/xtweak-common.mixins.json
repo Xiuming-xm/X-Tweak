@@ -36,6 +36,7 @@
     "CrossbowNoCooldownMixin",
     "CrossbowInstantReloadMixin",
     "CrossbowUseReleaseMixin",
+    "CrossbowInstantLoadMixin",
     "CrossbowChargeInvoker",
     "CrossbowShootInvoker",
     "CrossbowReleasePowerMixin",
