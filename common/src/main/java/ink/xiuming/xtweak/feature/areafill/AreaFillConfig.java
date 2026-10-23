@@ -10,6 +10,7 @@ import fi.dy.masa.malilib.config.options.ConfigInteger;
 import fi.dy.masa.malilib.config.options.ConfigOptionList;
 import fi.dy.masa.malilib.hotkeys.KeyAction;
 import fi.dy.masa.malilib.hotkeys.KeybindSettings;
+import ink.xiuming.xtweak.options.ConfigVisibility;
 
 /**
  * 「范围填充」的子设置。
@@ -48,10 +49,11 @@ public final class AreaFillConfig
             "开始/停止填充 —— 选区与方块都有效时开始；填充中再按则停止[默认不绑键]")
             .apply("xtweak.config");
 
-    /** 普通填充 / 马赛克填充。 */
+    /** 普通填充 / 马赛克填充 / 替换填充。 */
     public static final ConfigOptionList MODE = new ConfigOptionList(
             "areaFillMode", ConfigEnums.AreaFillMode.NORMAL,
-            "填充模式 —— 普通[整片同一种方块] / 马赛克[两种方块按坐标奇偶交错]")
+            "填充模式 —— 普通[整片同一种方块] / 马赛克[两种方块按坐标奇偶交错] / "
+                    + "替换[选两种方块：先选替换用的，再选要被替换的；只把后者拆掉换成前者]")
             .apply("xtweak.config");
 
     /** 只填充空气 / 破坏原有方块。 */
@@ -104,6 +106,17 @@ public final class AreaFillConfig
             RETRIES,
             HIGHLIGHT
     );
+
+    static
+    {
+        // 替换模式本质就是「先把要被替换的方块破坏掉、再放下替换用方块」，
+        // 「只填充空气 / 破坏原有方块」这个选择对它没有意义 ⇒ 该模式下把这一项从界面上隐藏。
+        ConfigVisibility.register(FILL_TYPE, () ->
+        {
+            Object value = MODE.getOptionListValue();
+            return value != ConfigEnums.AreaFillMode.REPLACE;
+        });
+    }
 
     private AreaFillConfig()
     {

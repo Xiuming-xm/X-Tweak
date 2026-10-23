@@ -10,6 +10,7 @@ import fi.dy.masa.malilib.hotkeys.IKeybindProvider;
 import ink.xiuming.xtweak.config.FeatureCategories;
 import ink.xiuming.xtweak.config.XTweakConfigs;
 import ink.xiuming.xtweak.options.IConfigWithSettings;
+import ink.xiuming.xtweak.options.TestProjects;
 
 public class XTweakKeybindProvider implements IKeybindProvider
 {
@@ -54,13 +55,50 @@ public class XTweakKeybindProvider implements IKeybindProvider
      */
     private static void addCategory(IKeybindManager manager, FeatureCategories.Category category)
     {
-        List<IHotkey> hotkeys = collectHotkeys(
+        List<IHotkey> hotkeys = collectVisibleHotkeys(
                 FeatureCategories.optionsOf(category, XTweakConfigs.Features.OPTIONS));
 
         if (hotkeys.isEmpty() == false)
         {
             manager.addHotkeysForCategory(Reference.MOD_NAME, category.hotkeyCategoryKey(), hotkeys);
         }
+    }
+
+    /**
+     * 与 {@link #collectHotkeys} 相同，但跳过「当前不该显示」的项。
+     *
+     * <p>为什么要过滤：测试项目（{@link TestProjects}）在「显示测试项目」关闭时
+     * 会从配置界面整行隐藏，但按键绑定界面原本照样把它列出来 —— 「隐藏」就只隐藏了一半。
+     * 这里复用与配置界面<b>同一份</b>判断（{@link TestProjects#isVisible}），
+     * 避免出现第二套名单。</p>
+     *
+     * <p><b>只过滤「显示」</b>：{@link #getAllHotkeys()}（负责 {@code addKeysToMap}，
+     * 让绑过的键真正生效）<b>不</b>过滤 —— 已经绑好的键不应该因为「隐藏显示」而失效。</p>
+     */
+    private static List<IHotkey> collectVisibleHotkeys(List<? extends IConfigBase> options)
+    {
+        List<IHotkey> hotkeys = new ArrayList<>();
+
+        for (IConfigBase config : options)
+        {
+            // 父项被隐藏时整棵子树都不显示（与配置界面 addOptions 的 continue 语义一致）
+            if (TestProjects.isVisible(config) == false)
+            {
+                continue;
+            }
+
+            if (config instanceof IHotkey hotkey)
+            {
+                hotkeys.add(hotkey);
+            }
+
+            if (config instanceof IConfigWithSettings withSettings)
+            {
+                hotkeys.addAll(collectVisibleHotkeys(withSettings.getSubSettings()));
+            }
+        }
+
+        return hotkeys;
     }
 
     private List<IHotkey> getAllHotkeys()

@@ -43,12 +43,6 @@ public enum ListEntryKind
     /** 方块注册名，或 '#' 开头的方块标签。 */
     BLOCK_OR_TAG,
     /**
-     * <b>结构集</b>（如 {@code minecraft:shipwrecks}）。
-     *
-     * <p>结构没有物品形态 ⇒ <b>不画图标</b>，只显示 id 和译名。</p>
-     */
-    STRUCTURE,
-    /**
      * <b>实体类型</b>（如 {@code minecraft:zombie}）。
      *
      * <p>图标用<b>刷怪蛋</b>；没有刷怪蛋的实体（村民、盔甲架…）退回屏障方块。</p>
@@ -121,11 +115,6 @@ public enum ListEntryKind
             return BuiltInRegistries.PARTICLE_TYPE.getOptional(id).isPresent() ? id.toString() : null;
         }
 
-        if (this == STRUCTURE)
-        {
-            return structure(id) != null ? id.toString() : null;
-        }
-
         return block(id) != null ? id.toString() : null;
     }
 
@@ -162,11 +151,6 @@ public enum ListEntryKind
         if (this == PARTICLE)
         {
             return BuiltInRegistries.PARTICLE_TYPE.getOptional(parsed).isPresent();
-        }
-
-        if (this == STRUCTURE)
-        {
-            return structure(parsed) != null;
         }
 
         return block(parsed) != null;
@@ -215,12 +199,6 @@ public enum ListEntryKind
                 return net.minecraft.network.chat.Component
                         .translatable("particle." + parsed.toString()).getString();
             }
-            else if (this == STRUCTURE)
-            {
-                // 结构：显示 id + 译名（结构没有物品形态，只有译名可看）
-                String translated = structureName(parsed);
-                return translated == null ? id : id + "（" + translated + "）";
-            }
             else
             {
                 Block resolved = block(parsed);
@@ -259,12 +237,6 @@ public enum ListEntryKind
         if (parsed == null)
         {
             return Items.BARRIER.getDefaultInstance();
-        }
-
-        if (this == STRUCTURE)
-        {
-            // 结构没有贴图 ⇒ 空图标（界面上不画，只显示 id 和译名）
-            return ItemStack.EMPTY;
         }
 
         if (this == PARTICLE)
@@ -408,13 +380,6 @@ public enum ListEntryKind
                 ids.add(id.toString());
             }
         }
-        else if (this == STRUCTURE)
-        {
-            for (String id : structureIds())
-            {
-                ids.add(id);
-            }
-        }
         else
         {
             for (Identifier id : BuiltInRegistries.BLOCK.keySet())
@@ -429,58 +394,4 @@ public enum ListEntryKind
         return ids;
     }
 
-    /** 全部结构集 id（{@code minecraft:shipwrecks} 这种）。 */
-    private static List<String> structureIds()
-    {
-        List<String> out = new ArrayList<>();
-
-        try
-        {
-            for (ink.xiuming.xtweak.feature.seedcrack.StructureSets.Type type
-                    : ink.xiuming.xtweak.feature.seedcrack.StructureSets.all())
-            {
-                out.add(Identifier.withDefaultNamespace(type.id).toString());
-            }
-        }
-        catch (RuntimeException | LinkageError ignored)
-        {
-            // 结构集读不到就当没有
-        }
-
-        return out;
-    }
-
-    /** 查一个结构集 id 是否存在。 */
-    private static Object structure(Identifier id)
-    {
-        try
-        {
-            return ink.xiuming.xtweak.feature.seedcrack.StructureSets.byId(id.getPath());
-        }
-        catch (RuntimeException | LinkageError ignored)
-        {
-            return null;
-        }
-    }
-
-    /** 结构的译名（结构集 id → 结构 id → 游戏内译名）。 */
-    private static String structureName(Identifier id)
-    {
-        try
-        {
-            var type = ink.xiuming.xtweak.feature.seedcrack.StructureSets.byId(id.getPath());
-
-            if (type == null)
-            {
-                return null;
-            }
-
-            return net.minecraft.network.chat.Component
-                    .translatable("structure.minecraft." + type.structure).getString();
-        }
-        catch (RuntimeException | LinkageError ignored)
-        {
-            return null;
-        }
-    }
 }

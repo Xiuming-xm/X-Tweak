@@ -159,7 +159,10 @@ public final class FeatureCategories
                 "moveRuleNoSoulSandSlowdown",
                 "moveRuleNoHoneySlowdown",
                 "moveRuleNoSlimeSlowdown",
-                "moveRuleNoJumpDelay"
+                "moveRuleNoJumpDelay",
+                // 创造无方块碰撞（2026-10-23 从「特殊」移来：它改变的是玩家怎么移动，
+                // 和上面这一串移动规则同类；纯客户端，依赖服务端不校验创造玩家位置）
+                "creativeNoBlockCollision"
         ));
 
         map.put(Category.DISPLAY, ImmutableList.of(
@@ -176,7 +179,11 @@ public final class FeatureCategories
                 "ridingBarsKeeper",
                 "sleepMonsterHighlight",
                 "armorSeeThrough",
-                "wingTrail"
+                "wingTrail",
+                // 禁用埋入方块覆盖层：被埋在方块里时不再糊一层方块贴图
+                "embeddedBlockOverlay",
+                // 传送淡入淡出：被传送时画面一黑再慢慢亮起
+                "teleportFade"
         ));
 
         map.put(Category.OPERATION, ImmutableList.of(
@@ -185,7 +192,10 @@ public final class FeatureCategories
                 "screenshotToClipboard",
                 "fasterGuiScrolling",
                 "cropBreakGuardBreaking",
-                "signClickThrough"
+                "signClickThrough",
+                // 生存全投影功能：生存模式下也能切换投影模组的全部 9 种工具模式
+                //（软依赖 Litematica，未安装时不可开启）
+                "survivalToolModes"
         ));
 
         map.put(Category.FIX, ImmutableList.of(
@@ -193,9 +203,19 @@ public final class FeatureCategories
                 "attackCanSprint",
                 "buttonFix",
                 "skipPackCompatCheck",
-                "skipLoadingScreen",
                 // 常见崩溃拦截：渲染失败时跳过该对象，游戏继续（不影响世界逻辑）
-                "crashGuard"
+                "crashGuard",
+                // 近距离实体优先交互：贴脸时优先点实体而不是背后的方块
+                "spearInteractionFix",
+                // 双击无法放回修复：修 MC-306262（双击收集同类物品后短时间内无法放回）
+                "doubleClickRestoreFix",
+                // 按键绑定连点修复：攻击/交互键绑到键盘后长按不再高频点击
+                "keybindRepeatFix",
+                // 长按丢弃修复：按住丢弃键连续丢时，按别的键不会中断
+                //（原版靠系统按键重复驱动，窗口系统只重复最近按下的键）
+                "holdToDropFix",
+                // OpenGL 错误日志去重：修 MC-148346（同一条 OpenGL 调试日志刷屏）
+                "glErrorLogFilter"
         ));
 
         map.put(Category.PERSISTENCE, ImmutableList.of(
@@ -225,9 +245,7 @@ public final class FeatureCategories
                 // 强制进入服务器：跳过 Fabric 注册表同步
                 "forceJoinServer",
                 // 禁用网络协议错误：单个数据包处理失败时只记录日志、不触发断开
-                "disableNetworkProtocolError",
-                // 种子破解：在没有种子的服务器上反推有效世界种子（默认关）
-                "seedCrack"
+                "disableNetworkProtocolError"
         ));
 
         map.put(Category.DEBUG, ImmutableList.of(
@@ -238,7 +256,13 @@ public final class FeatureCategories
                 // 日志等级：控制输出多详细的日志（WARN/ERROR 永远输出）
                 "logLevel",
                 // 显示示例页签：配置界面各种控件类型的演示页（默认隐藏）
-                "showExampleTab"
+                "showExampleTab",
+                // 显示测试项目：把尚未完成、已知有问题的功能显示出来（默认隐藏）；
+                // 打开后这些功能名显示为蓝色
+                "showTestProjects",
+                "storageLoadAccel",
+                // 强制关闭加载屏幕：跳过启动画面淡入/进度条，并允许加载中提前交互
+                "skipLoadingScreen"
         ));
 
         map.put(Category.SECURITY, ImmutableList.of(

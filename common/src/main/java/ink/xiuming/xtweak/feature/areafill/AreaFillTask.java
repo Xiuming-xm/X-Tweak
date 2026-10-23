@@ -54,6 +54,12 @@ public final class AreaFillTask
     private boolean finished;
     private String stopReason;
 
+    /** 收尾自查已跑过几轮（防止「够不到 → 再扫 → 还是够不到」无限循环）。 */
+    private int verifyRounds;
+
+    /** 收尾自查最多跑几轮。 */
+    private static final int MAX_VERIFY_ROUNDS = 8;
+
     private BlockPos breakPos;
     private boolean breaking;
     private int breakTicks;
@@ -209,6 +215,15 @@ public final class AreaFillTask
                     continue;
                 }
 
+                // 收尾自查：玩家中途移动会让「当时够不到」的格子被跳过；
+                // 在「认为完成」之前再扫一遍，把还没达标、现在够得到的格子重新排队。
+                if (this.verifyRounds < MAX_VERIFY_ROUNDS && this.verifyPending(player, level))
+                {
+                    this.verifyRounds++;
+                    this.index = 0;
+                    continue;
+                }
+
                 this.finish(null);
                 return;
             }
@@ -223,11 +238,12 @@ public final class AreaFillTask
                 continue;
             }
 
-            AreaFillBlockTarget target = this.targetFor(pos);
+            AreaFillBlockTarget target = this.targetFor(pos, level);
 
             if (target == null)
             {
-                // 本遍不处理这一奇偶：留给下一遍，绝不能在 done 里标掉。
+                // 本遍不处理这一奇偶（替换模式下则是「这个格子不是要被替换的方块」）：
+                // 留给下一遍 / 直接跳过，绝不能在 done 里标掉。
                 continue;
             }
 
@@ -248,7 +264,9 @@ public final class AreaFillTask
                 continue;
             }
 
-            if (this.fillType == ConfigEnums.AreaFillFillType.AIR_ONLY)
+            // 替换模式：必须「先破坏再放」，所以不受「只填充空气」限制
+            if (this.fillType == ConfigEnums.AreaFillFillType.AIR_ONLY
+                    && this.mode != ConfigEnums.AreaFillMode.REPLACE)
             {
                 if (desiredAir || existing.isAir() == false)
                 {
@@ -284,6 +302,21 @@ public final class AreaFillTask
             {
                 this.beginBreak(pos, target, cellIndex);
                 actions++;
+
+                // 秒破（创造 / 急迫够高）时「破坏 + 放置」都会在本地预测里当场完成，
+                // 那就当场标完成并继续 while 循环处理下一格 —— 这是「一 tick 处理多个方块」的关键：
+                // 以前这里无条件 return，所以无论破得多快都只能一格一格走。
+                if (this.instantBreak && this.placePos != null && this.placeTarget != null
+                        && this.placeTarget.matches(level.getBlockState(this.placePos)))
+                {
+                    this.waitingPlaceConfirm = false;
+                    this.placed++;
+                    this.markDone(cellIndex);
+                    this.placePos = null;
+                    this.placeTarget = null;
+                    continue;
+                }
+
                 return;
             }
 
@@ -333,11 +366,25 @@ public final class AreaFillTask
         }
     }
 
-    private AreaFillBlockTarget targetFor(BlockPos pos)
+    private AreaFillBlockTarget targetFor(BlockPos pos, ClientLevel level)
     {
         if (this.mode == ConfigEnums.AreaFillMode.NORMAL)
         {
             return this.normalTarget;
+        }
+
+        if (this.mode == ConfigEnums.AreaFillMode.REPLACE)
+        {
+            // 替换模式：只有「现在确实是"要被替换的方块"」的格子才处理；
+            // 处理方式沿用原版那套「目标不匹配 ⇒ 先破坏再放置」，所以等于「拆掉旧的、放新的」。
+            // 这里只比方块类型（不比朝向/上下半砖），因为要替换的往往是整批同类方块。
+            if (this.mosaicB == null || this.mosaicA == null || level == null)
+            {
+                return null;
+            }
+
+            BlockState existing = level.getBlockState(pos);
+            return existing.getBlock() == this.mosaicB.block() ? this.mosaicA : null;
         }
 
         boolean even = ((pos.getX() + pos.getY() + pos.getZ()) & 1) == 0;
@@ -356,6 +403,60 @@ public final class AreaFillTask
         for (int i = 0; i < this.cells.size(); i++)
         {
             if (this.done.get(i) == false && player.isWithinBlockInteractionRange(this.cells.get(i), 1.0D))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * 当前「正在处理」的格子（破坏 / 放置进行中），给高亮用。
+     *
+     * <p>蓝色高亮的语义是「这一格正在被处理」，而不是「所有待处理的格子」。
+     * 大面积选区如果把待处理格全画成蓝色，既看不清进度也糊视线。</p>
+     */
+    public java.util.List<BlockPos> currentWorkPositions()
+    {
+        java.util.List<BlockPos> out = new java.util.ArrayList<>(2);
+
+        if (this.breakPos != null)
+        {
+            out.add(this.breakPos);
+        }
+
+        if (this.placePos != null && this.placePos.equals(this.breakPos) == false)
+        {
+            out.add(this.placePos);
+        }
+
+        return out;
+    }
+
+    /**
+     * 收尾自查：是否还有「还没达标、但现在够得到」的格子。
+     *
+     * <p>替换模式里「本来就不该动」的格子（{@code targetFor} 返回 null）不算未完成，
+     * 否则会永远重排队。</p>
+     */
+    private boolean verifyPending(LocalPlayer player, ClientLevel level)
+    {
+        for (int i = 0; i < this.cells.size(); i++)
+        {
+            if (this.done.get(i))
+            {
+                continue;
+            }
+
+            BlockPos pos = this.cells.get(i);
+
+            if (this.targetFor(pos, level) == null)
+            {
+                continue;
+            }
+
+            if (player.isWithinBlockInteractionRange(pos, 1.0D))
             {
                 return true;
             }
@@ -400,6 +501,18 @@ public final class AreaFillTask
             SelfActionGuard.runOwned("areaFill", () ->
                     Minecraft.getInstance().gameMode.startDestroyBlock(pos, Direction.UP));
             this.breakTicks = 1;
+
+            // 秒破（创造模式 / 急迫等级够高）时 startDestroyBlock 会在本地直接把方块变成空气，
+            // 那就没必要再等下一 tick 的「破坏确认」—— 少等这一 tick，等于每 tick 都能推进一格。
+            // 用户实测「急迫 256 也还是一格一格有间隔」就是被这里的确认等待拖的。
+            if (level.getBlockState(pos).isAir())
+            {
+                this.breaking = false;
+                this.waitingBreakConfirm = false;
+                this.onBreakSuccess(player, level);
+                return;
+            }
+
             this.waitingBreakConfirm = true;
             this.breaking = false;
             return;
@@ -501,7 +614,11 @@ public final class AreaFillTask
             return;
         }
 
-        AreaFillBlockTarget target = this.targetFor(pos);
+        // 替换模式：这个格子刚被破坏成空气，再按「当前方块类型」筛选就永远不匹配了，
+        // 所以这一路直接用当初选定的「替换用方块」。
+        AreaFillBlockTarget target = this.mode == ConfigEnums.AreaFillMode.REPLACE
+                ? this.mosaicA
+                : this.targetFor(pos, level);
 
         if (target == null || target.isAir())
         {

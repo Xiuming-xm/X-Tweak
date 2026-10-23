@@ -5,6 +5,7 @@ import fi.dy.masa.malilib.config.options.ConfigBase;
 import fi.dy.masa.malilib.util.StringUtils;
 import ink.xiuming.xtweak.config.XTweakConfigs;
 import ink.xiuming.xtweak.feature.FeatureGuard;
+import ink.xiuming.xtweak.options.TestProjects;
 
 /**
  * 子设置标题的缩进 + 故障功能的黄色前缀 —— 对应常见的“三级列表”效果。
@@ -40,6 +41,10 @@ import ink.xiuming.xtweak.feature.FeatureGuard;
  * 原版字体渲染器会解析格式码），与 {@code ConfigBooleanHotkeyedRequired}
  * 的红色前缀 {@code §c} 是同一套机制。故障时为了拿到“解析好的原文”，
  * 层级 0 也要主动解析一次语言键（正常项保持原来的“留键给 malilib 解析”行为）。</p>
+ *
+ * <p><b>蓝色前缀（测试项目）</b>：功能属于 {@link TestProjects}（尚未完成 / 已知有问题）
+ * 且「显示测试项目」打开时，加 {@code §9}。两者同时成立时<b>黄色优先</b>：
+ * 「坏了」比「它是测试项目」更该先被看到。</p>
  */
 public final class ConfigIndent
 {
@@ -52,10 +57,12 @@ public final class ConfigIndent
 
     public static void applyIndent(IConfigBase config, int level)
     {
+        // 故障标黄优先 —— 「这个功能坏了」比「这是测试项目」更该先被看到
         String faultPrefix = FeatureGuard.labelPrefix(config);
+        String prefix = faultPrefix.isEmpty() ? TestProjects.labelPrefix(config) : faultPrefix;
 
         // 普通项 + 顶层：保持原行为（translatedName 仍是语言键，由 malilib 自己解析）
-        if (level <= 0 && faultPrefix.isEmpty())
+        if (level <= 0 && prefix.isEmpty())
         {
             return;
         }
@@ -66,11 +73,11 @@ public final class ConfigIndent
         }
 
         // apply(...) 之后 translatedName 就是语言键 <prefix>.name.<配置名>，
-        // 这里重新解析成当前语言的文本，再按层级拼空格、按故障状态拼黄色前缀。
+        // 这里重新解析成当前语言的文本，再按层级拼空格、按故障/测试项目状态拼前缀。
         String key = XTweakConfigs.PREFIX + ".name." + configBase.getCleanName();
         String text = StringUtils.getTranslatedOrFallback(key, configBase.getName());
         String spaces = level > 0 ? " ".repeat(SPACES_PER_LEVEL * level) : "";
 
-        configBase.setTranslatedName(spaces + faultPrefix + text);
+        configBase.setTranslatedName(spaces + prefix + text);
     }
 }

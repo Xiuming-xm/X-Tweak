@@ -7,6 +7,8 @@
   "client": [
     "MiniHudRenderHandlerMixin",
     "LitematicaAsyncLoadMixin",
+    "LitematicaSurvivalToolModeMixin",
+    "LitematicaCreativeCheckMixin",
     "ForceJoinMixin"
   ],
   "injectors": {

@@ -183,9 +183,10 @@ public class XTweakConfigs
          * {@code Player.causeExtraKnockback}（javap 实测），用 {@code @Redirect} 顶替
          * MixinExtras 的 {@code @WrapWithCondition}。</p>
          */
-        public static final ConfigBooleanHotkeyed ATTACK_CAN_SPRINT = new ConfigBooleanHotkeyed(
-                "attackCanSprint", false, "",
-                "攻击不打断疾跑 —— 挥刀后继续保持疾跑（本地不打断，并补发 START_SPRINTING 让服务端也知道你仍在疾跑）").apply(PREFIX);
+        public static final ConfigBooleanHotkeyedWithSettings ATTACK_CAN_SPRINT = new ConfigBooleanHotkeyedWithSettings(
+                "attackCanSprint", false, "", PersonalConfig.AttackCanSprint.OPTIONS,
+                "攻击不打断疾跑 —— 挥刀后继续保持疾跑（本地不打断，并补发 START_SPRINTING 让服务端也知道你仍在疾跑）；"
+                        + "子项可让长矛类武器的右键冲刺攻击同样保持疾跑（默认关）").apply(PREFIX);
 
         /**
          * 浅水游泳（实现要点见类注释）。
@@ -1964,6 +1965,28 @@ public class XTweakConfigs
                 .apply(PREFIX);
 
         /**
+         * <b>「显示测试项目」</b>（调试）—— 把尚未完成、已知有问题的功能显示出来。
+         *
+         * <h2>什么是测试项目</h2>
+         *
+         * <p>指<b>没做完、或者已知有问题且不好修</b>的功能。它们仍然是独立的开关、
+         * 仍然默认关闭，只是不该出现在日常界面里，所以默认<b>整行隐藏</b>；
+         * 需要它们时打开本项，这些功能会重新出现，并且<b>功能名显示为蓝色</b>，
+         * 与正式功能一眼区分。</p>
+         *
+         * <p>名单只有一份，在 {@link ink.xiuming.xtweak.options.TestProjects#IDS}：
+         * 目前唯一成员是<b>种子破解</b>（已封存，见 {@link #SEED_CRACK}）。</p>
+         *
+         * <p>切换后配置界面立即重建列表（显隐变化会进列表结构指纹），不需要重启。</p>
+         */
+        public static final ConfigBoolean SHOW_TEST_PROJECTS = new ConfigBoolean(
+                "showTestProjects", false,
+                "显示测试项目 —— 把尚未完成、已知有问题的功能一并显示在配置界面里[默认关]；"
+                        + "打开后这些功能的名字显示为蓝色，关掉则整行隐藏；"
+                        + "只是界面展示，不改变任何游戏行为")
+                .apply(PREFIX);
+
+        /**
          * <b>「阈值挖掘」</b>（特殊）—— 全局限用：进度到阈值就提前收尾，不等挖满。
          *
          * <p>原版客户端要 {@code destroyProgress >= 1.0} 才发 STOP，但服务端接受 STOP 的门槛
@@ -2155,6 +2178,122 @@ public class XTweakConfigs
                 .apply(PREFIX);
 
         /**
+         * <b>「创造无方块碰撞」</b>（特殊）—— 创造模式下让方块不再阻挡玩家移动。
+         *
+         * <h2>为什么纯客户端有意义</h2>
+         *
+         * <p>创造模式下服务端<b>不模拟玩家的位置</b>（只按客户端上报的坐标采纳），
+         * 于是「碰撞」这件事在客户端侧就足以决定你走到哪里：本地玩家不再被方块挡住，
+         * 客户端把新坐标照常上报，服务端跟着采纳。</p>
+         *
+         * <p><b>前提是服务端确实不校验创造玩家的位置</b>。若服务端仍然模拟/拉回，
+         * 表现就是走到墙里被弹回来 —— 那不是本功能出错，而是服务端不接受，
+         * 客户端改不了。这一点已如实写进 comment。</p>
+         *
+         * <h2>注入点</h2>
+         *
+         * <p>打在 {@code Entity.collectColliders(...)} 里那一次
+         * {@code Level.getBlockCollisions(...)} 调用上（javap 实测：它是移动碰撞的
+         * 唯一漏斗，{@code move → collide → collectColliders} 与
+         * {@code collideBoundingBox → collectColliders} 都汇到这里）。
+         * 不去改 {@code CollisionGetter.getBlockCollisions} 的 HEAD，是因为那会影响
+         * 「放方块 / 潜行防掉边 / 落点判定」等一堆与移动无关的判定。</p>
+         *
+         * <p><b>默认关</b>；关闭时注入点直接放行，与原版逐字一致。</p>
+         */
+        public static final ConfigBooleanHotkeyed CREATIVE_NO_BLOCK_COLLISION = new ConfigBooleanHotkeyed(
+                "creativeNoBlockCollision", false, "",
+                "创造无方块碰撞 —— 创造模式下让方块不再阻挡玩家移动"
+                        + "[仅客户端生效；需要服务端不校验创造玩家的位置，否则会被拉回；默认关闭]")
+                .apply(PREFIX);
+
+        /**
+         * <b>「双击无法放回修复」</b>（修复）—— 修原版 <b>MC-306262</b>。
+         *
+         * <h2>原版为什么会这样</h2>
+         *
+         * <p>GUI 里的「双击同类物品收集」靠 {@code AbstractContainerScreen} 的
+         * {@code doubleclick} 布尔：{@code MouseHandler} 判定「与上一次点击同一个界面、
+         * 同一个按键、间隔 &lt; 250 ms」就把它置真，松开鼠标时改发
+         * {@code ClickType.PICKUP_ALL}（往光标里聚拢同类物品）。</p>
+         *
+         * <p>{@code AbstractContainerMenu.doClick} 的 {@code PICKUP_ALL} 分支里
+         * <b>只有「往光标加」一条写路径</b>，而且光标那堆一满就直接跳出、什么都不做
+         * （javap 实测偏移 1739 {@code if_icmpge} ⇒ 1869 return）。
+         * 问题是 {@code lastClickSlot} 每次点击都会更新，于是<b>只要还在 250 ms 窗口内
+         * 快速连点同一格，每一次都被判成双击</b>，每一次都是「光标已满的 PICKUP_ALL」——
+         * 玩家看到的就是「刚刚收集完，短时间内怎么点都放不回去」。</p>
+         *
+         * <h2>修法</h2>
+         *
+         * <p>只改 {@code doubleclick} 这一个布尔：记住「刚刚真的发出过 PICKUP_ALL 的槽」，
+         * 在那之后的 250 ms 窗口内，松开鼠标前把它压回 false，让这一次走正常的
+         * {@code PICKUP}（也就是能放回）。停手 250 ms 后恢复原版双击收集。</p>
+         *
+         * <p><b>默认关</b>；关闭时注入点第一行就返回，与原版逐字一致。</p>
+         */
+        public static final ConfigBooleanHotkeyed DOUBLE_CLICK_RESTORE_FIX = new ConfigBooleanHotkeyed(
+                "doubleClickRestoreFix", false, "",
+                "双击无法放回修复 —— 修 MC-306262：双击收集同类物品后短时间内无法放回")
+                .apply(PREFIX);
+
+        /**
+         * <b>「按键绑定连点修复」</b>（修复）—— 攻击/交互键绑到键盘后长按变成高频点击。
+         *
+         * <h2>原版为什么会这样</h2>
+         *
+         * <p>攻击 / 交互键默认是<b>鼠标</b>绑定，鼠标按键只有「按下 / 松开」两个事件，
+         * 一次长按只会让 {@code clickCount} 加 1。一旦把这两个键改绑到<b>键盘</b>，
+         * 操作系统会持续送 GLFW 的 <b>REPEAT（action=2）</b>事件，而
+         * {@code KeyboardHandler.keyPress} 只判 {@code action != 0}（javap 实测偏移 971
+         * {@code ifne}），于是 PRESS 与 REPEAT <b>都</b>会执行
+         * {@code KeyMapping.click(...)} ⇒ {@code clickCount} 每次重复 +1。</p>
+         *
+         * <p>{@code Minecraft.handleKeybinds()} 是 {@code while (keyAttack.consumeClick())}
+         * 把积压的计数<b>一次抽干</b>，所以一个 tick 里能打出好几发
+         * {@code startAttack()} / {@code startUseItem()} —— 观感就是「长按高频点击」。</p>
+         *
+         * <h2>修法</h2>
+         *
+         * <p>在 {@code keyPress} 入口只拦一种事件：<b>键盘重复事件（action == 2）</b>
+         * 且<b>不在任何界面里</b>且该事件确实匹配攻击 / 交互绑定。
+         * 单击（action == 1）永不拦，长按仍然走原版
+         * {@code keyAttack.isDown()} / {@code keyUse.isDown()} 那两条「按 tick」的通路 ——
+         * 与鼠标绑定的行为完全一致。</p>
+         *
+         * <p><b>默认关</b>；关闭时注入点第一行就返回，与原版逐字一致。</p>
+         */
+        public static final ConfigBooleanHotkeyed KEYBIND_REPEAT_FIX = new ConfigBooleanHotkeyed(
+                "keybindRepeatFix", false, "",
+                "按键绑定连点修复 —— 攻击/交互键绑到键盘后，长按不再高频点击")
+                .apply(PREFIX);
+
+        /**
+         * <b>「按键覆盖修复」</b>（修复）—— 长按丢弃时按别的键（例如前进）不会再中断丢弃。
+         *
+         * <p>本功能专治这一类问题：<b>原版长按连发靠操作系统的按键自动重复驱动</b>，
+         * 而窗口系统只会重复<b>最近按下的那个键</b> —— 所以「按住丢弃键 + 按前进」
+         * 会让重复事件被前进键抢走，丢弃随之中断。同一根因还会影响别的长按行为。</p>
+         *
+         * <h2>修法与边界</h2>
+         *
+         * <p>把「连续丢」改成客户端自己按固定节奏驱动（不再依赖系统重复）：
+         * HEAD 先吃掉 {@code keyDrop} 的点击让原版循环空转，再用与原版<b>完全相同</b>的
+         * {@code player.drop(hasControlDown())} + {@code swing(MAIN_HAND)} 自己丢。
+         * 因此 {@code Ctrl+Q} 丢整堆、旁观者跳过、丢成功才挥手这些语义都保留。</p>
+         *
+         * <p>节奏由子设置（{@link PersonalConfig.HoldToDropFix}）控制，默认 300 ms 后
+         * 每秒 20 个；<b>默认关</b>，关闭时原版逐字不变。</p>
+         */
+        public static final ConfigBooleanWithSettings HOLD_TO_DROP_FIX = new ConfigBooleanWithSettings(
+                "holdToDropFix", false,
+                PersonalConfig.HoldToDropFix.OPTIONS,
+                "长按丢弃修复 —— 按住丢弃键连续丢时，按下其它键（例如前进）不会再中断丢弃"
+                        + "[原版靠系统按键重复驱动，窗口系统只会重复最近按下的键；"
+                        + "本功能改成按固定节奏驱动；默认关]")
+                .apply(PREFIX);
+
+        /**
          * 自动活塞强制破坏（配置 id 沿用 {@code pistonForceBreak}，老配置里的开关状态不丢）。
          *
          * <p>用「放活塞 → 拉杆 → 挖活塞」的流程，把服务端拒绝正常破坏的白名单方块强行拆掉。
@@ -2236,25 +2375,124 @@ public class XTweakConfigs
                 .apply(PREFIX);
 
         /**
-         * <b>「种子破解」</b>（特殊）—— 在没有种子的服务器上反推有效世界种子。
+         * <b>「禁用埋入方块覆盖层」</b>（显示）—— 被埋在方块里时不再糊一层方块贴图。
          *
-         * <p>用 1.21.9+ 的<b>免权限结构调试订阅</b>采集结构位置，
-         * 再用结构 region's LCG 约束反推种子的低 48 位，
-         * 最后用登录包里服务端下发的种子值补齐高 16 位。</p>
+         * <p>原版：视点落在方块内部时，{@code ScreenEffectRenderer}（{@code class_4603}）
+         * 会用当前方块的贴图铺满屏幕（{@code renderTex} / {@code method_23068}）。
+         * 本功能取消那一次调用；水、火、物品激活动画是另外的方法，<b>不受影响</b>。</p>
          *
-         * <p><b>默认关</b>，且使用前请确认已获得服务器管理者的许可
-         * （多人服上属于作弊向能力）。</p>
+         * <p>方块内侧面本来就不渲染，所以去掉这层贴图后就能直接看到方块外面。
+         * 副作用：细雪若也走「埋入方块」这条分支，它的覆盖层会一起消失。</p>
+         *
+         * <p><b>默认关</b>；关闭时注入点第一行返回，原版逐字不变。</p>
          */
-        public static final ConfigBooleanHotkeyedWithSettings SEED_CRACK = new ConfigBooleanHotkeyedWithSettings(
-                "seedCrack", false, "", PersonalConfig.SeedCrack.OPTIONS,
-                "种子破解 —— 在没有种子的服务器上反推有效世界种子"
-                        + "[采集结构位置 + 结构通道求解 + 种子值终审；"
-                        + "结构通道是暴力算法，需要长时后台跑；请先征得服务器管理者同意]")
+        public static final ConfigBooleanHotkeyed EMBEDDED_BLOCK_OVERLAY = new ConfigBooleanHotkeyed(
+                "embeddedBlockOverlay", false, "",
+                "禁用埋入方块覆盖层 —— 被埋在方块里时不再用方块贴图盖住屏幕，可以直接看到外面")
+                .apply(PREFIX);
+
+        /**
+         * <b>「生存全投影功能」</b>（操作，软依赖 Litematica）—— 生存模式下也能切换全部 9 种工具模式。
+         *
+         * <p>Litematica 的 {@code ToolMode} 里有 6 个模式带 {@code creativeOnly} 标记，
+         * 于是生存模式只能在 3 个之间循环。判定只有一处（javap 实测）：
+         * {@code ToolMode#cycle(Player, boolean)} 里读取 {@code creativeOnly} 的那条
+         * {@code getfield}，且判定量是 {@code player.getAbilities().instabuild}，
+         * <b>不是 OP 权限、也没有配置项</b>。</p>
+         *
+         * <p>本功能只把这一次读取在开关打开时改成 {@code false} ⇒ 9 个模式都能切；
+         * <b>不伪造权限</b>：需要 OP 的操作执行时仍由 Litematica 自己检查创造模式，
+         * 服务端命令也仍按权限拒绝（与原版一样输入失败）。</p>
+         *
+         * <p><b>软依赖</b>：没装 Litematica 时本项标红且压不回 true，
+         * 对应 mixin 由 {@code OptMixinPlugin} 拦在门外。<b>默认关</b>。</p>
+         */
+        public static final ConfigBooleanHotkeyedRequired SURVIVAL_TOOL_MODES = new ConfigBooleanHotkeyedRequired(
+                "survivalToolModes", false, "", ImmutableList.of(),
+                "生存全投影功能 —— 生存模式下也能切换投影模组的全部 9 种工具模式"
+                        + "[只放开客户端的选择限制，不伪造权限；需要安装 Litematica；默认关]",
+                "litematica")
+        {
+            {
+                // 与 ASYNC_LITEMATICA_LOAD 同一写法：apply 返回的是基类型，
+                // 想让字段类型保持 ConfigBooleanHotkeyedRequired 就得在构造末尾自己 apply。
+                this.apply(PREFIX);
+            }
+        };
+
+        /**
+         * <b>「传送淡入淡出」</b>（显示）—— 被传送时画面一黑再慢慢亮起。
+         *
+         * <p>有些传送动画模组做「切镜头 + 位移补间 + 电影黑边」，要接管相机与渲染时序，
+         * 和光影 / 相机模组打架概率高。本功能只做最轻的一层：
+         * 收到 {@code ClientboundPlayerPositionPacket}（= 真传送）时在屏幕上盖一层黑色，
+         * alpha 由 255 线性降到 0。纯绘制，<b>不改坐标、不改相机、不发包</b>。</p>
+         *
+         * <p>在 {@code Gui.render} 的 TAIL 画，所以能盖住血条/物品栏/聊天框；
+         * 注入写法与本工程 {@code EyeStrongholdHudMixin} 一致。
+         * 时序子设置在 {@link PersonalConfig.TeleportFade}。<b>默认关</b>。</p>
+         */
+        public static final ConfigBooleanWithSettings TELEPORT_FADE = new ConfigBooleanWithSettings(
+                "teleportFade", false,
+                PersonalConfig.TeleportFade.OPTIONS,
+                "传送淡入淡出 —— 被传送时画面先一黑再慢慢亮起，像眨了下眼就到新地方"
+                        + "[纯客户端绘制，不改坐标/相机、不发包；默认关]")
+                .apply(PREFIX);
+
+        /**
+         * <b>「OpenGL 错误日志去重」</b>（修复）—— 修 MC-148346：同一条 OpenGL 调试日志只留首条。
+         *
+         * <p>做法照抄 {@code MINGYUNTIANS/OpenGL-Error-log-prevent}（已读其源码）：不挂 mixin、
+         * 不碰游戏类，只用 log4j2 公共 API 往 root {@code LoggerConfig} 挂一个 {@code AbstractFilter}，
+         * 同一条以 {@code OpenGL debug message} 开头的消息只放行第一次，其余 {@code Result.DENY}，
+         * 每 10 秒汇总一行「抑制了多少条」—— <b>信息不丢，只是不再重复</b>。</p>
+         *
+         * <p>纯日志层：不改渲染、不改状态、不影响游戏行为；关掉开关时过滤器第一行就返回 NEUTRAL。</p>
+         */
+        public static final ConfigBoolean GL_ERROR_LOG_FILTER = new ConfigBoolean(
+                "glErrorLogFilter", false,
+                "OpenGL 错误日志去重 —— 同一条 OpenGL 调试日志只打印首条，被抑制的重复项每 10 秒汇总一次"
+                        + "[纯日志层，不改渲染/不发包；默认关]")
+                .apply(PREFIX);
+
+        /**
+         * <b>「存储加载加速」</b>（调试）—— 把 GUI 相关精灵的 mip 结果落盘，下次启动省掉重复计算。
+         *
+         * <p>已有的 {@code textureOptimization} 只在<b>内存</b>里按内容 key 缓存
+         * {@code MipmapGenerator.generateMipLevels} 的结果，关掉游戏就没了；本项把同一份结果
+         * 写到 {@code <游戏目录>/xtweak/texturecache/v1/}，下次启动直接读回来。</p>
+         *
+         * <p><b>只缓存按钮等 GUI 贴图</b>（路径带 {@code gui/}）：真正影响「进游戏时像不像
+         * 加载完了」的就是主界面那一片，落盘成本也最小。key 是内容寻址的（像素哈希 + 参数），
+         * 源贴图一变 key 就变，不存在缓存脏。</p>
+         *
+         * <p>降级：单条缓存出错只影响那一条（退回原版现算）；连续出错 8 次整局停用磁盘层。
+         * 想清理直接删 {@code xtweak/texturecache} 目录。</p>
+         */
+        public static final ConfigBoolean STORAGE_LOAD_ACCEL = new ConfigBoolean(
+                "storageLoadAccel", false,
+                "存储加载加速 —— 把 GUI 相关精灵的 mip 结果缓存到磁盘，下次启动省掉重复计算"
+                        + "[不建议开启；开启后建议把「常见崩溃拦截」也打开；只缓存按钮等 GUI 贴图]")
+                .apply(PREFIX);
+
+        /**
+         * <b>「长矛交互修复」</b>（修复）—— 修原版 MC-304551：手持长矛贴脸时无法与近处实体交互。
+         *
+         * <p>展示框这类实体贴墙、hitbox 又薄：站得很近时原版会按「谁更近」判给墙，
+         * 于是左键敲不掉、右键放不上去，后退一点又正常。带增加交互距离的长杆类武器时更明显。</p>
+         *
+         * <p>实现：{@code Minecraft.pick} 算完之后再做一次<b>只找实体</b>的射线检测
+         * （hitbox 放宽 0.3 格），只在「原版没命中实体」且「实体不比方块远超过 0.75 格」时抢占。
+         * 纯客户端判定；开关关闭时逐字节回原版。<b>默认关</b>。</p>
+         */
+        public static final ConfigBoolean SPEAR_INTERACTION_FIX = new ConfigBoolean(
+                "spearInteractionFix", false,
+                "长矛交互修复 —— 修 MC-304551：手持长矛贴脸时无法与近处实体（展示框、村民等）交互"
+                        + "[左键/右键一起修；对着墙挖方块不受影响；纯客户端判定；默认关]")
                 .apply(PREFIX);
 
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
                 HIGHLIGHT_STYLE,
-                SEED_CRACK,
                 MULTI_DIRECTIONAL_MOVEMENT,
                 BREAK_FREE,
                 BOAT_VIEW_360,
@@ -2328,6 +2566,7 @@ public class XTweakConfigs
                 SHOW_MINING_TIME,
                 BLOCK_HIGHLIGHT_TEST,
                 SHOW_EXAMPLE_TAB,
+                SHOW_TEST_PROJECTS,
                 THRESHOLD_MINING,
                 CRASH_GUARD,
                 LOG_LEVEL,
@@ -2338,7 +2577,17 @@ public class XTweakConfigs
                 DISABLE_NETWORK_PROTOCOL_ERROR,
                 OPT_MINI_HUD,
                 ASYNC_LITEMATICA_LOAD,
-                IRIS_DEBUG_PIPELINE_FIX
+                IRIS_DEBUG_PIPELINE_FIX,
+                CREATIVE_NO_BLOCK_COLLISION,
+                DOUBLE_CLICK_RESTORE_FIX,
+                KEYBIND_REPEAT_FIX,
+                HOLD_TO_DROP_FIX,
+                EMBEDDED_BLOCK_OVERLAY,
+                SURVIVAL_TOOL_MODES,
+                TELEPORT_FADE,
+                GL_ERROR_LOG_FILTER,
+                STORAGE_LOAD_ACCEL,
+                SPEAR_INTERACTION_FIX
         );
 
         static
@@ -2350,7 +2599,6 @@ public class XTweakConfigs
             ink.xiuming.xtweak.feature.containerfill.ContainerFill.installHotkeyCallbacks();
             ink.xiuming.xtweak.feature.containerfill.ContainerFill.registerTickHandler();
             ink.xiuming.xtweak.feature.areafill.AreaFill.installHotkeyCallbacks();
-            ink.xiuming.xtweak.feature.seedcrack.SeedCrack.installHotkeyCallbacks();
             ink.xiuming.xtweak.feature.areafill.AreaFill.registerTickHandler();
             // tick 回调必须在初始化期注册：malilib TickHandler 迭代期间再注册会 CME。
             ink.xiuming.xtweak.feature.piston.PbBreaker.registerTickHandler();

@@ -178,6 +178,39 @@ public final class TextureOptimization
 
             if (entry == null)
             {
+                // ② 存储加载加速：内存没有就去磁盘找（只对 GUI 精灵；任何异常都退回原版）
+                String diskKey = TextureDiskCache.isEligible(name.getPath()) ? key.diskKey() : null;
+                NativeImage[] loaded = TextureDiskCache.tryLoad(diskKey);
+
+                if (loaded != null)
+                {
+                    entry = Entry.copyOf(key, loaded);
+
+                    for (NativeImage image : loaded)
+                    {
+                        if (image != null)
+                        {
+                            try
+                            {
+                                image.close();
+                            }
+                            catch (Throwable ignored)
+                            {
+                            }
+                        }
+                    }
+
+                    if (entry != null)
+                    {
+                        CACHE.put(key, entry);
+                        cachedPixels += entry.pixels;
+                        trim();
+                    }
+                }
+            }
+
+            if (entry == null)
+            {
                 misses++;
                 return null;
             }
@@ -239,6 +272,10 @@ public final class TextureOptimization
             cachedPixels += entry.pixels;
             trim();
         }
+
+        // ② 存储加载加速：把这一条也写到磁盘（只对 GUI 精灵；失败会自动停用磁盘层）
+        TextureDiskCache.trySave(
+                TextureDiskCache.isEligible(name.getPath()) ? key.diskKey() : null, result);
     }
 
     /** 按「条数 + 像素总量」双上限做 LRU 淘汰，淘汰时关闭自己的副本。 */
@@ -357,6 +394,19 @@ public final class TextureOptimization
         public int hashCode()
         {
             return this.hash;
+        }
+
+        /**
+         * 磁盘缓存用的稳定 key。
+         *
+         * <p>内容寻址：像素哈希 + 尺寸 + 层数 + 策略 + alpha 偏置 —— 源贴图或参数一变 key 就变，
+         * 所以不存在「缓存脏了画错贴图」这种问题。</p>
+         */
+        String diskKey()
+        {
+            return Long.toHexString(this.pixelsHash) + "_" + this.width + "x" + this.height
+                    + "_m" + this.levels + "_s" + this.strategyOrdinal
+                    + "_a" + Integer.toHexString(this.alphaBiasBits);
         }
 
         @Override

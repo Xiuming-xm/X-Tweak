@@ -32,6 +32,8 @@ public final class OptMixinPlugin implements IMixinConfigPlugin
 {
     private static final String MINIHUD_MIXIN = "MiniHudRenderHandlerMixin";
     private static final String LITEMATICA_MIXIN = "LitematicaAsyncLoadMixin";
+    /** 生存全投影功能：靶子是 Litematica 的 ToolMode（只在装了 Litematica 时应用）。 */
+    private static final String LITEMATICA_TOOL_MODE_MIXIN = "LitematicaSurvivalToolModeMixin";
     private static final String FORCE_JOIN_MIXIN = "ForceJoinMixin";
 
     @Override
@@ -55,9 +57,14 @@ public final class OptMixinPlugin implements IMixinConfigPlugin
             return isLoaded("minihud") && classExists(targetClassName, "fi.dy.masa.minihud.event.RenderHandler");
         }
 
-        if (LITEMATICA_MIXIN.equals(simpleName))
+        // 所有 Litematica 软依赖 mixin 统一处理：**只判「模组已加载」**。
+        // 之前对部分类还用 `classExists` 去 Class.forName 探测目标类，而 mixin 应用早期
+        // 探测一个尚未加载的第三方类并不可靠，一旦返回 false 整个 mixin 会被**静默跳过**
+        // （实机「功能无效」很可能就是这一步）。config 本身是 required=false，
+        // 万一目标类真不在，也只会报错而不会让游戏崩。
+        if (simpleName.startsWith("Litematica"))
         {
-            return isLoaded("litematica") && classExists(targetClassName, "fi.dy.masa.litematica.data.DataManager");
+            return isLoaded("litematica");
         }
 
         if (FORCE_JOIN_MIXIN.equals(simpleName))

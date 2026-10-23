@@ -149,15 +149,25 @@ public final class AreaFill
 
         if (mosaicA == null || mosaicB != null)
         {
+            if (mode() == ConfigEnums.AreaFillMode.REPLACE && target.isAir())
+            {
+                actionBar("替换模式不能选择空气作为替换用方块");
+                return true;
+            }
+
             mosaicA = target;
             mosaicB = null;
-            actionBar("马赛克第一种已选：" + target.label() + "；再瞄准另一种方块按选择键");
+            actionBar(mode() == ConfigEnums.AreaFillMode.REPLACE
+                    ? "替换用方块已选：" + target.label() + "；再瞄准「要被替换的方块」按选择键"
+                    : "马赛克第一种已选：" + target.label() + "；再瞄准另一种方块按选择键");
             return true;
         }
 
         if (sameTarget(mosaicA, target))
         {
-            actionBar("第二种方块不能与第一种相同（当前：" + mosaicA.label() + "）");
+            actionBar((mode() == ConfigEnums.AreaFillMode.REPLACE
+                    ? "要被替换的方块不能与替换用方块相同（当前："
+                    : "第二种方块不能与第一种相同（当前：") + mosaicA.label() + "）");
             return true;
         }
 
@@ -239,7 +249,15 @@ public final class AreaFill
         }
         else if (mosaicA == null || mosaicB == null)
         {
-            actionBar("马赛克模式需要选择两种不同的方块");
+            actionBar(mode == ConfigEnums.AreaFillMode.REPLACE
+                    ? "替换模式需要两种方块：替换用的 + 要被替换的"
+                    : "马赛克模式需要选择两种不同的方块");
+            return true;
+        }
+
+        if (mode == ConfigEnums.AreaFillMode.REPLACE && (mosaicA.isAir() || mosaicB.isAir()))
+        {
+            actionBar("替换模式的两种方块都不能是空气（选中的方块已失效，请重新选择）");
             return true;
         }
 
@@ -410,6 +428,12 @@ public final class AreaFill
         return task == null ? List.of() : task.renderPositions(player, max);
     }
 
+    /** 当前正在处理的格子（给高亮用，见 AreaFillTask#currentWorkPositions）。 */
+    public static List<BlockPos> currentWorkPositions()
+    {
+        return task == null ? List.of() : task.currentWorkPositions();
+    }
+
     public static boolean isHighlightEnabled()
     {
         return isFeatureOn() && AreaFillConfig.HIGHLIGHT.getBooleanValue();
@@ -502,6 +526,12 @@ public final class AreaFill
         {
             blocks = normalTarget == null ? "未选方块" : normalTarget.label();
             return "普通模式(" + blocks + ")";
+        }
+
+        if (mode == ConfigEnums.AreaFillMode.REPLACE)
+        {
+            return "替换模式(替换用=" + (mosaicA == null ? "?" : mosaicA.label())
+                    + "，要被替换=" + (mosaicB == null ? "?" : mosaicB.label()) + ")";
         }
 
         blocks = (mosaicA == null ? "?" : mosaicA.label()) + ", "

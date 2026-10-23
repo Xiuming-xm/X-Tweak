@@ -41,6 +41,10 @@ public abstract class MinecraftTickMixin
     @Inject(method = "tick", at = @At("TAIL"))
     private void xtweak$harvestAutoSeedTick(CallbackInfo ci)
     {
+        // 加载时可交互：重载完成后替原版调用 onFinish 收尾。
+        // 必须放在「空场景守卫」之前 —— 加载遮罩正是在没有世界的时候存在。
+        ink.xiuming.xtweak.feature.ClickableLoading.onClientTick();
+
         // 放在最前面：这里已经是本刻所有动作（输入、交互、各功能的 tick 回调）都结束之后，
         // 清一次「本模组自主动作凭证」不会误伤正在执行的动作，又能保证下一刻从干净状态开始。
         // 正常路径上 runOwned 的 finally 已经清过，这里只是异常 / 手写状态的兜底。
@@ -66,6 +70,9 @@ public abstract class MinecraftTickMixin
             // 否则下一次渲染崩溃可能被归因到一个上一局才开过的功能上。
             ink.xiuming.xtweak.feature.fix.GeometrySources.clear();
 
+            // 传送淡入淡出：扣住的位置包绝不能跨世界留着（否则新世界第一步就被人为延迟）
+            ink.xiuming.xtweak.feature.display.TeleportFade.onWorldUnavailable();
+
             return;
         }
 
@@ -85,7 +92,7 @@ public abstract class MinecraftTickMixin
         // 修复类：常见崩溃拦截 —— 清理「玩家已走远」的提示记录（离开再回来会重新提示）
         ink.xiuming.xtweak.feature.fix.CrashGuard.onClientTick();
 
-        // 特殊类：种子破解 —— 进服后自动请求结构调试数据订阅（免权限的结构位置通道）
-        ink.xiuming.xtweak.feature.seedcrack.SeedCrack.onClientTick();
+        // 显示类：传送淡入淡出 —— 推进「淡入 → 转移 → 淡出」阶段
+        ink.xiuming.xtweak.feature.display.TeleportFade.onClientTick(minecraft);
     }
 }

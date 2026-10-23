@@ -61,7 +61,9 @@ public final class AreaFillRenderer
             return;
         }
 
-        List<BlockPos> targets = AreaFill.renderTargets(player, MAX_TARGET_BOXES);
+        // 蓝色 = 正在工作的格子（破坏/放置进行中），橙色 = 正在工作但够不到的那一格；
+        // 不再把「全部待处理格」都画成蓝色（用户口径：那样看不出进度）。
+        List<BlockPos> targets = AreaFill.currentWorkPositions();
         boolean hasSelection = AreaFill.hasSelection();
 
         if (hasSelection)

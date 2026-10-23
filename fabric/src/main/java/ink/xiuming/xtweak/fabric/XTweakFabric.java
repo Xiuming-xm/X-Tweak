@@ -25,5 +25,8 @@ public class XTweakFabric implements ClientModInitializer
 
         // 注册热键提供者 + 打开配置界面的按键回调
         XTweak.initClient();
+
+        // 修复类：OpenGL 错误日志去重（把过滤器挂到 log4j2 root；挂载失败只记一条 WARN）
+        ink.xiuming.xtweak.feature.fix.GlErrorLogFilterInstaller.install();
     }
 }

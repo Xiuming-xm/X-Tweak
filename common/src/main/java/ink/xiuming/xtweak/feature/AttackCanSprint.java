@@ -99,6 +99,53 @@ public final class AttackCanSprint
     }
 
     /**
+     * <b>长矛类武器的「冲刺攻击」不打断疾跑</b>（2026-10-23 新增）。
+     *
+     * <p>原版 {@code LocalPlayer.aiStep()} 里有 4 处 {@code setSprinting}：
+     * 两处 {@code true}（起跑）与两处 {@code false}（其中一处就是「正在使用物品 ⇒ 停疾跑」）。
+     * 长矛的右键冲刺攻击属于「使用物品」，所以按下右键的瞬间疾跑被清掉。</p>
+     *
+     * <p>这里不逐点去拦那 4 处调用（序号脆弱），而是在 {@code aiStep} <b>结束后</b>
+     * 判断「该不该还在疾跑」，必要时补回状态 —— 与 {@link #resendStartSprinting} 同一套思路。
+     * 四个条件缺一不可：</p>
+     *
+     * <ol>
+     *   <li>开关开启（沿用「攻击不打断疾跑」）；</li>
+     *   <li>本地玩家<b>当前没在疾跑</b>（在疾跑就不用管），且<b>正在使用物品</b>；</li>
+     *   <li>有<b>前进输入</b>（原版疾跑也要求朝前走）；饱食度 &gt; 6（原版疾跑门槛）；</li>
+     *   <li>主手物品带 {@code ATTACK_RANGE} 组件（长矛类武器的标记）——
+     *       <b>只在长矛类武器上生效</b>，普通吃东西/拉弓/举盾不会变成"疾跑中使用"。</li>
+     * </ol>
+     */
+    public static boolean shouldKeepSprintingWhileUsing(LocalPlayer player)
+    {
+        if (isEnabled() == false || player == null || player.isSprinting() || player.isUsingItem() == false)
+        {
+            return false;
+        }
+
+        // 子项：默认关 —— 只在你明确打开时才让长矛冲刺也保持疾跑。
+        if (ink.xiuming.xtweak.config.PersonalConfig.AttackCanSprint.SPEAR_DASH.getBooleanValue() == false)
+        {
+            return false;
+        }
+
+        if (player.input == null || player.input.hasForwardImpulse() == false)
+        {
+            return false;
+        }
+
+        if (player.getFoodData().getFoodLevel() <= 6)
+        {
+            return false;
+        }
+
+        net.minecraft.world.item.ItemStack stack = player.getMainHandItem();
+
+        return stack.isEmpty() == false
+                && stack.get(net.minecraft.core.component.DataComponents.ATTACK_RANGE) != null;
+    }
+    /**
      * 补发一次 {@code ServerboundPlayerCommandPacket(player, Action.START_SPRINTING)}，
      * 把“我还在疾跑”告诉服务端（原因见类 javadoc）。
      *

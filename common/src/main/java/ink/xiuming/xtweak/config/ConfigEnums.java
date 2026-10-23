@@ -81,94 +81,6 @@ public class ConfigEnums
      * 存储用的 {@code stringValue} 保持小写，未变。</p>
      */
     /**
-     * <b>「种子破解」要破解哪种结构</b>。
-     *
-     * <h2>为什么要有这个选项（2026-10-22）</h2>
-     *
-     * <p>1.21.11 的调试包里<b>没有</b>结构类型（{@code DebugStructureInfo} 只有包围盒
-     * 和 piece 列表），而 1.21.11 的结构 JSON 里<b>也没有</b> size 字段
-     * （尺寸在模板 NBT 里，客户端拿不到）⇒ 只能靠「包围盒尺寸 + 群系」去猜类型。</p>
-     *
-     * <p>SeedCrackerX 也是<b>不猜</b>的：它的 {@code Features.DESERT_PYRAMID} 之类
-     * 是<b>用户在配置里选定的</b>，群系只用来筛「这个区块有没有可能」，
-     * 位置则用该类型的放置参数反算。</p>
-     *
-     * <p>⇒ 这里给同样的选择：选定了类型，所有观测都按这个类型的
-     * salt / spacing / offset 来算 ⇒ 没有任何歧义。</p>
-     */
-    public enum SeedCrackStructureType implements IConfigOptionListEntry
-    {
-        AUTO("auto", "自动判断（按群系+尺寸猜）"),
-        VILLAGES("villages", "村庄"),
-        TRIAL_CHAMBERS("trial_chambers", "试炼室"),
-        ANCIENT_CITIES("ancient_cities", "古代城市"),
-        DESERT_PYRAMIDS("desert_pyramids", "沙漠金字塔"),
-        IGLOOS("igloos", "冰屋"),
-        SWAMP_HUTS("swamp_huts", "沼泽小屋"),
-        JUNGLE_TEMPLES("jungle_temples", "丛林神庙"),
-        RUINED_PORTALS("ruined_portals", "废弃传送门"),
-        SHIPWRECKS("shipwrecks", "沉船"),
-        OCEAN_RUINS("ocean_ruins", "海底废墟"),
-        PILLAGER_OUTPOSTS("pillager_outposts", "掠夺者前哨站"),
-        TRAIL_RUINS("trail_ruins", "古道遗迹"),
-        NETHER_COMPLEXES("nether_complexes", "下界要塞"),
-        NETHER_FOSSILS("nether_fossils", "下界化石"),
-        END_CITIES("end_cities", "末地城"),
-        OCEAN_MONUMENTS("ocean_monuments", "海底神殿"),
-        WOODLAND_MANSIONS("woodland_mansions", "林地府邸"),
-        BURIED_TREASURES("buried_treasures", "埋藏的宝藏"),
-        MINESHAFTS("mineshafts", "废弃矿井");
-
-        private final String value;
-        private final String displayName;
-
-        SeedCrackStructureType(String value, String displayName)
-        {
-            this.value = value;
-            this.displayName = displayName;
-        }
-
-        @Override
-        public String getStringValue()
-        {
-            return this.value;
-        }
-
-        @Override
-        public String getDisplayName()
-        {
-            return this.displayName;
-        }
-
-        @Override
-        public IConfigOptionListEntry cycle(boolean forward)
-        {
-            int id = this.ordinal();
-            int next = forward ? id + 1 : id - 1;
-            SeedCrackStructureType[] values = values();
-
-            if (next >= values.length) next = 0;
-            if (next < 0) next = values.length - 1;
-
-            return values[next];
-        }
-
-        @Override
-        public IConfigOptionListEntry fromString(String value)
-        {
-            for (SeedCrackStructureType type : values())
-            {
-                if (type.value.equals(value))
-                {
-                    return type;
-                }
-            }
-
-            return this;
-        }
-    }
-
-    /**
      * <b>「种子破解」扫描结构的方式</b>。
      *
      * <p>「全种类」：所有结构都参与方块识别；
@@ -415,7 +327,6 @@ public class ConfigEnums
             return this;
         }
     }
-
 
     public enum ExampleOption implements IConfigOptionListEntry
     {
@@ -1576,7 +1487,15 @@ public class ConfigEnums
     public enum AreaFillMode implements IConfigOptionListEntry
     {
         NORMAL("normal", "xtweak.config.value.areaFillMode.normal"),
-        MOSAIC("mosaic", "xtweak.config.value.areaFillMode.mosaic");
+        MOSAIC("mosaic", "xtweak.config.value.areaFillMode.mosaic"),
+        /**
+         * 替换模式：两种方块 —— 第一个是**替换用的方块**（要放下去的），
+         * 第二个是**要被替换的方块**（只处理原来是它的格子）。
+         *
+         * <p>逐格处理：原来是要被替换的那种 ⇒ 拆掉它、再放下替换用方块；别的方块一律不碰。
+         * 等价于「按方块类型筛选 + 破坏后填充」，所以<b>不受「只填充空气」限制</b>。</p>
+         */
+        REPLACE("replace", "xtweak.config.value.areaFillMode.replace");
 
         private final String value;
         private final String translationKey;

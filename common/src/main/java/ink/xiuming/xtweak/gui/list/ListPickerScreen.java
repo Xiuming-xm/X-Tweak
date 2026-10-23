@@ -130,17 +130,6 @@ public class ListPickerScreen extends GuiBase
                         this.config.getKind().icon(key), this.config.getKind().iconTexture(key));
             }
         }
-        else if (this.config.getKind() == ListEntryKind.STRUCTURE)
-        {
-            // 结构：没有贴图 ⇒ 空图标，列表里显示 id + 译名
-            for (ink.xiuming.xtweak.feature.seedcrack.StructureSets.Type type
-                    : ink.xiuming.xtweak.feature.seedcrack.StructureSets.all())
-            {
-                String key = Identifier.withDefaultNamespace(type.id).toString();
-                this.addEntry(key, this.config.getKind().displayName(key),
-                        this.config.getKind().icon(key), null);
-            }
-        }
         else
         {
             for (Block block : BuiltInRegistries.BLOCK)

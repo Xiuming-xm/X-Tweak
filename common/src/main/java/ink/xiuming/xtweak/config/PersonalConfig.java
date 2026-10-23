@@ -25,7 +25,9 @@ import ink.xiuming.xtweak.feature.piston.PbFilter;
 import ink.xiuming.xtweak.feature.piston.PbSignalSource;
 import ink.xiuming.xtweak.gui.list.ListConfigBase;
 import ink.xiuming.xtweak.gui.list.ListEntryKind;
+import ink.xiuming.xtweak.options.ConfigActionButton;
 import ink.xiuming.xtweak.options.ConfigAvailability;
+import ink.xiuming.xtweak.options.ConfigGroup;
 import ink.xiuming.xtweak.options.ConfigVisibility;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
@@ -254,192 +256,6 @@ public class PersonalConfig
 
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
                 COLOR, PENETRATE, OUTLINE, FACE, CLEAR_ALL);
-    }
-
-    /**
-     * <b>「种子破解」的子设置</b>。
-     *
-     * <p>总开关 {@code seedCrack} 在「特殊」分类下（默认关）。</p>
-     */
-    public static class SeedCrack
-    {
-        // ------------------------------------------------------------------
-        // 采集通道（分别开关）
-        // ------------------------------------------------------------------
-
-        /** 采集结构位置（调试订阅通道）。 */
-        public static final ConfigBoolean COLLECT_STRUCTURES = new ConfigBoolean(
-                "seedCrackCollectStructures", true,
-                "采集结构位置 —— 通过免权限的调试订阅拿到结构包围盒"
-                        + "[结构通道的主要原料]").apply("xtweak.config");
-
-        /** 采集群系。 */
-        public static final ConfigBoolean COLLECT_BIOME = new ConfigBoolean(
-                "seedCrackCollectBiome", true,
-                "采集群系 —— 群系噪声由完整 64 位种子驱动，是很便宜的前向过滤器")
-                .apply("xtweak.config");
-
-        /** 采集基岩。 */
-        public static final ConfigBoolean COLLECT_BEDROCK = new ConfigBoolean(
-                "seedCrackCollectBedrock", true,
-                "采集基岩 —— 下界地板/天花板基岩图案依赖世界种子，"
-                        + "是 SeedGuard 类防御没堵上的洞").apply("xtweak.config");
-
-        /** 采集地表（地物）分布。 */
-        public static final ConfigBoolean COLLECT_TERRAIN = new ConfigBoolean(
-                "seedCrackCollectTerrain", true,
-                "采集地表 —— 记录地表方块种类分布，作为粗比对信号").apply("xtweak.config");
-
-        /** 采集矿物（统计每种矿的数量；客户端无法前向模拟矿位，只能当统计指纹用）。 */
-        public static final ConfigBoolean COLLECT_ORES = new ConfigBoolean(
-                "seedCrackCollectOres", false,
-                "采集矿物 —— 统计每种矿的数量分布[客户端拿不到服务端 worldgen 注册表，"
-                        + "无法前向模拟矿位，所以只能当统计指纹；默认关]").apply("xtweak.config");
-
-        /** 只统计裸露的矿物（过滤假矿插件）。 */
-        public static final ConfigBoolean ONLY_EXPOSED_ORES = new ConfigBoolean(
-                "seedCrackOnlyExposedOres", true,
-                "只计算裸露矿物 —— 只统计旁边就是空气的矿"
-                        + "[有些服务器用假矿插件把地里的真矿换成假的；"
-                        + "裸露的矿玩家本来就看得见，几乎不会被假矿插件动；默认开]")
-                .apply("xtweak.config");
-
-        /** 采集末地柱基岩帽。 */
-        public static final ConfigBoolean COLLECT_END_SPIKES = new ConfigBoolean(
-                "seedCrackCollectEndSpike", true,
-                "采集末地柱 —— 末地基岩帽的排列由种子决定（16 位信息量），"
-                        + "进末地后自动采集").apply("xtweak.config");
-
-        /** 是否自动开始求解。 */
-        public static final ConfigBoolean AUTO_SOLVE = new ConfigBoolean(
-                "seedCrackAutoSolve", true,
-                "自动求解 —— 采到足够观测后自动在后台跑一次求解，"
-                        + "有结果就写进「当前服务器种子」并记进文件").apply("xtweak.config");
-
-        /**
-         * <b>要破解哪种结构</b>（默认「自动判断」）。
-         *
-         * <p>客户端拿不到结构的真实类型（1.21.11 的调试包只有包围盒、没有结构 id），
-         * 所以自动模式靠「群系 + 尺寸」猜，会猜错。
-         * 你知道自己在跑哪种结构时（沉船/村庄/沙漠金字塔…），直接选上，
-         * 所有观测都按这个类型的 salt/spacing 算 ⇒ 没有歧义。
-         * SeedCrackerX 也是这么做的（配置里选定类型）。</p>
-         */
-        public static final ConfigOptionList STRUCTURE_TYPE = new ConfigOptionList(
-                "seedCrackStructureType", ConfigEnums.SeedCrackStructureType.AUTO,
-                "要破解哪种结构？—— 选定了就所有观测都按它算（最准）；"
-                        + "「自动判断」靠群系+尺寸猜，可能猜错")
-                .apply("xtweak.config");
-
-        /**
-         * <b>扫描结构方式</b>：全种类 / 只认用户指定的那几种。
-         */
-        public static final ConfigOptionList SCAN_MODE = new ConfigOptionList(
-                "seedCrackScanMode", ConfigEnums.ScanStructureMode.ALL,
-                "扫描结构方式——「全种类」所有结构都参与方块识别；"
-                        + "「限制结构」只认下面列出来的那几种（更准）")
-                .apply("xtweak.config");
-
-        /**
-         * <b>要扫描的结构类型</b>（配合「限制结构」模式用）。
-         *
-         * <p>填结构集 id，逗号分隔，例如：{@code shipwrecks, villages, desert_pyramids}。
-         * 可选值见「目标结构」下拉里的那些（villages / shipwrecks / igloos / …）。</p>
-         */
-        public static final ConfigString SCAN_TYPES = new ConfigString(
-                "seedCrackScanTypes", "shipwrecks",
-                "要扫描的结构类型（结构集 id，逗号分隔）—— 只在「限制结构」模式下生效")
-                .apply("xtweak.config");
-
-        // ------------------------------------------------------------------
-        // 结果显示
-        // ------------------------------------------------------------------
-
-        /**
-         * <b>当前服务器的种子</b> —— 程序写入、界面上只读（置灰）。
-         *
-         * <p>多服务器时这里显示的是<b>当前正在连接/最后连接的</b>那个服务器的种子；
-         * 每个服务器的完整记录在 {@code <版本根>/xtweak/seedcrack/<地址>.txt}。</p>
-         */
-        public static final ConfigString CURRENT_SEED = new ConfigString(
-                "seedCrackCurrentSeed", "",
-                "当前服务器种子 —— 由本模组自动填入（只读）；"
-                        + "完整记录在 <版本根>/xtweak/seedcrack/ 下按服务器地址分文件保存")
-                .apply("xtweak.config");
-
-        // ------------------------------------------------------------------
-        // 原有
-        // ------------------------------------------------------------------
-
-        /** 是否自动向服务端请求「结构调试数据」订阅（免权限的结构位置通道）。 */
-        public static final ConfigBoolean AUTO_SUBSCRIBE = new ConfigBoolean(
-                "seedCrackAutoSubscribe", true,
-                "自动订阅结构调试数据 —— 进服后自动请求服务端下发结构位置"
-                        + "[服务端不做权限校验；不订阅就只能手动核对]").apply("xtweak.config");
-
-        /** 要验证 / 反推 salt 的世界种子（手填）。 */
-        public static final ConfigString SEED = new ConfigString(
-                "seedCrackSeed", "",
-                "要验证的世界种子 —— 填进去后按「验证种子」热键，"
-                        + "会预测结构位置并与观测比对、同时反推各结构集的 salt").apply("xtweak.config");
-
-        /** 单次求解的时间预算（毫秒）；0 = 不限时。 */
-        public static final ConfigInteger BUDGET_MS = new ConfigInteger(
-                "seedCrackBudgetMs", 300000, 0, 1800000,
-                "单次求解的时间预算[毫秒] —— 填 0 = 不限时（一直算到出结果或按取消热键停止）；"
-                        + "填其它值则到点就停并报告已找到的候选[默认 5 分钟；"
-                        + "「预算用尽」只说明没枚举完，不代表算不出来]")
-                .apply("xtweak.config");
-
-        /** 启动结构通道求解（选哪个结构集由热键决定）。 */
-        public static final ConfigHotkey SOLVE = new ConfigHotkey(
-                "seedCrackSolve", "",
-                KeybindSettings.create(KeybindSettings.Context.ANY,
-                        fi.dy.masa.malilib.hotkeys.KeyAction.PRESS, false, false, false, true),
-                "启动求解 —— 用已采集的结构观测反推世界种子的低 48 位"
-                        + "[暴力算法，可能跑不满预算]").apply("xtweak.config");
-
-        /** 取消当前求解。 */
-        public static final ConfigHotkey CANCEL = new ConfigHotkey(
-                "seedCrackCancel", "",
-                KeybindSettings.create(KeybindSettings.Context.ANY,
-                        fi.dy.masa.malilib.hotkeys.KeyAction.PRESS, false, false, false, true),
-                "取消求解 —— 中断正在跑的结构通道求解").apply("xtweak.config");
-
-        /** 验证手填的种子。 */
-        public static final ConfigHotkey VERIFY = new ConfigHotkey(
-                "seedCrackVerify", "",
-                KeybindSettings.create(KeybindSettings.Context.ANY,
-                        fi.dy.masa.malilib.hotkeys.KeyAction.PRESS, false, false, false, true),
-                "验证种子 —— 用上面填的种子做正向验证（预测结构位置并比对）+ 反推 salt")
-                .apply("xtweak.config");
-
-        /** 打印状态。 */
-        public static final ConfigHotkey STATUS = new ConfigHotkey(
-                "seedCrackStatus", "",
-                KeybindSettings.create(KeybindSettings.Context.ANY,
-                        fi.dy.masa.malilib.hotkeys.KeyAction.PRESS, false, false, false, true),
-                "打印状态 —— 观测条数、服务端种子值、是否在跑、上次结果").apply("xtweak.config");
-
-        /** 清空当前服务器的记录。 */
-        public static final ConfigHotkey CLEAR = new ConfigHotkey(
-                "seedCrackClear", "",
-                KeybindSettings.create(KeybindSettings.Context.ANY,
-                        fi.dy.masa.malilib.hotkeys.KeyAction.PRESS, false, false, false, true),
-                "清空当前服务器记录 —— 删掉本服务器已采集的观测与已记录的种子，重新采集重新算")
-                .apply("xtweak.config");
-
-        public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
-                COLLECT_STRUCTURES, COLLECT_BIOME, COLLECT_BEDROCK, COLLECT_TERRAIN,
-                COLLECT_ORES, ONLY_EXPOSED_ORES, COLLECT_END_SPIKES, AUTO_SOLVE, CURRENT_SEED,
-                AUTO_SUBSCRIBE, SEED, BUDGET_MS, STRUCTURE_TYPE, SCAN_MODE, SCAN_TYPES,
-                SOLVE, CANCEL, VERIFY, STATUS, CLEAR);
-
-        static
-        {
-            // 「当前服务器种子」是**只读显示项**：值由本模组写入，界面上置灰不可编辑。
-            ConfigAvailability.register(CURRENT_SEED, () -> false);
-        }
     }
 
     /**
@@ -1071,6 +887,42 @@ public class PersonalConfig
                 "跳过资源包加载界面的淡入淡出 —— 资源重载完立刻消失，不再等原版强制的 0.5 秒淡入 + 1 秒淡出；"
                         + "不影响任何资源加载").apply("xtweak.config");
 
+          /**
+           * <b>静默加载条</b>（2026-10-23 新增）。
+           *
+           * <p>语义是「<b>只是不画，不是没有</b>」：遮罩对象照旧留在 {@code Minecraft} 里、
+           * 照样吃掉输入、后台照样加载，只把它画出来的东西（暗色底 + 进度条 + 百分比）
+           * 全部吞掉，于是看起来「主界面已经出来了」。</p>
+           *
+           * <p><b>为什么不直接 cancel render</b>：原版是在 render 里面推进淡出计时、
+           * 并在结束时 {@code setOverlay(null)} 把自己摘掉的；整个 cancel 会让遮罩永远摘不掉
+           * （卡死在加载界面）。所以只包裹它内部的<b>绘制调用</b>，状态机一行不动。</p>
+           *
+           * <p><b>默认关</b>：视觉上会让人以为已经加载完了。</p>
+           */
+          public static final ConfigBoolean SILENT_BAR = new ConfigBoolean(
+                  "skipLoadingScreenSilentBar", false,
+                  "静默加载条 —— 只是不画，不是没有：加载条与遮罩底色不再绘制[主界面看起来已经出来了]，"
+                          + "但遮罩仍在、输入仍被挡住、后台照常加载；默认关")
+                  .apply("xtweak.config");
+
+          /**
+           * <b>加载时可交互</b>（2026-10-23 新增）。
+           *
+           * <p>加载遮罩提前摘掉：主界面立刻可点、可以先进服务器，资源在后台继续重载。
+           * 没加载完的那段时间由「常见崩溃拦截」兜底（方块贴图不渲染、不崩），
+           * 等重载完成后才真正开始画。摘掉后由 {@code ClickableLoading} 接手原版
+           * 的 {@code onFinish} 收尾 —— 否则新资源永远不生效（贴图全空）。</p>
+           *
+           * <p><b>默认关</b>：开了就可能在「贴图还没好」时进服，视觉上是空的，
+           * 建议同时把「常见崩溃拦截」打开。</p>
+           */
+          public static final ConfigBoolean CLICKABLE = new ConfigBoolean(
+                  "skipLoadingScreenClickable", false,
+                  "加载时可交互 —— 加载遮罩提前摘掉，主界面立刻可点、可以先进服务器，资源在后台继续加载"
+                          + "[没加载完时方块不渲染；建议同时开「常见崩溃拦截」；默认关]")
+                  .apply("xtweak.config");
+
         /**
          * 隐藏世界切换时的「加载地形中」界面。
          *
@@ -1105,7 +957,7 @@ public class PersonalConfig
                         + "连接仍在后台正常推进；关闭则回退为原版界面").apply("xtweak.config");
 
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
-                RESOURCE_PACK, WORLD_SWITCH, RECONFIG);
+                RESOURCE_PACK, SILENT_BAR, CLICKABLE, WORLD_SWITCH, RECONFIG);
     }
 
     /**
@@ -4225,6 +4077,7 @@ public class PersonalConfig
         public static final PbConfigButton SET_CORNER_1 = new PbConfigButton(
                 "pistonForceBreakSetCorner1",
                 "设置角点1为玩家位置 —— 点一下把角点1设为玩家当前方块坐标；展开后可手动微调 X / Y / Z",
+                "xtweak.gui.button.pistonSetCorner1",
                 ImmutableList.of(CORNER_1X, CORNER_1Y, CORNER_1Z))
                 .apply("xtweak.config");
 
@@ -4232,6 +4085,7 @@ public class PersonalConfig
         public static final PbConfigButton SET_CORNER_2 = new PbConfigButton(
                 "pistonForceBreakSetCorner2",
                 "设置角点2为玩家位置 —— 点一下把角点2设为玩家当前方块坐标；展开后可手动微调 X / Y / Z",
+                "xtweak.gui.button.pistonSetCorner2",
                 ImmutableList.of(CORNER_2X, CORNER_2Y, CORNER_2Z))
                 .apply("xtweak.config");
 
@@ -4450,7 +4304,6 @@ public class PersonalConfig
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(MODE, HIDE_FIRE);
     }
 
-
     /**
      * <b>调试</b>类的子设置（2026-10-20 新增，配合「调试」分类）。
      *
@@ -4484,5 +4337,104 @@ public class PersonalConfig
                         .apply("xtweak.config");
 
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(LOG_LEVEL);
+    }
+
+    /**
+     * <b>「长按丢弃修复」的子设置</b>（2026-10-23 新增）。
+     *
+     * <p>原版「按住丢弃键连续丢」是靠<b>操作系统的按键自动重复</b>驱动的，
+     * 而 Windows 的自动重复只对「最近按下的那个键」生效 —— 于是按住 {@code Q} 丢东西时
+     * 一按 {@code W} 往前走，重复就被 W 抢走，丢弃随之中断。
+     * 这个功能把「连续丢」改成客户端自己按固定节奏驱动，因此不再受其它按键影响。</p>
+     *
+     * <p>两项子设置就是节奏参数：<b>开始连丢前的延迟</b>与<b>每秒丢几个</b>。
+     * 默认值与系统重复的手感对齐（延迟 300 ms、每秒 20 个）。</p>
+     */
+    public static class HoldToDropFix
+    {
+        /** 按下后等多久才开始「连续丢」（毫秒）—— 对应系统的按键重复延迟。 */
+        public static final fi.dy.masa.malilib.config.options.ConfigInteger INITIAL_DELAY_MS =
+                new fi.dy.masa.malilib.config.options.ConfigInteger(
+                        "holdToDropInitialDelayMs", 300, 0, 2000, true,
+                        "开始连丢前的延迟[毫秒] —— 按住丢弃键后先等这么久，再开始连续丢；"
+                                + "对应操作系统的按键重复延迟，默认 300")
+                        .apply("xtweak.config");
+
+        /** 连续丢的速度（每秒个数）。原版受系统重复率支配，通常约 30/秒。 */
+        public static final fi.dy.masa.malilib.config.options.ConfigInteger DROPS_PER_SECOND =
+                new fi.dy.masa.malilib.config.options.ConfigInteger(
+                        "holdToDropPerSecond", 20, 1, 20,
+                        "连续丢的速度[每秒个数] —— 默认 20；原版由系统按键重复率决定，通常约 30")
+                        .apply("xtweak.config");
+
+        public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
+                INITIAL_DELAY_MS, DROPS_PER_SECOND);
+    }
+
+    /**
+     * <b>「传送淡入淡出」的子设置</b>（2026-10-23 新增）。
+     *
+     * <p>两段时间：先全黑一小会儿（遮住「瞬移」那一帧），再线性淡出（新地方亮起来）。
+     * 只是 HUD 层上的一层黑色矩形，不改坐标、不改相机、不发包。</p>
+     */
+    /**
+     * <b>「攻击不打断疾跑」的子设置</b>（2026-10-23 新增）。
+     *
+     * <p>目前只有一项：长矛类武器的<b>右键冲刺攻击</b>是否也保持疾跑。
+     * 单独做成子项是为了默认关 —— 原版里「使用物品时不能疾跑」是通用规则，
+     * 只有长矛的冲刺属于「占用右键的移动攻击」，让它保持疾跑才是修复；
+     * 默认不改变其它物品的行为。</p>
+     */
+    public static class AttackCanSprint
+    {
+        /**
+         * 长矛冲刺攻击保持疾跑。
+         *
+         * <p>判定条件见 {@code feature.AttackCanSprint#shouldKeepSprintingWhileUsing}：
+         * 手持带 {@code ATTACK_RANGE} 组件的武器 + 正在使用物品 + 有前进输入 + 饱食度足够，
+         * 才在 {@code LocalPlayer.aiStep} 结束时把疾跑状态补回来。</p>
+         */
+        public static final ConfigBoolean SPEAR_DASH = new ConfigBoolean(
+                "attackCanSprintSpearDash", false,
+                "长矛冲刺攻击保持疾跑 —— 手持长矛类武器右键冲刺攻击时不打断疾跑"
+                        + "[只在带攻击距离组件的武器上生效；默认关]")
+                .apply("xtweak.config");
+
+        public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(SPEAR_DASH);
+    }
+    public static class TeleportFade
+    {
+        /** 遮罩颜色（RGB 由玩家自选；alpha 由淡入淡出曲线控制）。 */
+        public static final fi.dy.masa.malilib.config.options.ConfigColor COLOR =
+                new fi.dy.masa.malilib.config.options.ConfigColor(
+                        "teleportFadeColor", "#FF000000",
+                        "遮罩颜色 —— 传送时盖在画面上的那层颜色，默认纯黑；"
+                                + "透明度由「全黑保持 / 淡出时长」这两个时长控制，这里的 alpha 不生效")
+                        .apply("xtweak.config");
+
+        /** 淡入（看清 → 遮罩盖满）时长。 */
+        public static final fi.dy.masa.malilib.config.options.ConfigInteger FADE_IN_MS =
+                new fi.dy.masa.malilib.config.options.ConfigInteger(
+                        "teleportFadeInMs", 200, 0, 2000, true,
+                        "淡入时长[毫秒] —— 从完全看清到遮罩盖满的时间（视角慢慢暗下去），默认 200；"
+                                + "0 = 瞬间盖上")
+                        .apply("xtweak.config");
+
+        /** 遮罩持续时间。 */
+        public static final fi.dy.masa.malilib.config.options.ConfigInteger HOLD_MS =
+                new fi.dy.masa.malilib.config.options.ConfigInteger(
+                        "teleportFadeHoldMs", 80, 0, 1000, true,
+                        "遮罩持续时间[毫秒] —— 遮罩完全盖住的那一小段，默认 80；0 = 立刻开始淡出")
+                        .apply("xtweak.config");
+
+        /** 淡出（遮罩 → 看清）时长。 */
+        public static final fi.dy.masa.malilib.config.options.ConfigInteger FADE_MS =
+                new fi.dy.masa.malilib.config.options.ConfigInteger(
+                        "teleportFadeMs", 400, 50, 2000, true,
+                        "淡出时长[毫秒] —— 从遮罩盖满到完全看清的时长，默认 400；越大越像「慢慢亮起」")
+                        .apply("xtweak.config");
+
+        public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
+                COLOR, FADE_IN_MS, HOLD_MS, FADE_MS);
     }
 }

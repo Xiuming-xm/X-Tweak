@@ -24,6 +24,7 @@ import ink.xiuming.xtweak.options.ConfigFavorites;
 import ink.xiuming.xtweak.options.ConfigLiveUpdate;
 import ink.xiuming.xtweak.options.ConfigVisibility;
 import ink.xiuming.xtweak.options.IConfigWithSettings;
+import ink.xiuming.xtweak.options.TestProjects;
 import net.minecraft.client.Minecraft;
 
 /**
@@ -532,6 +533,23 @@ public class XTweakConfigGui extends GuiConfigsBase
         return builder.build();
     }
 
+    /**
+     * 这一行当前是否要显示 —— 两道条件都要满足。
+     *
+     * <ol>
+     *   <li><b>测试项目</b>（{@link TestProjects}）：尚未完成 / 已知有问题的功能，
+     *       只有「调试」页的 {@code showTestProjects} 打开时才出现；</li>
+     *   <li><b>条件可见性</b>（{@link ConfigVisibility}）：「只有某个档位才有意义」的子设置。</li>
+     * </ol>
+     *
+     * <p>两处调用点（列表结构指纹、真正建行）必须走同一个判断，否则指纹会与实际
+     * 行集合不一致 ⇒ 开关切了界面却不变。</p>
+     */
+    private static boolean isRowVisible(IConfigBase config)
+    {
+        return TestProjects.isVisible(config) && ConfigVisibility.isVisible(config);
+    }
+
     /** 按配置树收集每个配置对象的嵌套深度（没展开的分组也会算到，供以后展开时使用）。 */
     private void collectDepths(Iterable<? extends IConfigBase> options, int level)
     {
@@ -578,7 +596,7 @@ public class XTweakConfigGui extends GuiConfigsBase
     {
         for (IConfigBase config : options)
         {
-            if (ConfigVisibility.isVisible(config) == false)
+            if (isRowVisible(config) == false)
             {
                 continue;
             }
@@ -604,7 +622,7 @@ public class XTweakConfigGui extends GuiConfigsBase
         for (IConfigBase config : options)
         {
             // 条件可见性：「掉落物形式」选物理时才显示翻滚相关、选 2D 时才显示平面相关
-            if (ConfigVisibility.isVisible(config) == false)
+            if (isRowVisible(config) == false)
             {
                 continue;
             }

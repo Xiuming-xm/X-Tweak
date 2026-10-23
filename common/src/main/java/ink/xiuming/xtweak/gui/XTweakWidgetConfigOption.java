@@ -13,8 +13,9 @@ import fi.dy.masa.malilib.gui.widgets.WidgetBase;
 import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.malilib.gui.widgets.WidgetConfigOption;
 import ink.xiuming.xtweak.feature.FeatureGuard;
-import ink.xiuming.xtweak.feature.piston.PbConfigButton;
+import ink.xiuming.xtweak.options.ConfigActionButton;
 import ink.xiuming.xtweak.options.ConfigAvailability;
+import ink.xiuming.xtweak.options.ConfigGroup;
 import ink.xiuming.xtweak.options.IConfigWithSettings;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -113,11 +114,19 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
 
         this.controlsDisabled = failed || unavailable;
 
+        // 「纯分组」只画标签 + 折叠箭头，不提供开关。
+        if (config instanceof ConfigGroup group)
+        {
+            this.addGroupRow(x, y, labelWidth, group);
+
+            return;
+        }
+
         // 「按钮 + 可折叠子设置」是自定义配置类型，malilib 没有对应的按值分派
         //（0.27.20 根本没有 ConfigButton），所以这里单独画一行：标签 + 按钮 + 折叠箭头。
-        if (config instanceof PbConfigButton button)
+        if (config instanceof ConfigActionButton button)
         {
-            this.addButtonRow(x, y, labelWidth, configWidth, button);
+            this.addActionRow(x, y, labelWidth, configWidth, button);
 
             return;
         }
@@ -283,6 +292,23 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
     }
 
     /**
+     * 画一行「纯分组」：标签 + 折叠箭头，没有开关。
+     */
+    private void addGroupRow(int x, int y, int labelWidth, ConfigGroup group)
+    {
+        this.addLabel(x, y + 7, labelWidth + RESERVE, 8, -1, group.getConfigGuiDisplayName());
+
+        String comment = group.getComment();
+
+        if (comment != null && comment.isEmpty() == false)
+        {
+            this.addConfigComment(x, y + 5, labelWidth, 12, comment);
+        }
+
+        this.addExpansionButton(x, y, labelWidth, group);
+    }
+
+    /**
      * 画一行「按钮 + 可折叠子设置」。
      *
      * <p>布局刻意与 malilib 原生行保持一致：</p>
@@ -295,7 +321,7 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
      *
      * <p>这样即使这一行是自定义类型，它的左标签、右按钮也仍在同一条基线上，不会和上下行错位。</p>
      */
-    private void addButtonRow(int x, int y, int labelWidth, int configWidth, PbConfigButton button)
+    private void addActionRow(int x, int y, int labelWidth, int configWidth, ConfigActionButton button)
     {
         boolean reserve = isCollapsible(button);
         int space = reserve ? RESERVE : 0;
@@ -312,7 +338,7 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
         int buttonX = x + labelWidth + space + LABEL_GAP;
         int buttonWidth = Math.max(40, configWidth - space - LABEL_GAP);
         ButtonGeneric actionButton = new ButtonGeneric(buttonX, y + 1, buttonWidth, Math.min(ROW_HEIGHT, 20),
-                StringUtils.translate("xtweak.gui.button.setCorner"));
+                StringUtils.translate(button.getButtonLabelKey()));
 
         this.addButton(actionButton, (btn, mouseButton) ->
         {

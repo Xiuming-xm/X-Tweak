@@ -86,16 +86,92 @@ public final class SkipLoadingScreenManager
     // ------------------------------------------------------------------
 
     /**
-     * 资源包加载界面（{@code LoadingOverlay}）是否要跳过淡入淡出。
+     * 资源包加载界面（{@code LoadingOverlay}）是否要跳过<b>淡入动画</b>。
      *
-     * <p>本实现由
-     * {@link PersonalConfig.ForceCloseLoadingScreen#RESOURCE_PACK} 控制，默认 {@code true}
-     * ——因为它只是把原版强制的 0.5s 淡入 + 1s 淡出拿掉，不跳过任何数据加载。</p>
+     * <p><b>2026-10-23 修正</b>：本项现在<b>只</b>去掉原版那 0.5 秒的淡入动画。
+     * 以前它还顺手把 {@code isReadyToFadeOut()} 强制成 true 并立刻 {@code setOverlay(null)}，
+     * 那等于「不管资源重载跑完没跑完就把遮罩摘掉」—— 而遮罩正是加载期间挡输入的东西，
+     * 结果就是「标题界面能点、材质还在加载、点进服务器直接崩」
+     * （用户实测：卡在 1/3 + 进服崩溃，崩在 {@code EntityRenderManager} / {@code ParticleSpriteManager}
+     * 的 null）。现在「加载完成才允许淡出」这个原版判据一律不动。</p>
      */
     public static boolean shouldSkipResourcePackOverlay()
     {
         return XTweakConfigs.Features.FORCE_CLOSE_LOADING_SCREEN.getBooleanValue()
                 && PersonalConfig.ForceCloseLoadingScreen.RESOURCE_PACK.getBooleanValue();
+    }
+
+    /**
+     * 「静默加载条」是否打开（2026-10-23 新增）。
+     *
+     * <p>语义是<b>只是不画，不是没有</b>：遮罩对象照样留在 {@code Minecraft} 里、
+     * 照样吃掉所有输入、后台照样继续加载，只是它<b>画出来的东西全部被我们吞掉</b>——
+     * 于是玩家看到的是「主界面已经出来了」，而不是那个进度条。</p>
+     *
+     * <p><b>为什么不能直接 cancel {@code render}</b>：原版正是<b>在 render 里面</b>
+     * 推进淡出计时并在结束时 {@code setOverlay(null)} 把自己摘掉的。整个 cancel 掉
+     * 会让遮罩永远摘不掉（直接卡死在加载界面）。所以这里只包裹它内部的
+     * <b>绘制调用</b>（{@code GuiGraphics.fill} 与私有的 {@code drawProgressBar}），
+     * 状态机一行都不动。</p>
+     */
+    public static boolean shouldSilenceLoadingBar()
+    {
+        return XTweakConfigs.Features.FORCE_CLOSE_LOADING_SCREEN.getBooleanValue()
+                && PersonalConfig.ForceCloseLoadingScreen.SILENT_BAR.getBooleanValue();
+    }
+
+    // ------------------------------------------------------------------
+    // 「遮罩正在渲染」标志（给 GuiGraphics 出口层兜底用）
+    // ------------------------------------------------------------------
+
+    /**
+     * 标志的时效（毫秒）。
+     *
+     * <p>{@code LoadingOverlay.render} 抛异常时走不到 RETURN，标志就没人复位 ——
+     * 靠这个时效让它自己失效，<b>绝不会把整个游戏界面永久吞掉</b>。</p>
+     */
+    private static final long OVERLAY_RENDER_TTL_MS = 250L;
+
+    /** 0 = 没在渲染遮罩；否则是开始时间。 */
+    private static long overlayRenderStartedAt;
+
+    /** {@code LoadingOverlay.render} 进入时调用（HEAD）。 */
+    public static void beginLoadingOverlayRender()
+    {
+        overlayRenderStartedAt = System.currentTimeMillis();
+    }
+
+    /** {@code LoadingOverlay.render} 返回时调用（RETURN）。 */
+    public static void endLoadingOverlayRender()
+    {
+        overlayRenderStartedAt = 0L;
+    }
+
+    /**
+     * 现在是不是「正在画加载遮罩」。
+     *
+     * <p>为 true 时，{@code GuiGraphics} 的 {@code fill} / {@code blit} 会被整个吞掉
+     * —— 这样不管进度条是原版画的还是别的模组塞进同一个 render 里画的，都不会显示。</p>
+     */
+    public static boolean isSilencingOverlayDraw()
+    {
+        return overlayRenderStartedAt != 0L
+                && System.currentTimeMillis() - overlayRenderStartedAt < OVERLAY_RENDER_TTL_MS
+                && shouldSilenceLoadingBar();
+    }
+
+    /**
+     * <b>「加载时可交互」</b>是否打开（2026-10-23 新增）。
+     *
+     * <p>语义：加载遮罩<b>提前摘掉</b>，主界面立刻可点、可以先进服务器，资源在后台继续重载；
+     * 没加载完的那段时间靠本工程的「常见崩溃拦截」兜底（不渲染、不崩）。
+     * 摘掉后由 {@code ClickableLoading} 接手原版的 {@code onFinish} 收尾，
+     * 否则新资源永远不会生效。</p>
+     */
+    public static boolean shouldDetachLoadingOverlay()
+    {
+        return XTweakConfigs.Features.FORCE_CLOSE_LOADING_SCREEN.getBooleanValue()
+                && PersonalConfig.ForceCloseLoadingScreen.CLICKABLE.getBooleanValue();
     }
 
     /**

@@ -188,6 +188,43 @@ public final class CrashGuard
         return true;
     }
 
+    /**
+     * <b>没有「具体对象」可归因的渲染失败</b>（粒子、贴图集、模型表、渲染器表……）。
+     *
+     * <p>2026-10-23 补充：用户实测过两条不是「某个实体渲染坏了」的崩溃 ——
+     * 资源重载还没跑完时世界就开始渲染：</p>
+     * <ul>
+     *   <li>{@code EntityRenderDispatcher.shouldRender} 里渲染器表还没建好 ⇒ 拿到的渲染器是 null；</li>
+     *   <li>{@code ParticleEngine.createParticle} 里贴图集 {@code sprites} 还是 null。</li>
+     * </ul>
+     *
+     * <p>这类失败<b>没有实体/方块实体可以归因</b>，所以单独给一个「用字符串当去重键」的重载：
+     * 同一个位置只提示一次，之后静默跳过。</p>
+     *
+     * @param where 发生位置（如 "粒子生成"）
+     * @param key   去重键（同一个 key 只提示一次）
+     * @param error 捕获到的异常
+     * @return {@code true} = 拦下（调用方丢弃这一次绘制 / 创建）
+     */
+    public static boolean shouldCatch(String where, String key, Throwable error)
+    {
+        if (error == null || isEnabled() == false || isFatal(error))
+        {
+            return false;
+        }
+
+        ++total;
+
+        String realKey = where + "|" + (key == null ? "?" : key);
+
+        if (notified.putIfAbsent(realKey, new double[] { 0, 0, 0 }) == null)
+        {
+            report(where, key == null ? "未知对象" : key, error);
+        }
+
+        return true;
+    }
+
     /** JVM 级错误 / 线程中断：不可拦。 */
     private static boolean isFatal(Throwable error)
     {
