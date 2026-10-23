@@ -28,5 +28,8 @@ public class XTweakFabric implements ClientModInitializer
 
         // 修复类：OpenGL 错误日志去重（把过滤器挂到 log4j2 root；挂载失败只记一条 WARN）
         ink.xiuming.xtweak.feature.fix.GlErrorLogFilterInstaller.install();
-    }
+    
+        // 多版本移植（阶段 1）：启动时输出本版本的能力表汇总（不可用时给出原因）。
+        ink.xiuming.xtweak.compat.CompatMatrix.logSummary();
+}
 }

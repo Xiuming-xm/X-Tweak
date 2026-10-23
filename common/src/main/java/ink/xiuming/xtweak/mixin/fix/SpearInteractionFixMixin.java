@@ -5,6 +5,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 
+import ink.xiuming.xtweak.compat.MixinTargets;
 import ink.xiuming.xtweak.feature.fix.SpearInteractionFix;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
@@ -38,7 +39,7 @@ public abstract class SpearInteractionFixMixin
     @org.spongepowered.asm.mixin.Unique
     private static boolean loggedActive;
 
-    @WrapMethod(method = "method_76762", remap = false, require = 0)
+    @WrapMethod(method = MixinTargets.SPEAR_PICK_METHOD, remap = false, require = 0)
     private HitResult xtweak$spearInteractionFix(float partialTick, Entity entity, Operation<HitResult> original)
     {
         HitResult hit = original.call(partialTick, entity);
