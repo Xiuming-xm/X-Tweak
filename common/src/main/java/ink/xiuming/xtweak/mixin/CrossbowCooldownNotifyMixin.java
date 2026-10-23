@@ -26,7 +26,7 @@ public abstract class CrossbowCooldownNotifyMixin
     @Inject(method = "handleItemCooldown", at = @At("HEAD"), require = 0)
     private void xtweak$onServerCooldown(ClientboundCooldownPacket packet, CallbackInfo ci)
     {
-        ink.xiuming.xtweak.feature.XtweakLog.once("diag.crossbow.notify", "无冷却弩", "诊断", "服务端冷却包接收 已触发（本会话只打这一条）");
+        CrossbowNoCooldown.diag("服务端冷却包", null);
         if (packet == null)
         {
             return;

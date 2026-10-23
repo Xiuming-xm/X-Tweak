@@ -192,7 +192,47 @@ public final class CameraOffset
             return false;
         }
 
-        double strength = PersonalConfig.CameraOffset.STRENGTH.getDoubleValue();
+        // ① 飞行时直接不叠加：飞行速度大且方向自由，前飞→右偏、后飞→左偏就是它引起的。
+
+         if (entity instanceof net.minecraft.world.entity.player.Player player
+
+                 && player.getAbilities() != null
+
+                 && player.getAbilities().flying)
+
+         {
+
+             reset();
+
+        
+
+             return false;
+
+         }
+
+        
+
+         // ② 静止时直接不叠加：正弦摆动在待机时会变成"视角一抖一抖"，用死区挡掉。
+
+         Vec3 still = entity.getDeltaMovement();
+
+        
+
+         if (still != null && still.horizontalDistanceSqr() < 1.0E-4D && Math.abs(still.y) < 0.01D)
+
+         {
+
+             reset();
+
+        
+
+             return false;
+
+         }
+
+        
+
+         double strength = PersonalConfig.CameraOffset.STRENGTH.getDoubleValue();
         double maxRotation = PersonalConfig.CameraOffset.MAX_ROTATION.getDoubleValue();
         double degreesPerSpeed = PersonalConfig.CameraOffset.DEGREES_PER_SPEED.getDoubleValue();
         double speedCap = PersonalConfig.CameraOffset.SPEED_CAP.getDoubleValue();

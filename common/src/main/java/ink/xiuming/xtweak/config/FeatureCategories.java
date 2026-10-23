@@ -54,6 +54,12 @@ public final class FeatureCategories
          * 原本是各写各的常量（白框 / 蓝框 / 橙框），想改一次得改四处。
          * 收进「通用」后，玩家在一处就能统一调。</p>
          */
+        /**
+         * <b>全部</b>（2026-10-23 新增）—— 把所有一级功能按其它分类的原顺序排在一起，方便搜索；
+         * 它不是真正的分类，不参与 validate() 的归属核对。声明在最前面 ⇒ 页签排第一个。
+         */
+        ALL,
+
         GENERAL,
         /** 轻自动化 —— 在某个时刻自动替玩家完成一次操作。 */
         AUTO,
@@ -166,6 +172,8 @@ public final class FeatureCategories
         ));
 
         map.put(Category.DISPLAY, ImmutableList.of(
+                // 相机微偏移：按移动速度给相机加视角旋转/位置偏移（只影响观感）
+                "cameraOffset",
                 "entityEyeLine",
                 "nightVisionFade",
                 "centeredCrosshair",
@@ -235,7 +243,6 @@ public final class FeatureCategories
                 "noFallDamage",
                 "localFlight",
                 "unlockedCamera",
-                "cameraOffset",
                 "forceCrit",
                 // 阈值挖掘：客户端进度到阈值就提前发 STOP（原版要挖满 100%）。
                 // 这是改写「挖掘完成判定」的独立能力，不替玩家做任何决策，所以归「特殊」。
@@ -289,7 +296,42 @@ public final class FeatureCategories
                 "irisDebugPipelineFix"
         ));
 
-        return map;
+        // 「全部」：按分类枚举顺序拼接（排除自身），顺序 = 其它分类的原顺序。
+
+         java.util.List<String> allIds = new java.util.ArrayList<>();
+
+
+         for (Category category : Category.values())
+
+         {
+
+             if (category == Category.ALL)
+
+             {
+
+                 continue;
+
+             }
+
+
+             ImmutableList<String> ids = map.get(category);
+
+
+             if (ids != null)
+
+             {
+
+                 allIds.addAll(ids);
+
+             }
+
+         }
+
+
+         map.put(Category.ALL, ImmutableList.copyOf(allIds));
+
+
+         return map;
     }
 
     /** 某个分类下的配置 id（只读）。 */
@@ -357,8 +399,14 @@ public final class FeatureCategories
         List<String> unknown = new ArrayList<>();
 
         for (Category category : allCategories())
-        {
-            for (String id : idsOf(category))
+{
+// 「全部」是聚合页，条目与其它分类重复，跳过归属/重复核对。
+if (category == Category.ALL)
+{
+    continue;
+}
+
+for (String id : idsOf(category))
             {
                 seen.merge(id, 1, Integer::sum);
 

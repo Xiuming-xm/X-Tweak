@@ -2383,7 +2383,7 @@ public class PersonalConfig
 
             /** 回补下落：下沉后用原版飞行逻辑慢慢爬回。 */
             public static final ConfigBoolean ANTI_CHEAT_RESTORE = new ConfigBoolean(
-                    "localFlightAntiCheatRestore", false,
+                    "localFlightAntiCheatRestore", true,
                     "回补下落 —— 下沉后在下一个间隔内慢慢爬回原高度[会有轻微上下浮动；默认关]")
                     .apply("xtweak.config");
             public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(

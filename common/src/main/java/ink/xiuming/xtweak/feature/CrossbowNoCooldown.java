@@ -56,6 +56,46 @@ public final class CrossbowNoCooldown
     {
     }
 
+
+    /** 已经提示过的诊断键（每个只提示一次）。 */
+    private static final java.util.Set<String> DIAG_SHOWN = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * <b>可见诊断</b>：把一次拦截尝试写进<b>聊天栏</b>（只写一次/键）。
+     *
+     * <p>为什么不用日志：实机会话里 {@code XtweakLog.info} 受日志级别开关影响
+     * （{@code logLevel} 关掉时 INFO 全丢），排查"到底有没有命中"时不可靠。
+     * 聊天栏提示<b>肉眼可见、且会留在历史里</b>，一次测试就能定位。</p>
+     */
+    public static void diag(String where, ItemStack stack)
+    {
+        try
+        {
+            if (DIAG_SHOWN.add(where) == false)
+            {
+                return;
+            }
+
+            Minecraft minecraft = Minecraft.getInstance();
+
+            if (minecraft == null || minecraft.player == null)
+            {
+                return;
+            }
+
+            String item = stack == null || stack.isEmpty() ? "<空>" : stack.getItem().toString();
+            boolean crossbow = stack != null && stack.isEmpty() == false
+                    && stack.getItem() instanceof net.minecraft.world.item.CrossbowItem;
+
+            minecraft.player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                    "[X-Tweak·诊断] " + where + " | 物品=" + item + " | 判定弩=" + crossbow
+                            + " | 开关=" + isEnabled()), false);
+        }
+        catch (Throwable ignored)
+        {
+            // 诊断本身绝不影响游戏。
+        }
+    }
     /** 总开关（一级开关 {@code crossbowNoCooldown}，特殊类）。 */
     public static boolean isEnabled()
     {
