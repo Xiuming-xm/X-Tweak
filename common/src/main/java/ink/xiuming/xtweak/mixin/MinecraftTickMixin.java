@@ -117,7 +117,9 @@ public abstract class MinecraftTickMixin
             // 中断滑翔的窗口太长，用户实测<b>减速非常严重</b>。
             // 新版在同一个 tick 内换回并重发 START_FALL_FLYING，并把速度写回去。
             ElytraFastDurability.onClientTick(
+                    PersonalConfig.ElytraDurability.AUTO_SWITCH.getBooleanValue(),
                     PersonalConfig.ElytraDurability.SWAP_TICKS.getIntegerValue(),
+                    true,
                     PersonalConfig.ElytraDurability.PRESERVE_SPEED.getBooleanValue());
 
             // 状态机在此模式下不接管。
