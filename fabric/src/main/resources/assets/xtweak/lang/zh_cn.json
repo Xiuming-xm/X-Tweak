@@ -1417,5 +1417,11 @@
   "xtweak.config.comment.exampleRequirementAllVersions": "打开后不再检查版本要求[演示用；默认关]",
   "xtweak.config.name.exampleRequirementFakeMod": "伪模组存在",
   "xtweak.config.prettyName.exampleRequirementFakeMod": "伪模组存在",
-  "xtweak.config.comment.exampleRequirementFakeMod": "打开后假装 X-Test1 已安装[演示用；默认关]"
+  "xtweak.config.comment.exampleRequirementFakeMod": "打开后假装 X-Test1 已安装[演示用；默认关]",
+  "xtweak.config.name.crossbowNoCooldown": "连发弩",
+  "xtweak.config.prettyName.crossbowNoCooldown": "连发弩",
+  "xtweak.config.comment.crossbowNoCooldown": "长按右键连续发射，松开后自动补好一发[只对弩生效、纯客户端；默认关]",
+  "xtweak.config.name.crossbowAutoFire": "自动发射",
+  "xtweak.config.prettyName.crossbowAutoFire": "自动发射",
+  "xtweak.config.comment.crossbowAutoFire": "长按右键连续发射，无需反复点击[默认开]"
 }

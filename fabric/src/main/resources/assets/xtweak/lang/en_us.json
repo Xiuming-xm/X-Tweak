@@ -1417,5 +1417,11 @@
   "xtweak.config.comment.exampleRequirementAllVersions": "Waives the version requirement [demo only; off by default]",
   "xtweak.config.name.exampleRequirementFakeMod": "Pretend Mod Present",
   "xtweak.config.prettyName.exampleRequirementFakeMod": "Pretend Mod Present",
-  "xtweak.config.comment.exampleRequirementFakeMod": "Pretends X-Test1 is installed [demo only; off by default]"
+  "xtweak.config.comment.exampleRequirementFakeMod": "Pretends X-Test1 is installed [demo only; off by default]",
+  "xtweak.config.name.crossbowNoCooldown": "Repeater Crossbow",
+  "xtweak.config.prettyName.crossbowNoCooldown": "Repeater Crossbow",
+  "xtweak.config.comment.crossbowNoCooldown": "Hold right-click to fire continuously; one bolt is reloaded after releasing [crossbow only, client-side; off by default]",
+  "xtweak.config.name.crossbowAutoFire": "Auto Fire",
+  "xtweak.config.prettyName.crossbowAutoFire": "Auto Fire",
+  "xtweak.config.comment.crossbowAutoFire": "Hold right-click to fire continuously without repeated clicks [on by default]"
 }

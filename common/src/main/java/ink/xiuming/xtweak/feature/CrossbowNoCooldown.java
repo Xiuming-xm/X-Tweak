@@ -150,8 +150,7 @@ public final class CrossbowNoCooldown
      */
     public static void preloadHeldCrossbow(Minecraft minecraft)
     {
-        if (isEnabled() == false
-                || PersonalConfig.CrossbowNoCooldown.INSTANT_RELOAD.getBooleanValue() == false)
+        if (isEnabled() == false)
         {
             return;
         }
@@ -268,7 +267,7 @@ public final class CrossbowNoCooldown
      */
     public static boolean shouldForceCharge()
     {
-        return isEnabled() && PersonalConfig.CrossbowNoCooldown.INSTANT_RELOAD.getBooleanValue();
+        return isEnabled();
     }
     /** 总开关（一级开关 {@code crossbowNoCooldown}，特殊类）。 */
     public static boolean isEnabled()
@@ -317,7 +316,6 @@ public final class CrossbowNoCooldown
     public static boolean shouldInstantReload(ItemStack stack)
     {
         return isEnabled()
-                && PersonalConfig.CrossbowNoCooldown.INSTANT_RELOAD.getBooleanValue()
                 && stack != null
                 && stack.isEmpty() == false
                 && stack.getItem() instanceof net.minecraft.world.item.CrossbowItem;
@@ -326,11 +324,8 @@ public final class CrossbowNoCooldown
     /** 提前松手的子项：这一帧要不要把"未完成"当成"已完成"。 */
     public static boolean shouldTreatAsCharged(LivingEntity entity, int remainingTicks)
     {
-        return isEnabled()
-                && PersonalConfig.CrossbowNoCooldown.QUICK_CHARGE_EARLY_RELEASE.getBooleanValue()
-                && entity instanceof Player
-                && remainingTicks >= 0
-                && remainingTicks <= 2;
+        // 「提前松手视为充满」已内置到瞬间装填，这里不再单独生效。
+        return false;
     }
 
     /**
@@ -341,8 +336,8 @@ public final class CrossbowNoCooldown
      */
     public static void onServerCooldown(Identifier itemId, int duration)
     {
-        if (isEnabled() == false
-                || PersonalConfig.CrossbowNoCooldown.SHOW_SERVER_COOLDOWN.getBooleanValue() == false)
+        // 「服务端冷却显示」子项已移除：静默记录即可（不再占用动作栏）。
+        if (isEnabled() == false)
         {
             return;
         }

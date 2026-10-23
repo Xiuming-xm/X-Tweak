@@ -2541,8 +2541,7 @@ public class XTweakConfigs
         public static final ConfigBooleanWithSettings CROSSBOW_NO_COOLDOWN = new ConfigBooleanWithSettings(
                 "crossbowNoCooldown", false,
                 PersonalConfig.CrossbowNoCooldown.OPTIONS,
-                "无冷却弩 —— 装填后不再进入使用冷却（MC-299193），并可选把提前松手视为已装填（MC-306408）"
-                        + "[只对弩生效、纯客户端；服务端仍可能拒绝，子项可显示服务端冷却；默认关]")
+                "连发弩 —— 长按右键连续发射，松开后自动补好一发[只对弩生效、纯客户端；默认关]")
                 .apply(PREFIX);
 
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(

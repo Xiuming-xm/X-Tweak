@@ -4425,46 +4425,25 @@ public class PersonalConfig
      * <p>两半互补：{@link #CLEAR_QUEUED} 防"开背包时起手"，{@link #RELEASE_USING} 断"已经起手"。</p>
      */
     /**
-     * <b>「无冷却弩」的子设置</b>（2026-10-23 新增）。
+     * <b>「连发弩」的子设置</b>（只有一个子项）。
      *
-     * <p>{@link #QUICK_CHARGE_EARLY_RELEASE} 对应 MC-306408（提前松手视为充满）；
-     * {@link #SHOW_SERVER_COOLDOWN} 是"服务端到底认不认"的唯一指示器。</p>
+     * <p>行为已固定为「点一次拉弩 → 之后长按无限连发」，所以「瞬间装填 / 提前松手 / 服务端冷却显示」
+     * 都不再作为开关暴露（它们的效果直接内置）。</p>
      */
     public static class CrossbowNoCooldown
     {
         /**
-         * <b>自动发射</b>（2026-10-23 新增，用户口径）—— 装满就自动射出去，不用再按右键。
+         * <b>自动发射</b> —— 按住右键就连续发射，不用反复点击。
          *
-         * <p>实现：每 tick 检查主/副手的弩是否已充满（{@code CrossbowItem.isCharged}），
-         * 充满就调一次原版的"使用物品"（{@code gameMode.useItem}）—— 这是弩真正开火的入口，
-         * 服务端照常校验，比伪造包干净。</p>
+         * <p>实现：按住右键且弩已装填时调原版 {@code gameMode.useItem}（会发
+         * {@code ServerboundUseItemPacket}，服务端正常结算）；射完立刻重新装填。</p>
          */
         public static final ConfigBoolean AUTO_FIRE = new ConfigBoolean(
-                "crossbowAutoFire", false,
-                "自动发射 —— 装填满后自动射出[配合瞬间装填可连续射击；默认关]")
-                .apply("xtweak.config");
-        /** MC-306408：剩余 ≤ 2 tick 时松手也算完成装填。 */
-                /**
-         * <b>瞬间装填（连发）</b>（用户口径）—— <b>第一次仍按原版速度装填</b>，
-         * 之后每次装填瞬间完成 ⇒ 连续发射（包 {@code CrossbowItem.getUseDuration}）。
-         */
-        public static final ConfigBoolean INSTANT_RELOAD = new ConfigBoolean(
-                "crossbowInstantReload", true,
-                "瞬间装填 —— 第一发按原版速度装填，之后每次装填瞬间完成（连发）[默认开，配合主开关使用]")
-                .apply("xtweak.config");
-        public static final ConfigBoolean QUICK_CHARGE_EARLY_RELEASE = new ConfigBoolean(
-                "crossbowQuickChargeEarlyRelease", false,
-                "提前松手视为充满 —— 剩余 2 tick 内松手也算完成装填（MC-306408）[默认关]")
+                "crossbowAutoFire", true,
+                "自动发射 —— 长按右键连续发射，无需反复点击[默认开]")
                 .apply("xtweak.config");
 
-        /** 显示服务端下发的冷却（验证免冷却是否被服务端接受）。 */
-        public static final ConfigBoolean SHOW_SERVER_COOLDOWN = new ConfigBoolean(
-                "crossbowShowServerCooldown", true,
-                "显示服务端冷却 —— 服务端仍记账时在动作栏提示「[服务端冷却] …」"
-                        + "[这是判断免冷却是否被服务端接受的唯一依据；默认开]").apply("xtweak.config");
-
-        public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
-                INSTANT_RELOAD, AUTO_FIRE, QUICK_CHARGE_EARLY_RELEASE, SHOW_SERVER_COOLDOWN);
+        public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(AUTO_FIRE);
     }
     public static class GuiUseFix
     {
