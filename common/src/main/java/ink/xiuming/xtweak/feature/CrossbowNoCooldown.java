@@ -212,8 +212,9 @@ public final class CrossbowNoCooldown
 
             try
             {
-                ink.xiuming.xtweak.mixin.CrossbowShootInvoker.xtweak$performShooting(
-                        player, heldHand, heldStack);
+                // CrossbowItem 是类，用 (Object) 中转后强转到 mixin 接口。
+                ((ink.xiuming.xtweak.mixin.CrossbowShootInvoker) (Object) heldStack.getItem())
+                        .xtweak$shoot(player.level(), player, heldHand, heldStack, 1.0F, 0.0F, null);
             }
             catch (Throwable ignored)
             {

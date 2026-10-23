@@ -7,52 +7,32 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 
 /**
  * <b>访问 {@code CrossbowItem.performShooting(...)}</b>（intermediary {@code method_7777}）。
  *
- * <p>{@code CrossbowItem.use} 在"已装填"时调用的就是它（javap 实测偏移 46），
- * 也就是<b>真正开火</b>的那一步。我们直接调它，就不必经过 {@code use} ——
- * 从而避免"按住右键时原版先射一发、再进入装填流程"的时序问题。</p>
+ * <h2>为什么用「类 mixin + abstract 实例方法」</h2>
  *
- * <p>签名（javap）：{@code (Level, LivingEntity, InteractionHand, ItemStack, float, float, LivingEntity)}。
- * 这里用默认值调用（power 取 1.0，其余交给原版）。</p>
+ * <p>{@code CrossbowItem} 是<b>类</b>不是接口，所以 {@code @Mixin} 不能写成 {@code interface}
+ * （实机报过错：{@code @Mixin target type mismatch: net.minecraft.class_1764 is not an interface}）。
+ * 正确写法是 {@code public abstract class}，把 {@code @Invoker} 声明成
+ * {@code abstract} 实例方法，通过 {@code (CrossbowShootInvoker) (Object) crossbowItem} 调用。</p>
+ *
+ * <p>javap 实测 {@code CrossbowItem.use} 在"已装填"时调的就是它（偏移 46），
+ * 也就是真正开火的那一步。直接调用它就能绕开 {@code use}，
+ * 避免"按住右键时原版先射一发、再进入装填流程"。</p>
  */
 @Mixin(CrossbowItem.class)
-public interface CrossbowShootInvoker
+public abstract class CrossbowShootInvoker
 {
     /**
-     * 用原版方式发射已装填的弩。
+     * 原版 {@code performShooting}。
      *
-     * <p>{@code performShooting} 是 <b>protected</b>（非静态），所以这里用实例方法调用；
-     * 通过 {@code CrossbowItem} 的某个实例拿不到（它是物品单例，但仍需 entity/level），
-     * 因此改为直接调静态包装 —— 见 {@link #xtweak$performShooting}。</p>
+     * <p>javap 签名：{@code (Level, LivingEntity, InteractionHand, ItemStack, float, float, LivingEntity)}
+     * —— 后两个 float 是 power / uncertainty，最后一个 LivingEntity 是 target。</p>
      */
     @Invoker(value = "method_7777", remap = false)
-    void xtweak$shoot(net.minecraft.world.level.Level level, LivingEntity shooter,
-            InteractionHand hand, ItemStack stack, float power, float uncertainty,
-            LivingEntity target);
-
-    /**
-     * 便捷入口：从玩家所在世界取 Level 后调用原版 {@code performShooting}。
-     *
-     * <p>只处理主手/副手，power 用 1.0（满蓄力），不指定目标。</p>
-     */
-    static void xtweak$performShooting(net.minecraft.client.player.LocalPlayer player,
-            InteractionHand hand, ItemStack stack)
-    {
-        if (player == null || player.level() == null || stack == null || stack.isEmpty())
-        {
-            return;
-        }
-
-        net.minecraft.world.item.Item item = stack.getItem();
-
-        if (item instanceof CrossbowItem crossbow)
-        {
-            // 通过 invoker 接口调用实例方法（CrossbowItem 是单例物品，可直接强转）。
-            ((CrossbowShootInvoker) crossbow).xtweak$shoot(player.level(), player, hand, stack,
-                    1.0F, 0.0F, null);
-        }
-    }
+    public abstract void xtweak$shoot(Level level, LivingEntity shooter, InteractionHand hand,
+            ItemStack stack, float power, float uncertainty, LivingEntity target);
 }
