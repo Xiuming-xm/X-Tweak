@@ -194,14 +194,50 @@ public final class CameraOffset
     // ── 通用参数（对应 ConfigData.General）────────────────────────────
 
     private static final double CONTEXT_TRANSITION_SMOOTHING = 0.1D;
+    // ---- 以下四项改为「读配置 × 参考实现的基准值」（2026-10-23 重做配置）----
+    //
+    // 参考实现把这几项放在 ConfigData.General 里；本工程对应到
+    // PersonalConfig.CameraOffset 的 TURN / SWAY / PITCH / ROLL 四项，
+    // 再乘一个总强度 STRENGTH。数值都乘在参考实现的基准值上，
+    // 所以「配置 = 1.0」时行为与参考实现一致。
+
+    /** 总强度（用户可调，默认 0.6）。 */
+    private static double strength()
+    {
+        return ink.xiuming.xtweak.config.PersonalConfig.CameraOffset.STRENGTH.getDoubleValue();
+    }
+
+    /** 转头翻滚倍率（默认 0.7）。 */
+    private static double turnFactor()
+    {
+        return ink.xiuming.xtweak.config.PersonalConfig.CameraOffset.TURN.getDoubleValue() * strength();
+    }
+
+    /** 闲置摇动倍率（默认 0.3）。 */
+    private static double swayFactor()
+    {
+        return ink.xiuming.xtweak.config.PersonalConfig.CameraOffset.SWAY.getDoubleValue() * strength();
+    }
+
     private static final double TURNING_ROLL_ACCUMULATION = 1.0D;
-    private static final double TURNING_ROLL_INTENSITY = 1.25D;
     private static final double TURNING_ROLL_SMOOTHING = 1.0D;
     private static final double CAMERA_SWAY_INTENSITY = 0.60D;
     private static final double CAMERA_SWAY_FREQUENCY = 0.16D;
     private static final double CAMERA_SWAY_FADE_IN_DELAY = 0.15D;
     private static final double CAMERA_SWAY_FADE_IN_LENGTH = 5.0D;
     private static final double CAMERA_SWAY_FADE_OUT_LENGTH = 0.75D;
+
+    /** 速度俯仰倍率（默认 0.5）。 */
+    private static double pitchFactor()
+    {
+        return ink.xiuming.xtweak.config.PersonalConfig.CameraOffset.PITCH.getDoubleValue() * strength();
+    }
+
+    /** 侧移翻滚倍率（默认 0.5）。 */
+    private static double rollFactor()
+    {
+        return ink.xiuming.xtweak.config.PersonalConfig.CameraOffset.ROLL.getDoubleValue() * strength();
+    }
 
     private static final double BASE_VERTICAL_PITCH_SMOOTHING = 0.00004D;
     private static final double VERTICAL_PITCH_THRESHOLD = 0.4D;
@@ -450,7 +486,9 @@ public final class CameraOffset
 
     private static void cameraSmoothingOffset(double yawNow, double pitchNow)
     {
-        double cameraSmoothingValue = Math.max(0.0D, ctxCfg.cameraSmoothing);
+        // 视角平滑：配置值覆盖上下文默认值（0 = 关闭，推荐）
+        double configured = ink.xiuming.xtweak.config.PersonalConfig.CameraOffset.SMOOTHING.getDoubleValue();
+        double cameraSmoothingValue = Math.max(0.0D, configured > 0.0D ? configured : ctxCfg.cameraSmoothing);
 
         if (msInit == false)
         {
@@ -510,7 +548,7 @@ public final class CameraOffset
         double fadeStep = fadeLength > 0.0D ? deltaTime / fadeLength : 1.0D;
         cameraSwayFactor = stepTowards(cameraSwayFactor, cameraSwayFactorTarget, fadeStep);
 
-        double scaled = CAMERA_SWAY_INTENSITY * Math.pow(cameraSwayFactor, CAMERASWAY_FADING_SMOOTHNESS);
+        double scaled = CAMERA_SWAY_INTENSITY * swayFactor() * Math.pow(cameraSwayFactor, CAMERASWAY_FADING_SMOOTHNESS);
 
         addRot(SimplexNoise.noise(noiseX, 420.0F) * scaled,
                 SimplexNoise.noise(noiseX, 1337.0F) * scaled,
@@ -523,7 +561,7 @@ public final class CameraOffset
         double multiplier = ctxCfg.verticalVelocityPitchFactor;
         double smoothing = BASE_VERTICAL_PITCH_SMOOTHING * ctxCfg.verticalVelocitySmoothingFactor;
 
-        double target = velY * multiplier;
+        double target = velY * multiplier * pitchFactor();
 
         // 阈值：避免史莱姆方块落地的抖动
         if (Math.abs(target) < VERTICAL_PITCH_THRESHOLD)
@@ -542,7 +580,7 @@ public final class CameraOffset
         double multiplier = ctxCfg.forwardVelocityPitchFactor;
         double smoothing = BASE_FORWARD_PITCH_SMOOTHING * ctxCfg.horizontalVelocitySmoothingFactor;
 
-        double target = forwardRelativeVelocity(velX, velY, velZ, cameraYaw).z * multiplier;
+        double target = forwardRelativeVelocity(velX, velY, velZ, cameraYaw).z * multiplier * pitchFactor();
         double current = damp(prevForwardVelocityPitchOffset, target, smoothing, deltaTime);
         addRot(current, 0.0D, 0.0D);
         prevForwardVelocityPitchOffset = current;
@@ -553,7 +591,7 @@ public final class CameraOffset
         double multiplier = ctxCfg.strafingRollFactor;
         double smoothing = BASE_STRAFING_ROLL_SMOOTHING * ctxCfg.horizontalVelocitySmoothingFactor;
 
-        double target = -forwardRelativeVelocity(velX, velY, velZ, cameraYaw).x * multiplier;
+        double target = -forwardRelativeVelocity(velX, velY, velZ, cameraYaw).x * multiplier * rollFactor();
         double current = damp(prevStrafingRollOffset, target, smoothing, deltaTime);
         addRot(0.0D, 0.0D, current);
         prevStrafingRollOffset = current;
@@ -562,7 +600,7 @@ public final class CameraOffset
     private static void turningRollOffset(double cameraYaw, int perspective)
     {
         double decaySmoothing = BASE_TURNING_ROLL_SMOOTHING * TURNING_ROLL_SMOOTHING;
-        double intensity = BASE_TURNING_ROLL_INTENSITY * TURNING_ROLL_INTENSITY;
+        double intensity = BASE_TURNING_ROLL_INTENSITY * 1.25D * turnFactor();
         double accumulation = BASE_TURNING_ROLL_ACCUMULATION * TURNING_ROLL_ACCUMULATION;
         double yawDelta = prevCameraEulerRot.y - cameraYaw;
 

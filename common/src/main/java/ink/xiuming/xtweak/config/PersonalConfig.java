@@ -3872,48 +3872,68 @@ public class PersonalConfig
     public static class CameraOffset
     {
         /**
-         * 强度倍率（默认 <b>1.0</b>，范围 <b>0.0~3.0</b>）。
+         * <b>总强度</b>（默认 <b>0.6</b>，范围 <b>0.0~2.0</b>）。
          *
-         * <p>乘在「速度系数」之上，0 等于完全关闭效果（但保留其它设置与开关状态）。</p>
+         * <p>乘在四个分量（俯仰 / 翻滚 / 转头 / 摇动）之上。
+         * 默认 0.6 比参考实现的原值（1.0）低 —— 用户实测「默认强度过高」。</p>
          */
         public static final ConfigDouble STRENGTH = new ConfigDouble(
-                "cameraOffsetStrength", 1.0D, 0.0D, 3.0D,
-                "强度 —— 总倍率，0 等于没有偏移，默认 1.0[范围 0~3]")
+                "cameraOffsetStrength", 0.6D, 0.0D, 2.0D,
+                "总强度 —— 所有偏移分量的总倍率，0 等于没有效果，默认 0.6[范围 0~2]")
                 .apply("xtweak.config");
 
         /**
-         * 最大旋转偏移（度，默认 <b>2.5</b>，范围 <b>0.0~15.0</b>）。
+         * <b>速度俯仰强度</b>（默认 <b>0.5</b>，范围 <b>0.0~3.0</b>）。
          *
-         * <p>俯仰与翻滚各自的硬上限：不管速度多快、转向多急，角度都不会超过它。
-         * 2~3 度是「看得出惯性但不晕」的区间；调到 0 等于关掉旋转偏移（只剩位置偏移那一点）。</p>
+         * <p>对应 CameraOverhaul 的 {@code forwardVelocityPitchFactor} 倍率：
+         * 走动 / 疾跑时，视线随前进速度轻微下压。</p>
          */
-        public static final ConfigDouble MAX_ROTATION = new ConfigDouble(
-                "cameraOffsetMaxRotation", 2.5D, 0.0D, 15.0D,
-                "最大旋转偏移[度] —— 俯仰与翻滚都不超过这个角度，超过后不再随速度变大，默认 2.5[范围 0~15]")
+        public static final ConfigDouble PITCH = new ConfigDouble(
+                "cameraOffsetPitch", 0.5D, 0.0D, 3.0D,
+                "速度俯仰 —— 前进时视线轻微下压的强度，默认 0.5[范围 0~3]")
                 .apply("xtweak.config");
 
         /**
-         * 速度系数（度 per 1 格/刻，默认 <b>7.0</b>，范围 <b>0.0~30.0</b>）。
+         * <b>侧移翻滚强度</b>（默认 <b>0.5</b>，范围 <b>0.0~3.0</b>）。
          *
-         * <p>{@code forwardVelocityPitchFactor} 默认就是 7.0 度/(格/刻)：
-         * 疾跑 0.3 格/刻 ⇒ 约 2.1 度俯仰，正是「看得见」的量级。
-         * 翻滚用的系数是它的 1.4 倍（本功能 strafingRollFactor 10.0）。</p>
+         * <p>对应 {@code strafingRollFactor}：左右平移时画面轻微侧倾。</p>
          */
-        public static final ConfigDouble DEGREES_PER_SPEED = new ConfigDouble(
-                "cameraOffsetDegreesPerSpeed", 7.0D, 0.0D, 30.0D,
-                "速度系数 —— 每 1 格/刻的速度换算成多少度旋转（俯仰用它、翻滚乘 1.4），默认 7[范围 0~30]")
+        public static final ConfigDouble ROLL = new ConfigDouble(
+                "cameraOffsetRoll", 0.5D, 0.0D, 3.0D,
+                "侧移翻滚 —— 左右平移时画面侧倾的强度，默认 0.5[范围 0~3]")
                 .apply("xtweak.config");
 
         /**
-         * 速度上限（格/ tick，默认 <b>0.35</b>，范围 <b>0.05~2.0</b>）。
+         * <b>转头翻滚强度</b>（默认 <b>0.7</b>，范围 <b>0.0~3.0</b>）。
          *
-         * <p><b>高速收敛的关键</b>：参与计算的速度先钳到这个值。0.35 约等于 7 m/s，
-         * 走路（0.21）/ 疾跑（0.28）都碰不到，只有鞘翅高速飞行才会被钳住 ——
-         * 于是鞘翅的速度再快，角度也只是停在最大值，不会再被线性放大。</p>
+         * <p>对应 {@code turningRollIntensity}：快速转头时画面沿视线轴轻微侧转，
+         * 松手后自动回正（easeInOutCubic 整形）。</p>
          */
-        public static final ConfigDouble SPEED_CAP = new ConfigDouble(
-                "cameraOffsetSpeedCap", 0.35D, 0.05D, 2.0D,
-                "速度上限[格/刻] —— 参与计算的速度先钳到这里，超过后偏移不再变大，默认 0.35")
+        public static final ConfigDouble TURN = new ConfigDouble(
+                "cameraOffsetTurn", 0.7D, 0.0D, 3.0D,
+                "转头翻滚 —— 快速转头时画面侧转的强度，松手后自动回正，默认 0.7[范围 0~3]")
+                .apply("xtweak.config");
+
+        /**
+         * <b>闲置摇动强度</b>（默认 <b>0.3</b>，范围 <b>0.0~3.0</b>）。
+         *
+         * <p>对应 {@code cameraSwayIntensity}：站着不动时极轻微的呼吸式晃动。
+         * 一有动作（移动 / 转头 / 交互）就会淡出。</p>
+         */
+        public static final ConfigDouble SWAY = new ConfigDouble(
+                "cameraOffsetSway", 0.3D, 0.0D, 3.0D,
+                "闲置摇动 —— 站着不动时极轻微的呼吸式晃动，一有动作就淡出，默认 0.3[范围 0~3]")
+                .apply("xtweak.config");
+
+        /**
+         * <b>视角平滑</b>（默认 <b>0.0</b> 即关闭，范围 <b>0.0~3.0</b>）。
+         *
+         * <p>对应 {@code cameraSmoothing}：给鼠标视角加惯性拖尾。
+         * 0 = 完全跟随鼠标（推荐），越大越"甩"。</p>
+         */
+        public static final ConfigDouble SMOOTHING = new ConfigDouble(
+                "cameraOffsetSmoothing", 0.0D, 0.0D, 3.0D,
+                "视角平滑 —— 鼠标视角的惯性拖尾，0 = 完全跟随（推荐），越大越拖，默认 0[范围 0~3]")
                 .apply("xtweak.config");
 
         /** 是否在第一人称生效（默认<b>开</b>）。 */
@@ -3922,14 +3942,14 @@ public class PersonalConfig
                 "第一人称生效 —— 关掉后第一人称视角完全按原版，默认开")
                 .apply("xtweak.config");
 
-        /** 是否在第三人称生效（默认<b>开</b>）。 */
+        /** 是否在第三人称生效（默认<b>关</b>）。 */
         public static final ConfigBoolean THIRD_PERSON = new ConfigBoolean(
                 "cameraOffsetThirdPerson", false,
-                "第三人称生效 —— 关掉后第三人称视角完全按原版，默认开")
+                "第三人称生效 —— 打开后第三人称也应用同一套偏移，默认关")
                 .apply("xtweak.config");
 
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
-                STRENGTH, MAX_ROTATION, DEGREES_PER_SPEED, SPEED_CAP, FIRST_PERSON, THIRD_PERSON);
+                STRENGTH, PITCH, ROLL, TURN, SWAY, SMOOTHING, FIRST_PERSON, THIRD_PERSON);
     }
 
     /**

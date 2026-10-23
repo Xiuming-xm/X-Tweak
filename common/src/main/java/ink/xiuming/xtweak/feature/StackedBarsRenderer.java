@@ -836,15 +836,21 @@ public final class StackedBarsRenderer
             }
         }
 
-        // ---- 4) 饥饿条 + 5) 氧气泡：<b>完全是原版坐标</b>（见 foodY / airY 的注释）
-        // 它们在右半屏，与左半屏堆叠出来的血量 / 护甲行横向不重叠，
-        // 所以本功能不该把它们往上推 —— 上一版推了，就是「整个状态栏跟着上移」的来源。
+        // ---- 4) 饥饿条 + 5) 氧气泡：位置完全由我们控制（见 foodY / airY / vehicleBarY）----
         if (vehicleHearts == 0)
         {
             gui.xtweak$invokeRenderFood(guiGraphics, player, foodY(guiHeight), rightX);
         }
 
-        gui.xtweak$invokeRenderAirBubbles(guiGraphics, player, vehicleHearts,
+        // ⚠️ 关键：第 3 个参数必须传 <b>0</b>，不能传 vehicleHearts。
+        //
+        // 原版 renderAirBubbles 内部会按 vehicleHearts 再算一次上移量
+        // （javap：{@code ceil(vehicleHearts/10)-1} 行 × 10 像素），而我们已经用
+        // airY(...) 手动把氧气放在「饥饿上一行」。两处一起算 ⇒ 氧气被额外顶上去，
+        // 正好撞到载具血条那一行 —— 这就是用户看到的「氧气与载具血条重叠」。
+        //
+        // 传 0 之后：内部上移量恒为 0，气泡 y 完全等于我们给的 airY(...)。
+        gui.xtweak$invokeRenderAirBubbles(guiGraphics, player, 0,
                 airY(guiHeight, vehicleHearts), rightX);
     }
 
