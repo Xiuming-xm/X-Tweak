@@ -205,6 +205,8 @@ public final class FeatureCategories
                 "skipPackCompatCheck",
                 // 常见崩溃拦截：渲染失败时跳过该对象，游戏继续（不影响世界逻辑）
                 "crashGuard",
+                // GUI持续使用修复：开背包/暂停不再残留物品使用状态（MC-306119/306147）
+                "guiUseFix",
                 // 近距离实体优先交互：贴脸时优先点实体而不是背后的方块
                 "spearInteractionFix",
                 // 双击无法放回修复：修 MC-306262（双击收集同类物品后短时间内无法放回）

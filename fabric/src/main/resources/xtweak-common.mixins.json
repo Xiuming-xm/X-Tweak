@@ -32,6 +32,8 @@
     "PlayerAttackSprintMixin",
     "SpearDashSprintMixin",
     "EntityScaleGuardMixin",
+    "fix.GuiUseFixMixin",
+    "fix.KeyMappingClickCountAccessor",
     "PlayerUpdateSwimmingMixin",
     "GuiButtonStuckFixMixin",
     "PackCompatSkipMixin",

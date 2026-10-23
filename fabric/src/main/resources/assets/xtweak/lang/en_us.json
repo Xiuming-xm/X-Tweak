@@ -1357,5 +1357,14 @@
   "xtweak.config.comment.entityScaleGuard": "Skips rendering entities with absurdly large size, preventing servers from remotely crashing the client via huge Size/scale values (MC-305468) [render only, collision untouched; off by default]",
   "xtweak.config.name.entityScaleGuardLimit": "Size Limit",
   "xtweak.config.prettyName.entityScaleGuardLimit": "Size Limit",
-  "xtweak.config.comment.entityScaleGuardLimit": "Skip rendering when any side of the entity bounding box exceeds this many blocks [default 64, lower is stricter]"
+  "xtweak.config.comment.entityScaleGuardLimit": "Skip rendering when any side of the entity bounding box exceeds this many blocks [default 64, lower is stricter]",
+  "xtweak.config.name.guiUseFix": "GUI Use Fix",
+  "xtweak.config.prettyName.guiUseFix": "GUI Use Fix",
+  "xtweak.config.comment.guiUseFix": "Item use no longer lingers after opening the inventory or pausing (eating/shielding/charging) [fixes MC-306119 / MC-306147; off by default]",
+  "xtweak.config.name.guiUseFixClearQueued": "Clear Queued Use",
+  "xtweak.config.prettyName.guiUseFixClearQueued": "Clear Queued Use",
+  "xtweak.config.comment.guiUseFixClearQueued": "Clears the queued click of the use key before a screen opens [does not touch key-down state; on by default]",
+  "xtweak.config.name.guiUseFixReleaseUsing": "Release Ongoing Use",
+  "xtweak.config.prettyName.guiUseFixReleaseUsing": "Release Ongoing Use",
+  "xtweak.config.comment.guiUseFixReleaseUsing": "Ends an already-started item use when a screen opens [goes through vanilla RELEASE_USE_ITEM; on by default]"
 }

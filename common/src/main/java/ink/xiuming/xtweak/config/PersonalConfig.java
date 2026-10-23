@@ -4392,6 +4392,27 @@ public class PersonalConfig
      * （拦截点 {@code EntityRenderDispatcher.shouldRender}）。
      * 默认 64 格已经宽松到不影响任何合法的大型展示实体。</p>
      */
+    /**
+     * <b>「GUI 持续使用修复」的子设置</b>（2026-10-23 新增）。
+     *
+     * <p>两半互补：{@link #CLEAR_QUEUED} 防"开背包时起手"，{@link #RELEASE_USING} 断"已经起手"。</p>
+     */
+    public static class GuiUseFix
+    {
+        /** A：开界面前把使用键的排队点击清零（只清 clickCount，不动 isDown）。 */
+        public static final ConfigBoolean CLEAR_QUEUED = new ConfigBoolean(
+                "guiUseFixClearQueued", true,
+                "开界面前清空使用键的排队点击 —— 修 MC-306119 的根因（ToggleKeyMapping 不清 clickCount）"
+                        + "[只清排队点击，不动按键按下状态；默认开]").apply("xtweak.config");
+
+        /** B：开界面时取消正在进行的物品使用。 */
+        public static final ConfigBoolean RELEASE_USING = new ConfigBoolean(
+                "guiUseFixReleaseUsing", true,
+                "开界面时取消正在使用 —— 已经起手的吃东西/举盾/拉弩会被结束"
+                        + "[走原版 RELEASE_USE_ITEM 出口，服务端正常结算；默认开]").apply("xtweak.config");
+
+        public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(CLEAR_QUEUED, RELEASE_USING);
+    }
     public static class EntityScaleGuard
     {
         /** 尺寸阈值（格）：包围盒任一边超过它就跳过渲染。 */

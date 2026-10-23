@@ -2508,6 +2508,24 @@ public class XTweakConfigs
                         + "开启后尺寸超阈值的实体跳过渲染[只拦渲染不动碰撞；默认关]")
                 .apply(PREFIX);
 
+        /**
+         * <b>「GUI 持续使用修复」</b>（修复）—— 修 MC-306119 / MC-306147。
+         *
+         * <p>打开背包 / ESC 暂停后物品使用状态残留（继续吃、继续举盾、继续拉弩）。
+         * 根因：使用键是 {@code ToggleKeyMapping}，它覆写的 {@code release()} <b>不清
+         * {@code clickCount}</b>，而 {@code Minecraft.handleKeybinds()} 会先开背包、再处理
+         * 使用键的排队点击 ⇒ 已开界面却照样起手，且此后没人取消。</p>
+         *
+         * <p>两个子项：开界面前清排队点击（防起手）、开界面时 {@code releaseUsingItem()}
+         * （断已起手）。白名单只含容器界面与暂停菜单。<b>默认关</b>。</p>
+         */
+        public static final ConfigBooleanWithSettings GUI_USE_FIX = new ConfigBooleanWithSettings(
+                "guiUseFix", false,
+                PersonalConfig.GuiUseFix.OPTIONS,
+                "GUI持续使用修复 —— 打开背包/暂停后不再残留物品使用状态（继续吃/举盾/拉弩）"
+                        + "[修 MC-306119 / MC-306147；子项可分别关掉两半；默认关]")
+                .apply(PREFIX);
+
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
                 HIGHLIGHT_STYLE,
                 MULTI_DIRECTIONAL_MOVEMENT,
@@ -2605,7 +2623,8 @@ public class XTweakConfigs
                 GL_ERROR_LOG_FILTER,
                 STORAGE_LOAD_ACCEL,
                 SPEAR_INTERACTION_FIX,
-                ENTITY_SCALE_GUARD
+                ENTITY_SCALE_GUARD,
+                GUI_USE_FIX
         );
 
         static

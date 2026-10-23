@@ -1357,5 +1357,14 @@
   "xtweak.config.comment.entityScaleGuard": "尺寸异常超大的实体跳过渲染，避免服务端用超大 Size/scale 远程崩掉客户端（MC-305468）[只拦渲染不动碰撞；默认关]",
   "xtweak.config.name.entityScaleGuardLimit": "尺寸阈值",
   "xtweak.config.prettyName.entityScaleGuardLimit": "尺寸阈值",
-  "xtweak.config.comment.entityScaleGuardLimit": "实体包围盒任一边超过这个格数就跳过渲染[默认 64，调小更保守]"
+  "xtweak.config.comment.entityScaleGuardLimit": "实体包围盒任一边超过这个格数就跳过渲染[默认 64，调小更保守]",
+  "xtweak.config.name.guiUseFix": "GUI持续使用修复",
+  "xtweak.config.prettyName.guiUseFix": "GUI持续使用修复",
+  "xtweak.config.comment.guiUseFix": "打开背包/暂停后不再残留物品使用状态（继续吃/举盾/拉弩）[修 MC-306119 / MC-306147；默认关]",
+  "xtweak.config.name.guiUseFixClearQueued": "清空排队点击",
+  "xtweak.config.prettyName.guiUseFixClearQueued": "清空排队点击",
+  "xtweak.config.comment.guiUseFixClearQueued": "开界面前清空使用键的排队点击[只清排队点击，不动按键按下状态；默认开]",
+  "xtweak.config.name.guiUseFixReleaseUsing": "取消正在使用",
+  "xtweak.config.prettyName.guiUseFixReleaseUsing": "取消正在使用",
+  "xtweak.config.comment.guiUseFixReleaseUsing": "开界面时结束已起手的使用[走原版 RELEASE_USE_ITEM 出口；默认开]"
 }
