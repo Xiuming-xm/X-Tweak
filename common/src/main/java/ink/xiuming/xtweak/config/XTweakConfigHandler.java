@@ -91,6 +91,7 @@ public class XTweakConfigHandler implements IConfigHandler
                 // 每一组单独守卫：某一组读失败（例如别的模组往配置里塞了脏数据）
                 // 只报一条错、跳过这一组，剩下的照样读 —— 不让整个配置加载崩掉
                 readGroup(obj, XTweakConfigs.Generic.OPTIONS, "通用");
+                readGroup(obj, XTweakConfigs.HudEditing.OPTIONS, "HUD 编辑");
                 readGroup(obj, XTweakConfigs.Features.OPTIONS, "功能开关");
                 readGroup(obj, XTweakConfigs.Features.HIDDEN_OPTIONS, "内部状态");
                 readGroup(obj, XTweakConfigs.Instance.OPTIONS, "示例");
@@ -225,6 +226,7 @@ public class XTweakConfigHandler implements IConfigHandler
         JsonObject expanded = root.getAsJsonObject(EXPANDED_KEY);
 
         forEachGroup(XTweakConfigs.Generic.OPTIONS, expanded);
+        forEachGroup(XTweakConfigs.HudEditing.OPTIONS, expanded);
         forEachGroup(XTweakConfigs.Features.OPTIONS, expanded);
         forEachGroup(XTweakConfigs.Instance.OPTIONS, expanded);
     }
@@ -273,12 +275,14 @@ public class XTweakConfigHandler implements IConfigHandler
         File configFile = configDir.resolve(Reference.MOD_ID + ".json").toFile();
         JsonObject root = new JsonObject();
         writeOptions(root, XTweakConfigs.Generic.OPTIONS);
+        writeOptions(root, XTweakConfigs.HudEditing.OPTIONS);
         writeOptions(root, XTweakConfigs.Features.OPTIONS);
         writeOptions(root, XTweakConfigs.Features.HIDDEN_OPTIONS);
         writeOptions(root, XTweakConfigs.Instance.OPTIONS);
 
         JsonObject expanded = new JsonObject();
         collectExpandedState(XTweakConfigs.Generic.OPTIONS, expanded);
+        collectExpandedState(XTweakConfigs.HudEditing.OPTIONS, expanded);
         collectExpandedState(XTweakConfigs.Features.OPTIONS, expanded);
         collectExpandedState(XTweakConfigs.Instance.OPTIONS, expanded);
 

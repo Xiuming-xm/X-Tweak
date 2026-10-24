@@ -19,6 +19,7 @@ import ink.xiuming.xtweak.feature.areafill.AreaFillConfig;
 import ink.xiuming.xtweak.options.ConfigBooleanHotkeyedRequired;
 import ink.xiuming.xtweak.options.ConfigBooleanHotkeyedWithSettings;
 import ink.xiuming.xtweak.options.ConfigBooleanWithSettings;
+import ink.xiuming.xtweak.options.ConfigGroup;
 
 /**
  * 全部配置定义。
@@ -40,6 +41,78 @@ public class XTweakConfigs
         ).apply(PREFIX);
 
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(OPEN_CONFIG_GUI);
+    }
+
+    /**
+     * HUD 编辑界面的快捷键 —— 放在「通用」页，玩家可以自己改。
+     *
+     * <p>这些键只在 {@code HudEditScreen} 打开时生效：编辑界面直接比对按键，
+     * 不依赖全局热键回调。ESC 固定是「保存并退出」，不在这里、也不可改。</p>
+     *
+     * <p>「按住关闭吸附」的默认键是 Alt：它是<b>按住</b>语义，不是按一下切换。</p>
+     */
+    public static class HudEditing
+    {
+        private static final KeybindSettings GUI_SETTINGS = KeybindSettings.create(
+                KeybindSettings.Context.GUI, KeyAction.PRESS, false, false, false, false, true);
+
+        /** 保存并退出（默认空：ESC 已经固定做这件事）。 */
+        public static final ConfigHotkey SAVE_AND_EXIT = new ConfigHotkey(
+                "hudEditSaveAndExit", "", GUI_SETTINGS,
+                "保存并退出 —— 编辑界面里保存当前布局并回到游戏（ESC 固定执行同一动作）")
+                .apply(PREFIX);
+
+        /** 取消并退出（默认空）：放弃本次编辑，恢复打开界面时的布局。 */
+        public static final ConfigHotkey CANCEL = new ConfigHotkey(
+                "hudEditCancel", "", GUI_SETTINGS,
+                "取消并退出 —— 放弃本次编辑，恢复打开编辑界面时的布局")
+                .apply(PREFIX);
+
+        /** 重置当前组件。 */
+        public static final ConfigHotkey RESET = new ConfigHotkey(
+                "hudEditReset", "R", GUI_SETTINGS,
+                "重置当前组件 —— 回到默认位置与 1.00× 缩放")
+                .apply(PREFIX);
+
+        /** 撤销（会话内）。 */
+        public static final ConfigHotkey UNDO = new ConfigHotkey(
+                "hudEditUndo", "LEFT_CONTROL,Z", GUI_SETTINGS,
+                "撤销 —— 回退上一步移动 / 缩放（只在本次编辑会话内有效）")
+                .apply(PREFIX);
+
+        /** 显示 / 隐藏网格。 */
+        public static final ConfigHotkey TOGGLE_GRID = new ConfigHotkey(
+                "hudEditToggleGrid", "G", GUI_SETTINGS,
+                "网格开关 —— 显示 / 隐藏 8 像素对齐网格")
+                .apply(PREFIX);
+
+        /** 显示 / 隐藏对齐线。 */
+        public static final ConfigHotkey TOGGLE_GUIDES = new ConfigHotkey(
+                "hudEditToggleGuides", "L", GUI_SETTINGS,
+                "对齐线开关 —— 显示 / 隐藏对齐参考线与吸附")
+                .apply(PREFIX);
+
+        /** 显示 / 隐藏原版 HUD 参考框。 */
+        public static final ConfigHotkey TOGGLE_VANILLA = new ConfigHotkey(
+                "hudEditToggleVanilla", "V", GUI_SETTINGS,
+                "原版参考框开关 —— 显示 / 隐藏快捷栏、聊天栏等只读对齐目标")
+                .apply(PREFIX);
+
+        /** 按住临时关闭吸附。 */
+        public static final ConfigHotkey SNAP_OFF = new ConfigHotkey(
+                "hudEditSnapOff", "LEFT_ALT", GUI_SETTINGS,
+                "临时关闭吸附 —— 按住此键拖动时不做任何对齐吸附，便于精细摆放")
+                .apply(PREFIX);
+
+        /** 「通用」页里的折叠分组：没有总开关，只有这些快捷键。 */
+        public static final ConfigGroup GROUP = new ConfigGroup(
+                "hudEditing",
+                "HUD 编辑界面 —— 拖动 / 缩放手柄时的快捷键（ESC 固定保存并退出，不可改）",
+                java.util.List.<IConfigBase>of(SAVE_AND_EXIT, CANCEL, RESET, UNDO,
+                        TOGGLE_GRID, TOGGLE_GUIDES, TOGGLE_VANILLA, SNAP_OFF))
+                .apply(PREFIX);
+
+        public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(GROUP);
     }
 
     /**

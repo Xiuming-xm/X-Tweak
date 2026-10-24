@@ -29,8 +29,13 @@ public class XTweakKeybindProvider implements IKeybindProvider
         // 按功能分类分组登记：malilib 的热键界面按「分类」分节显示，
         // 早先 66 个功能的热键全挤在同一个「功能」节里，和配置界面一样难找。
         // 分类顺序与配置界面页签一致（见 FeatureCategories）。
+        // 「通用」分类：打开配置界面的热键 + HUD 编辑界面的快捷键。
+        // addHotkeysForCategory 会按 (modName, category) 去重覆盖，所以必须合并成一个列表。
+        List<IHotkey> genericHotkeys = collectHotkeys(XTweakConfigs.Generic.OPTIONS);
+        genericHotkeys.addAll(collectHotkeys(XTweakConfigs.HudEditing.OPTIONS));
+
         manager.addHotkeysForCategory(Reference.MOD_NAME, "xtweak.hotkeys.category.generic",
-                collectHotkeys(XTweakConfigs.Generic.OPTIONS));
+                genericHotkeys);
 
         for (FeatureCategories.Category category : FeatureCategories.allCategories())
         {
@@ -105,6 +110,7 @@ public class XTweakKeybindProvider implements IKeybindProvider
     {
         List<IHotkey> hotkeys = new ArrayList<>();
         hotkeys.addAll(collectHotkeys(XTweakConfigs.Generic.OPTIONS));
+        hotkeys.addAll(collectHotkeys(XTweakConfigs.HudEditing.OPTIONS));
         hotkeys.addAll(collectHotkeys(XTweakConfigs.Features.OPTIONS));
         hotkeys.addAll(collectHotkeys(XTweakConfigs.Instance.OPTIONS));
 

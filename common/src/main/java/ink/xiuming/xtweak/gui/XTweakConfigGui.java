@@ -507,6 +507,12 @@ public class XTweakConfigGui extends GuiConfigsBase
             {
                 list.addAll(XTweakConfigs.Generic.OPTIONS);
             }
+
+            // HUD 编辑界面的快捷键放在「通用」页，玩家可以自己改
+            if (category == FeatureCategories.Category.GENERAL)
+            {
+                list.addAll(XTweakConfigs.HudEditing.OPTIONS);
+            }
         }
 
         return list;

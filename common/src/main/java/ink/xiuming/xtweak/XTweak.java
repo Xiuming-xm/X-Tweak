@@ -31,6 +31,10 @@ public class XTweak
 
         InputEventHandler.getKeybindManager().registerKeybindProvider(new XTweakKeybindProvider());
 
+        // HUD 布局注册表：编辑界面按 id 找元素，配置行只负责打开界面
+        ink.xiuming.xtweak.hud.HudElementRegistry.register(
+                ink.xiuming.xtweak.feature.EyeStrongholdHudElement.INSTANCE);
+
         XTweakConfigs.Generic.OPEN_CONFIG_GUI.getKeybind().setCallback((action, key) ->
         {
             Minecraft.getInstance().setScreen(new XTweakConfigGui());

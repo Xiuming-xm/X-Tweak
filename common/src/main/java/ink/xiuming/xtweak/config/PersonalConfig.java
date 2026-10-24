@@ -25,9 +25,11 @@ import ink.xiuming.xtweak.feature.piston.PbFilter;
 import ink.xiuming.xtweak.feature.piston.PbSignalSource;
 import ink.xiuming.xtweak.gui.list.ListConfigBase;
 import ink.xiuming.xtweak.gui.list.ListEntryKind;
+import ink.xiuming.xtweak.hud.HudLayout;
 import ink.xiuming.xtweak.options.ConfigActionButton;
 import ink.xiuming.xtweak.options.ConfigAvailability;
 import ink.xiuming.xtweak.options.ConfigGroup;
+import ink.xiuming.xtweak.options.ConfigHudLayout;
 import ink.xiuming.xtweak.options.ConfigVisibility;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
@@ -1844,23 +1846,25 @@ public class PersonalConfig
          * HUD 面板总开关（默认开）。
          *
          * <p>面板画在屏幕固定位置，内容 = 三个模式的坐标 + 误差半径 + 相互校验偏差，
-         * 只有真的有解算结果时才出现。位置见 {@link #HUD_X} / {@link #HUD_Y}。</p>
+         * 只有真的有解算结果时才出现。位置与缩放见 {@link #HUD_LAYOUT}。</p>
          */
         public static final ConfigBoolean HUD = new ConfigBoolean(
                 "eyeStrongholdHud", true,
                 "HUD 面板 —— 在屏幕上常驻显示三个模式的坐标、误差半径与相互校验偏差")
                 .apply("xtweak.config");
 
-        /** HUD 面板左上角 X（像素，0 ~ 屏幕宽）。 */
-        public static final ConfigInteger HUD_X = new ConfigInteger(
-                "eyeStrongholdHudX", 4, 0, 4000,
-                "HUD 位置 X —— 面板左上角的横向像素坐标（越界会自动夹回屏幕内）")
-                .apply("xtweak.config");
-
-        /** HUD 面板左上角 Y（像素，0 ~ 屏幕高）。 */
-        public static final ConfigInteger HUD_Y = new ConfigInteger(
-                "eyeStrongholdHudY", 4, 0, 4000,
-                "HUD 位置 Y —— 面板左上角的纵向像素坐标（越界会自动夹回屏幕内）")
+        /**
+         * HUD 面板的位置与缩放（锚点 + 屏幕比例 + 整体缩放）。
+         *
+         * <p>配置行上只有一个 [编辑] 按钮，点进去是全屏编辑界面：拖动面板移动、
+         * 拖 8 个手柄等比缩放、滚轮缩放，ESC 保存并退出。位置按屏幕比例保存，
+         * 换分辨率 / 换屏幕不会跑偏。</p>
+         */
+        public static final ConfigHudLayout HUD_LAYOUT = new ConfigHudLayout(
+                "eyeStrongholdHudLayout",
+                "HUD 位置与缩放 —— 点右侧 [编辑] 进入全屏拖动；位置按屏幕比例保存，换分辨率不会跑偏",
+                "eyeStronghold",
+                HudLayout.defaultTopLeft())
                 .apply("xtweak.config");
 
         /** 解算后清空历史射线（默认关）—— 换目标要塞时打开，避免旧射线污染新解。 */
@@ -1888,7 +1892,7 @@ public class PersonalConfig
                 .apply("xtweak.config");
 
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
-                MODE, CROSS_CHECK, CHAT, ACTION_BAR, HUD, HUD_X, HUD_Y, RESET_AFTER_SOLVE, DIRECTION_ARROW);
+                MODE, CROSS_CHECK, CHAT, ACTION_BAR, HUD, HUD_LAYOUT, RESET_AFTER_SOLVE, DIRECTION_ARROW);
     }
 
     /**
