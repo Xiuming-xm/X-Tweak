@@ -1174,6 +1174,23 @@ public class XTweakConfigs
                         + "纯客户端（只读实体坐标与速度，不发包）").apply(PREFIX);
 
         /**
+         * 实体数量显示 —— 第二个接入 HUD 布局系统的功能。
+         *
+         * <p>统计口径是 {@code ClientLevel.entitiesForRendering()}，也就是<b>客户端已加载、
+         * 会参与渲染的实体</b>；不遍历区块存储、不发包，纯客户端。按实体类型分组后
+         * 从多到少排序；掉落物可以按堆叠数量展开（64 个钻石算 64）。</p>
+         *
+         * <p>位置 / 缩放不是固定常量，而是 {@link PersonalConfig.EntityCount#HUD_LAYOUT}：
+         * 点开子设置里的 [编辑] 就能全屏拖动、缩放，和要塞定位 HUD 共用同一套编辑器。</p>
+         */
+        public static final ConfigBooleanHotkeyedWithSettings ENTITY_COUNT_DISPLAY = new ConfigBooleanHotkeyedWithSettings(
+                "entityCountDisplay", false, "", PersonalConfig.EntityCount.OPTIONS,
+                "实体数量显示 —— 在 HUD 上按类型统计已加载区块里的实体数量，掉落物可按堆叠数量展开；"
+                        + "支持全部 / 仅生物、黑白名单、数量阈值与最大类型数；"
+                        + "位置与缩放点子设置里的 [编辑]。纯客户端")
+                .apply(PREFIX);
+
+        /**
          * 高亮影响你睡觉的怪物（需求 #21）。
          *
          * <h2>对应哪个 MC 版本</h2>
@@ -2679,6 +2696,7 @@ public class XTweakConfigs
                 LEAVE_MY_BARS_ALONE,
                 BLOCK_IMMATURE_CROP_BREAKING,
                 EYE_STRONGHOLD_FINDER,
+                ENTITY_COUNT_DISPLAY,
                 SLEEP_MONSTER_HIGHLIGHT,
                 ARMOR_TRANSPARENCY,
                 NO_FALL_DAMAGE,

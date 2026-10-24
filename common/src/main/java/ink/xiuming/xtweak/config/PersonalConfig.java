@@ -25,6 +25,7 @@ import ink.xiuming.xtweak.feature.piston.PbFilter;
 import ink.xiuming.xtweak.feature.piston.PbSignalSource;
 import ink.xiuming.xtweak.gui.list.ListConfigBase;
 import ink.xiuming.xtweak.gui.list.ListEntryKind;
+import ink.xiuming.xtweak.hud.HudAnchor;
 import ink.xiuming.xtweak.hud.HudLayout;
 import ink.xiuming.xtweak.options.ConfigActionButton;
 import ink.xiuming.xtweak.options.ConfigAvailability;
@@ -1893,6 +1894,140 @@ public class PersonalConfig
 
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
                 MODE, CROSS_CHECK, CHAT, ACTION_BAR, HUD, HUD_LAYOUT, RESET_AFTER_SOLVE, DIRECTION_ARROW);
+    }
+
+    /**
+     * 「实体数量显示」的子设置。
+     *
+     * <p>统计范围是<b>客户端已加载 / 会参与渲染的实体</b>
+     * （{@code ClientLevel.entitiesForRendering()}），不是整张地图，也不需要服务端配合：
+     * 与 EntityCount 那类模组的口径一致。掉落物可以按<b>堆叠数量</b>展开，
+     * 这样一个 64 个钻石的掉落物会计 64 而不是 1。</p>
+     *
+     * <p>位置与缩放不在这里存像素：{@link #HUD_LAYOUT} 只存「锚点 + 屏幕比例 + 整体缩放」，
+     * 尺寸永远由内容实测大小决定（见 {@code hud.HudLayout}）。</p>
+     *
+     * <p>过滤名单用 {@link ListConfigBase}：展开后是带图标、可搜索、可增删的条目列表，
+     * 不是一行逗号分隔字符串；实体名单和物品名单分开，避免 {@code minecraft:arrow}
+     * 这种「既是实体又是物品」的注册名互相干扰。</p>
+     */
+    public static class EntityCount
+    {
+        /**
+         * HUD 面板的位置与缩放（锚点 + 屏幕比例 + 整体缩放）。
+         *
+         * <p>默认放右上角：左下 / 左上通常留给聊天栏、快捷栏与其它常驻面板，
+         * 实体数量是「一直挂着」的信息，右上角更不挡视线；与要塞定位 HUD
+         * （默认左上）也不会叠在一起。点 [编辑] 可全屏拖动 / 缩放。</p>
+         */
+        public static final ConfigHudLayout HUD_LAYOUT = new ConfigHudLayout(
+                "entityCountHudLayout",
+                "HUD 位置与缩放 —— 点右侧 [编辑] 进入全屏拖动；位置按屏幕比例保存，换分辨率不会跑偏",
+                "entityCount",
+                new HudLayout(HudAnchor.TOP_RIGHT, 1.0D - 4.0D / 1920.0D, 4.0D / 1080.0D, 1.0D))
+                .apply("xtweak.config");
+
+        /** 统计全部实体，还是只统计生物。 */
+        public static final ConfigOptionList MODE = new ConfigOptionList(
+                "entityCountMode", ConfigEnums.EntityCountMode.ALL,
+                "显示模式 —— 全部实体（掉落物 / 投射物 / 载具 / 经验球都算）"
+                        + " / 仅生物（只统计 LivingEntity：玩家、怪物、动物、盔甲架…）")
+                .apply("xtweak.config");
+
+        /** 名单是黑名单还是白名单。 */
+        public static final ConfigOptionList FILTER_MODE = new ConfigOptionList(
+                "entityCountFilterMode", ConfigEnums.EntityCountFilterMode.BLACKLIST,
+                "过滤模式 —— 黑名单：名单里的实体不统计，其它都统计"
+                        + " / 白名单：只统计名单里的实体（两套名单都为空时不过滤）")
+                .apply("xtweak.config");
+
+        /**
+         * 是否把自己也算进去（默认关）。
+         *
+         * <p>EntityCount 原模组会把玩家自己算成「玩家: 1」；这里默认排除，
+         * 因为常驻 HUD 上永远挂着一个自己会让人误以为附近还有别人。</p>
+         */
+        public static final ConfigBoolean INCLUDE_SELF = new ConfigBoolean(
+                "entityCountIncludeSelf", false,
+                "包含自己 —— 把自己也算作一个实体（默认关，避免 HUD 上永远挂着一个「玩家: 1」）")
+                .apply("xtweak.config");
+
+        /**
+         * 掉落物是否按堆叠数量展开（默认开）。
+         *
+         * <p>打开时一个 64 个钻石的掉落物按物品类型计 <b>64</b>，并显示物品名；
+         * 关掉时按「物品」这个实体类型本身计 <b>1</b>。两种口径都能解释得通，
+         * 所以留成开关而不是写死。</p>
+         */
+        public static final ConfigBoolean EXPAND_ITEMS = new ConfigBoolean(
+                "entityCountExpandItems", true,
+                "展开物品堆叠 —— 掉落物按堆叠数量计数并显示物品名；"
+                        + "关掉后按「物品」实体本身计数（一堆 64 个只算 1）")
+                .apply("xtweak.config");
+
+        /** 最多显示多少类（0 = 不限）。 */
+        public static final ConfigInteger MAX_TYPES = new ConfigInteger(
+                "entityCountMaxTypes", 0, 0, 100,
+                "最大类型数 —— 按数量从多到少排序后只显示前 N 类；0 = 不限制")
+                .apply("xtweak.config");
+
+        /** 数量低于这个值的类型不显示（-1 = 不限）。 */
+        public static final ConfigInteger THRESHOLD = new ConfigInteger(
+                "entityCountThreshold", -1, -1, 1000,
+                "数量阈值 —— 只显示数量 ≥ 此值的类型（例如填 5 就隐藏 1~4 个的零散实体）；-1 = 不限制")
+                .apply("xtweak.config");
+
+        /** 黑名单：实体注册名。 */
+        public static final ListConfigBase BLACKLIST_ENTITIES = new ListConfigBase(
+                "entityCountBlacklistEntities",
+                "实体黑名单 —— 每行一个实体注册名（如 minecraft:zombie）；黑名单模式下不统计这些实体",
+                ListEntryKind.ENTITY, ListConfigBase.ValueFormat.JSON_ARRAY,
+                ImmutableList.of()).apply("xtweak.config");
+
+        /** 黑名单：物品注册名（展开物品堆叠时生效）。 */
+        public static final ListConfigBase BLACKLIST_ITEMS = new ListConfigBase(
+                "entityCountBlacklistItems",
+                "物品黑名单 —— 每行一个物品注册名（如 minecraft:diamond）；展开物品堆叠时生效",
+                ListEntryKind.ITEM, ListConfigBase.ValueFormat.JSON_ARRAY,
+                ImmutableList.of()).apply("xtweak.config");
+
+        /** 白名单：实体注册名。 */
+        public static final ListConfigBase WHITELIST_ENTITIES = new ListConfigBase(
+                "entityCountWhitelistEntities",
+                "实体白名单 —— 白名单模式下只统计这些实体；两套白名单都为空时不作任何过滤",
+                ListEntryKind.ENTITY, ListConfigBase.ValueFormat.JSON_ARRAY,
+                ImmutableList.of()).apply("xtweak.config");
+
+        /** 白名单：物品注册名（展开物品堆叠时生效）。 */
+        public static final ListConfigBase WHITELIST_ITEMS = new ListConfigBase(
+                "entityCountWhitelistItems",
+                "物品白名单 —— 白名单模式下只统计这些物品；两套白名单都为空时不作任何过滤",
+                ListEntryKind.ITEM, ListConfigBase.ValueFormat.JSON_ARRAY,
+                ImmutableList.of()).apply("xtweak.config");
+
+        /** 普通实体的文字颜色（ARGB）。 */
+        public static final ConfigColor TEXT_COLOR = new ConfigColor(
+                "entityCountTextColor", "#FFFFFFFF",
+                "文字颜色（ARGB）—— 普通实体的名字与数量")
+                .apply("xtweak.config");
+
+        /** 面板背景色（ARGB，alpha = 0 时不画背景）。 */
+        public static final ConfigColor BACKGROUND_COLOR = new ConfigColor(
+                "entityCountBackgroundColor", "#80000000",
+                "背景颜色（ARGB）—— alpha = 0 时不画背景；默认半透明黑")
+                .apply("xtweak.config");
+
+        /** 物品行的文字颜色（ARGB），默认黄色。 */
+        public static final ConfigColor ITEM_COLOR = new ConfigColor(
+                "entityCountItemColor", "#FFFFFF00",
+                "物品文字颜色（ARGB）—— 展开的物品堆叠用这个颜色，和普通实体区分开")
+                .apply("xtweak.config");
+
+        public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
+                HUD_LAYOUT, MODE, FILTER_MODE, INCLUDE_SELF, EXPAND_ITEMS,
+                MAX_TYPES, THRESHOLD,
+                BLACKLIST_ENTITIES, BLACKLIST_ITEMS, WHITELIST_ENTITIES, WHITELIST_ITEMS,
+                TEXT_COLOR, BACKGROUND_COLOR, ITEM_COLOR);
     }
 
     /**

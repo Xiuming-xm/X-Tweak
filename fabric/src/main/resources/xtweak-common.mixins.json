@@ -93,6 +93,7 @@
     "RidingBarsVehicleHealthMixin",
     "EyeStrongholdTickMixin",
     "EyeStrongholdHudMixin",
+    "EntityCountHudMixin",
     "SleepThreatTickMixin",
     "SleepThreatChatMixin",
     "SleepThreatRenderMixin",

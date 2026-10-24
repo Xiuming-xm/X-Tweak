@@ -177,6 +177,8 @@ public final class FeatureCategories
                 // 相机微偏移：按移动速度给相机加视角旋转/位置偏移（只影响观感）
                 "cameraOffset",
                 "entityEyeLine",
+                // 实体数量显示：HUD 上按类型统计已加载区块里的实体
+                "entityCountDisplay",
                 "nightVisionFade",
                 "centeredCrosshair",
                 "dropStyle",

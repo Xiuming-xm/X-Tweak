@@ -1598,4 +1598,131 @@ public class ConfigEnums
             return this;
         }
     }
+
+    /**
+     * 实体数量显示：统计哪些实体。
+     *
+     * <ul>
+     *   <li>{@link #ALL} —— <b>全部实体</b>：掉落物、投射物、载具、经验球等都算；</li>
+     *   <li>{@link #LIVING} —— <b>仅生物</b>：只统计 {@code LivingEntity}（玩家、怪物、动物、盔甲架…）。</li>
+     * </ul>
+     *
+     * <p>显示名走语言文件 {@code xtweak.config.value.entityCountMode.*}（中英各一份），
+     * 存储用的 {@code stringValue} 保持小写，和本文件其它模式枚举一致。</p>
+     */
+    public enum EntityCountMode implements IConfigOptionListEntry
+    {
+        ALL("all", "xtweak.config.value.entityCountMode.all"),
+        LIVING("living", "xtweak.config.value.entityCountMode.living");
+
+        private final String value;
+        private final String translationKey;
+
+        EntityCountMode(String value, String translationKey)
+        {
+            this.value = value;
+            this.translationKey = translationKey;
+        }
+
+        @Override
+        public String getStringValue()
+        {
+            return this.value;
+        }
+
+        @Override
+        public String getDisplayName()
+        {
+            return StringUtils.translate(this.translationKey);
+        }
+
+        @Override
+        public IConfigOptionListEntry cycle(boolean forward)
+        {
+            int next = this.ordinal() + (forward ? 1 : -1);
+
+            if (next >= values().length) next = 0;
+            if (next < 0) next = values().length - 1;
+
+            return values()[next];
+        }
+
+        @Override
+        public IConfigOptionListEntry fromString(String value)
+        {
+            for (EntityCountMode mode : values())
+            {
+                if (mode.value.equalsIgnoreCase(value) || mode.name().equalsIgnoreCase(value))
+                {
+                    return mode;
+                }
+            }
+
+            return this;
+        }
+    }
+
+    /**
+     * 实体数量显示：名单怎么用。
+     *
+     * <ul>
+     *   <li>{@link #BLACKLIST} —— <b>黑名单</b>：名单里的实体 <b>不</b> 统计，其它都统计；</li>
+     *   <li>{@link #WHITELIST} —— <b>白名单</b>：<b>只</b>统计名单里的实体。</li>
+     * </ul>
+     *
+     * <p>实体与物品各有一份名单（掉落物展开后按物品类型统计，两套注册名可能重名，
+     * 例如 {@code minecraft:arrow} 既是实体也是物品），所以这里只决定「用哪一套名单」，
+     * 具体名单在配置里分开维护。</p>
+     */
+    public enum EntityCountFilterMode implements IConfigOptionListEntry
+    {
+        BLACKLIST("blacklist", "xtweak.config.value.entityCountFilterMode.blacklist"),
+        WHITELIST("whitelist", "xtweak.config.value.entityCountFilterMode.whitelist");
+
+        private final String value;
+        private final String translationKey;
+
+        EntityCountFilterMode(String value, String translationKey)
+        {
+            this.value = value;
+            this.translationKey = translationKey;
+        }
+
+        @Override
+        public String getStringValue()
+        {
+            return this.value;
+        }
+
+        @Override
+        public String getDisplayName()
+        {
+            return StringUtils.translate(this.translationKey);
+        }
+
+        @Override
+        public IConfigOptionListEntry cycle(boolean forward)
+        {
+            int next = this.ordinal() + (forward ? 1 : -1);
+
+            if (next >= values().length) next = 0;
+            if (next < 0) next = values().length - 1;
+
+            return values()[next];
+        }
+
+        @Override
+        public IConfigOptionListEntry fromString(String value)
+        {
+            for (EntityCountFilterMode mode : values())
+            {
+                if (mode.value.equalsIgnoreCase(value) || mode.name().equalsIgnoreCase(value))
+                {
+                    return mode;
+                }
+            }
+
+            return this;
+        }
+    }
 }

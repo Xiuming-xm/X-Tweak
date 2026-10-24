@@ -34,6 +34,8 @@ public class XTweak
         // HUD 布局注册表：编辑界面按 id 找元素，配置行只负责打开界面
         ink.xiuming.xtweak.hud.HudElementRegistry.register(
                 ink.xiuming.xtweak.feature.EyeStrongholdHudElement.INSTANCE);
+        ink.xiuming.xtweak.hud.HudElementRegistry.register(
+                ink.xiuming.xtweak.feature.EntityCountHudElement.INSTANCE);
 
         XTweakConfigs.Generic.OPEN_CONFIG_GUI.getKeybind().setCallback((action, key) ->
         {
