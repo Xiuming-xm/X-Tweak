@@ -1178,15 +1178,18 @@ public class XTweakConfigs
          *
          * <p>统计口径是 {@code ClientLevel.entitiesForRendering()}，也就是<b>客户端已加载、
          * 会参与渲染的实体</b>；不遍历区块存储、不发包，纯客户端。按实体类型分组后
-         * 从多到少排序；掉落物可以按堆叠数量展开（64 个钻石算 64）。</p>
+         * 从多到少排序；掉落物一律按堆叠数量展开（64 个钻石算 64），玩家自己不计入。</p>
+         *
+         * <p>显示模式分「全部实体 / 过滤实体」；过滤实体时再按黑 / 白名单与一份实体类型
+         * 过滤列表筛选。</p>
          *
          * <p>位置 / 缩放不是固定常量，而是 {@link PersonalConfig.EntityCount#HUD_LAYOUT}：
          * 点开子设置里的 [编辑] 就能全屏拖动、缩放，和要塞定位 HUD 共用同一套编辑器。</p>
          */
         public static final ConfigBooleanHotkeyedWithSettings ENTITY_COUNT_DISPLAY = new ConfigBooleanHotkeyedWithSettings(
                 "entityCountDisplay", false, "", PersonalConfig.EntityCount.OPTIONS,
-                "实体数量显示 —— 在 HUD 上按类型统计已加载区块里的实体数量，掉落物可按堆叠数量展开；"
-                        + "支持全部 / 仅生物、黑白名单、数量阈值与最大类型数；"
+                "实体数量显示 —— 在 HUD 上按类型统计已加载区块里的实体数量，掉落物按堆叠数量展开；"
+                        + "显示模式可选全部实体 / 过滤实体（黑 / 白名单 + 实体过滤列表）；"
                         + "位置与缩放点子设置里的 [编辑]。纯客户端")
                 .apply(PREFIX);
 

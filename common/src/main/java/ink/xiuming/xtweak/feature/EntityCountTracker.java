@@ -15,7 +15,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -29,24 +28,22 @@ import net.minecraft.world.item.ItemStack;
  * 这与 EntityCount 那类模组的口径一致，也意味着本功能<b>纯客户端、不发包</b>。</p>
  *
  * <h2>掉落物按堆叠展开</h2>
- * <p>默认打开「展开物品堆叠」：一个 64 个钻石的 {@code ItemEntity} 按物品类型计 <b>64</b>，
- * 显示物品名（黄色）；关掉后按「物品」这个实体类型本身计，一堆只算 1。
- * 两种口径都有人要，所以留成配置而不是写死。</p>
+ * <p>掉落物一律按堆叠数量展开：一个 64 个钻石的 {@code ItemEntity} 按物品类型计 <b>64</b>，
+ * 并显示物品名（黄色），而不是按「物品」这个实体本身只算 1。玩家自己始终不计入。</p>
  *
  * <h2>为什么按游戏刻缓存</h2>
  * <p>{@code measure()} 和 {@code render()} 每帧各调一次，直接遍历实体列表会白算两遍；
  * 而且两帧之间实体列表变化会让「量出来的尺寸」和「画出来的行数」对不上。
  * 这里用 {@code (level, gameTime, 配置版本)} 做缓存键：同一游戏刻内两次调用拿到<b>同一份</b>
  * 快照，尺寸和内容一定一致。配置版本来自 {@link ConfigLiveUpdate#revision()}，
- * 所以改名单 / 模式后即使游戏暂停也会立刻重算。</p>
+ * 所以改过滤列表 / 模式后即使游戏暂停也会立刻重算。</p>
  *
  * <h2>过滤顺序</h2>
  * <ol>
- *   <li>「包含自己」关掉时跳过本地玩家；</li>
- *   <li>「仅生物」时只留 {@code LivingEntity}；</li>
- *   <li>按黑 / 白名单过滤（实体与物品各一套名单）；</li>
- *   <li>按类型聚合、按数量从多到少排序；</li>
- *   <li>再用「数量阈值」和「最大类型数」裁剪显示行。</li>
+ *   <li>跳过本地玩家；</li>
+ *   <li>显示模式为「过滤实体」时，按<b>实体类型</b>过一遍过滤列表
+ *       （掉落物在这一步是 {@code minecraft:item}，不是物品本身）；</li>
+ *   <li>按类型聚合（掉落物按物品 id 分行）、按数量从多到少排序。</li>
  * </ol>
  */
 public final class EntityCountTracker
@@ -112,15 +109,9 @@ public final class EntityCountTracker
 
     private static Snapshot compute(Minecraft minecraft, ClientLevel level)
     {
-        boolean livingOnly = mode() == ConfigEnums.EntityCountMode.LIVING;
+        boolean filterAll = mode() == ConfigEnums.EntityCountMode.FILTERED;
         boolean whitelist = filterMode() == ConfigEnums.EntityCountFilterMode.WHITELIST;
-        boolean includeSelf = PersonalConfig.EntityCount.INCLUDE_SELF.getBooleanValue();
-        boolean expandItems = PersonalConfig.EntityCount.EXPAND_ITEMS.getBooleanValue();
-
-        List<String> whiteEntities = PersonalConfig.EntityCount.WHITELIST_ENTITIES.getStrings();
-        List<String> whiteItems = PersonalConfig.EntityCount.WHITELIST_ITEMS.getStrings();
-        List<String> blackEntities = PersonalConfig.EntityCount.BLACKLIST_ENTITIES.getStrings();
-        List<String> blackItems = PersonalConfig.EntityCount.BLACKLIST_ITEMS.getStrings();
+        List<String> filterList = PersonalConfig.EntityCount.FILTER_LIST.getStrings();
 
         Map<Key, MutableEntry> counts = new LinkedHashMap<>();
 
@@ -131,12 +122,22 @@ public final class EntityCountTracker
                 continue;
             }
 
-            if (includeSelf == false && entity == minecraft.player)
+            // 玩家自己始终不计入：常驻 HUD 上永远挂着「玩家: 1」会让人误以为附近还有别人
+            if (entity == minecraft.player)
             {
                 continue;
             }
 
-            if (livingOnly && (entity instanceof LivingEntity) == false)
+            EntityType<?> type = entity.getType();
+            Identifier typeKey = BuiltInRegistries.ENTITY_TYPE.getKey(type);
+
+            if (typeKey == null)
+            {
+                continue;
+            }
+
+            // 过滤按实体类型匹配：掉落物在这一步是 minecraft:item，和它装的是什么物品无关
+            if (filterAll && passesFilter(typeKey.toString(), whitelist, filterList) == false)
             {
                 continue;
             }
@@ -146,7 +147,7 @@ public final class EntityCountTracker
             int amount = 1;
             boolean item = false;
 
-            if (expandItems && entity instanceof ItemEntity itemEntity)
+            if (entity instanceof ItemEntity itemEntity)
             {
                 ItemStack stack = itemEntity.getItem();
 
@@ -156,36 +157,22 @@ public final class EntityCountTracker
                 }
 
                 Item itemType = stack.getItem();
-                Identifier key = BuiltInRegistries.ITEM.getKey(itemType);
+                Identifier itemKey = BuiltInRegistries.ITEM.getKey(itemType);
 
-                if (key == null)
+                if (itemKey == null)
                 {
                     continue;
                 }
 
-                id = key.toString();
+                id = itemKey.toString();
                 label = itemType.getName().getString();
                 amount = Math.max(1, stack.getCount());
                 item = true;
             }
             else
             {
-                EntityType<?> type = entity.getType();
-                Identifier key = BuiltInRegistries.ENTITY_TYPE.getKey(type);
-
-                if (key == null)
-                {
-                    continue;
-                }
-
-                id = key.toString();
+                id = typeKey.toString();
                 label = type.getDescription().getString();
-            }
-
-            if (passesFilter(id, item, whitelist,
-                    whiteEntities, whiteItems, blackEntities, blackItems) == false)
-            {
-                continue;
             }
 
             Key key = new Key(id, item);
@@ -201,53 +188,33 @@ public final class EntityCountTracker
             }
         }
 
-        int threshold = PersonalConfig.EntityCount.THRESHOLD.getIntegerValue();
-        int maxTypes = PersonalConfig.EntityCount.MAX_TYPES.getIntegerValue();
-        List<Entry> entries = new ArrayList<>();
+        List<Entry> entries = new ArrayList<>(counts.size());
 
         for (MutableEntry entry : counts.values())
         {
-            if (threshold >= 0 && entry.count < threshold)
-            {
-                continue;
-            }
-
             entries.add(new Entry(entry.id, entry.label, entry.count, entry.item));
         }
 
         entries.sort(Comparator.comparingInt(Entry::count).reversed()
                 .thenComparing(Entry::label, String.CASE_INSENSITIVE_ORDER));
 
-        if (maxTypes > 0 && entries.size() > maxTypes)
-        {
-            entries = new ArrayList<>(entries.subList(0, maxTypes));
-        }
-
         return new Snapshot(List.copyOf(entries));
     }
 
     /**
-     * 名单过滤。
+     * 过滤列表匹配。
      *
-     * <p>白名单的「空名单」特意解释成<b>不过滤</b>：如果照字面「空集合 = 谁都不在白名单里」，
-     * 用户刚切到白名单模式就会看到一片空白，很难理解自己还要先添加条目。
-     * 两套白名单都为空时全部放行；只要有一边填了，就按「对应种类只认对应名单」过滤。</p>
+     * <p>列表为空时两种模式都<b>不过滤</b>：刚切到「过滤实体」还没加任何条目时，
+     * 界面不该突然变成一片空白。黑名单是「列表里的不统计」，白名单是「只统计列表里的」。</p>
      */
-    private static boolean passesFilter(String id, boolean item, boolean whitelist,
-            List<String> whiteEntities, List<String> whiteItems,
-            List<String> blackEntities, List<String> blackItems)
+    private static boolean passesFilter(String typeId, boolean whitelist, List<String> filterList)
     {
-        if (whitelist)
+        if (filterList.isEmpty())
         {
-            if (whiteEntities.isEmpty() && whiteItems.isEmpty())
-            {
-                return true;
-            }
-
-            return (item ? whiteItems : whiteEntities).contains(id);
+            return true;
         }
 
-        return (item ? blackItems : blackEntities).contains(id) == false;
+        return filterList.contains(typeId) == whitelist;
     }
 
     private static ConfigEnums.EntityCountMode mode()

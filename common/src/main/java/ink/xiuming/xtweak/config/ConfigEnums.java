@@ -1604,7 +1604,7 @@ public class ConfigEnums
      *
      * <ul>
      *   <li>{@link #ALL} —— <b>全部实体</b>：掉落物、投射物、载具、经验球等都算；</li>
-     *   <li>{@link #LIVING} —— <b>仅生物</b>：只统计 {@code LivingEntity}（玩家、怪物、动物、盔甲架…）。</li>
+     *   <li>{@link #FILTERED} —— <b>过滤实体</b>：按下面的过滤列表（黑 / 白名单）筛选。</li>
      * </ul>
      *
      * <p>显示名走语言文件 {@code xtweak.config.value.entityCountMode.*}（中英各一份），
@@ -1613,7 +1613,7 @@ public class ConfigEnums
     public enum EntityCountMode implements IConfigOptionListEntry
     {
         ALL("all", "xtweak.config.value.entityCountMode.all"),
-        LIVING("living", "xtweak.config.value.entityCountMode.living");
+        FILTERED("filtered", "xtweak.config.value.entityCountMode.filtered");
 
         private final String value;
         private final String translationKey;
@@ -1670,9 +1670,8 @@ public class ConfigEnums
      *   <li>{@link #WHITELIST} —— <b>白名单</b>：<b>只</b>统计名单里的实体。</li>
      * </ul>
      *
-     * <p>实体与物品各有一份名单（掉落物展开后按物品类型统计，两套注册名可能重名，
-     * 例如 {@code minecraft:arrow} 既是实体也是物品），所以这里只决定「用哪一套名单」，
-     * 具体名单在配置里分开维护。</p>
+     * <p>过滤按<b>实体类型</b>匹配：掉落物在 HUD 上虽然按物品名分行显示，过滤时看的仍是
+     * 「物品」实体（{@code minecraft:item}）—— 把它加进黑名单就会隐藏所有掉落物。</p>
      */
     public enum EntityCountFilterMode implements IConfigOptionListEntry
     {

@@ -1901,15 +1901,14 @@ public class PersonalConfig
      *
      * <p>统计范围是<b>客户端已加载 / 会参与渲染的实体</b>
      * （{@code ClientLevel.entitiesForRendering()}），不是整张地图，也不需要服务端配合：
-     * 与 EntityCount 那类模组的口径一致。掉落物可以按<b>堆叠数量</b>展开，
-     * 这样一个 64 个钻石的掉落物会计 64 而不是 1。</p>
+     * 与 EntityCount 那类模组的口径一致。掉落物一律按<b>堆叠数量</b>展开 ——
+     * 一堆 64 个钻石计 64 并显示物品名；玩家自己始终不计入。</p>
      *
      * <p>位置与缩放不在这里存像素：{@link #HUD_LAYOUT} 只存「锚点 + 屏幕比例 + 整体缩放」，
      * 尺寸永远由内容实测大小决定（见 {@code hud.HudLayout}）。</p>
      *
-     * <p>过滤名单用 {@link ListConfigBase}：展开后是带图标、可搜索、可增删的条目列表，
-     * 不是一行逗号分隔字符串；实体名单和物品名单分开，避免 {@code minecraft:arrow}
-     * 这种「既是实体又是物品」的注册名互相干扰。</p>
+     * <p>过滤名单用 {@link ListConfigBase}：展开后是带刷怪蛋图标、实体译名 + 注册名、
+     * 可搜索可增删的条目列表，而不是一行逗号分隔字符串。</p>
      */
     public static class EntityCount
     {
@@ -1927,82 +1926,32 @@ public class PersonalConfig
                 new HudLayout(HudAnchor.TOP_RIGHT, 1.0D - 4.0D / 1920.0D, 4.0D / 1080.0D, 1.0D))
                 .apply("xtweak.config");
 
-        /** 统计全部实体，还是只统计生物。 */
+        /** 显示模式：全部实体 / 按过滤列表筛选。 */
         public static final ConfigOptionList MODE = new ConfigOptionList(
                 "entityCountMode", ConfigEnums.EntityCountMode.ALL,
-                "显示模式 —— 全部实体（掉落物 / 投射物 / 载具 / 经验球都算）"
-                        + " / 仅生物（只统计 LivingEntity：玩家、怪物、动物、盔甲架…）")
+                "显示模式 —— 全部实体：掉落物 / 投射物 / 载具 / 经验球都统计"
+                        + " / 过滤实体：只按下面的过滤列表筛选")
                 .apply("xtweak.config");
 
-        /** 名单是黑名单还是白名单。 */
+        /** 过滤列表是黑名单还是白名单（只在显示模式为「过滤实体」时出现）。 */
         public static final ConfigOptionList FILTER_MODE = new ConfigOptionList(
                 "entityCountFilterMode", ConfigEnums.EntityCountFilterMode.BLACKLIST,
-                "过滤模式 —— 黑名单：名单里的实体不统计，其它都统计"
-                        + " / 白名单：只统计名单里的实体（两套名单都为空时不过滤）")
+                "过滤模式 —— 黑名单：列表里的实体不统计，其它都统计"
+                        + " / 白名单：只统计列表里的实体（列表为空时不过滤）")
                 .apply("xtweak.config");
 
         /**
-         * 是否把自己也算进去（默认关）。
+         * 过滤列表（实体注册名）。
          *
-         * <p>EntityCount 原模组会把玩家自己算成「玩家: 1」；这里默认排除，
-         * 因为常驻 HUD 上永远挂着一个自己会让人误以为附近还有别人。</p>
+         * <p>条目按<b>实体类型</b>匹配：掉落物虽然按物品名分行显示，过滤时看的是
+         * 「物品」这个实体类型（{@code minecraft:item}）—— 把它加进黑名单就会
+         * 隐藏所有掉落物。列表为空时两种模式都视为不过滤。</p>
          */
-        public static final ConfigBoolean INCLUDE_SELF = new ConfigBoolean(
-                "entityCountIncludeSelf", false,
-                "包含自己 —— 把自己也算作一个实体（默认关，避免 HUD 上永远挂着一个「玩家: 1」）")
-                .apply("xtweak.config");
-
-        /**
-         * 掉落物是否按堆叠数量展开（默认开）。
-         *
-         * <p>打开时一个 64 个钻石的掉落物按物品类型计 <b>64</b>，并显示物品名；
-         * 关掉时按「物品」这个实体类型本身计 <b>1</b>。两种口径都能解释得通，
-         * 所以留成开关而不是写死。</p>
-         */
-        public static final ConfigBoolean EXPAND_ITEMS = new ConfigBoolean(
-                "entityCountExpandItems", true,
-                "展开物品堆叠 —— 掉落物按堆叠数量计数并显示物品名；"
-                        + "关掉后按「物品」实体本身计数（一堆 64 个只算 1）")
-                .apply("xtweak.config");
-
-        /** 最多显示多少类（0 = 不限）。 */
-        public static final ConfigInteger MAX_TYPES = new ConfigInteger(
-                "entityCountMaxTypes", 0, 0, 100,
-                "最大类型数 —— 按数量从多到少排序后只显示前 N 类；0 = 不限制")
-                .apply("xtweak.config");
-
-        /** 数量低于这个值的类型不显示（-1 = 不限）。 */
-        public static final ConfigInteger THRESHOLD = new ConfigInteger(
-                "entityCountThreshold", -1, -1, 1000,
-                "数量阈值 —— 只显示数量 ≥ 此值的类型（例如填 5 就隐藏 1~4 个的零散实体）；-1 = 不限制")
-                .apply("xtweak.config");
-
-        /** 黑名单：实体注册名。 */
-        public static final ListConfigBase BLACKLIST_ENTITIES = new ListConfigBase(
-                "entityCountBlacklistEntities",
-                "实体黑名单 —— 每行一个实体注册名（如 minecraft:zombie）；黑名单模式下不统计这些实体",
+        public static final ListConfigBase FILTER_LIST = new ListConfigBase(
+                "entityCountFilterList",
+                "过滤列表 —— 每行一个实体注册名（如 minecraft:zombie），可搜索、增删、排序；"
+                        + "只在显示模式为「过滤实体」时生效",
                 ListEntryKind.ENTITY, ListConfigBase.ValueFormat.JSON_ARRAY,
-                ImmutableList.of()).apply("xtweak.config");
-
-        /** 黑名单：物品注册名（展开物品堆叠时生效）。 */
-        public static final ListConfigBase BLACKLIST_ITEMS = new ListConfigBase(
-                "entityCountBlacklistItems",
-                "物品黑名单 —— 每行一个物品注册名（如 minecraft:diamond）；展开物品堆叠时生效",
-                ListEntryKind.ITEM, ListConfigBase.ValueFormat.JSON_ARRAY,
-                ImmutableList.of()).apply("xtweak.config");
-
-        /** 白名单：实体注册名。 */
-        public static final ListConfigBase WHITELIST_ENTITIES = new ListConfigBase(
-                "entityCountWhitelistEntities",
-                "实体白名单 —— 白名单模式下只统计这些实体；两套白名单都为空时不作任何过滤",
-                ListEntryKind.ENTITY, ListConfigBase.ValueFormat.JSON_ARRAY,
-                ImmutableList.of()).apply("xtweak.config");
-
-        /** 白名单：物品注册名（展开物品堆叠时生效）。 */
-        public static final ListConfigBase WHITELIST_ITEMS = new ListConfigBase(
-                "entityCountWhitelistItems",
-                "物品白名单 —— 白名单模式下只统计这些物品；两套白名单都为空时不作任何过滤",
-                ListEntryKind.ITEM, ListConfigBase.ValueFormat.JSON_ARRAY,
                 ImmutableList.of()).apply("xtweak.config");
 
         /** 普通实体的文字颜色（ARGB）。 */
@@ -2024,10 +1973,21 @@ public class PersonalConfig
                 .apply("xtweak.config");
 
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
-                HUD_LAYOUT, MODE, FILTER_MODE, INCLUDE_SELF, EXPAND_ITEMS,
-                MAX_TYPES, THRESHOLD,
-                BLACKLIST_ENTITIES, BLACKLIST_ITEMS, WHITELIST_ENTITIES, WHITELIST_ITEMS,
+                HUD_LAYOUT, MODE, FILTER_MODE, FILTER_LIST,
                 TEXT_COLOR, BACKGROUND_COLOR, ITEM_COLOR);
+
+        static
+        {
+            // 过滤模式 / 过滤列表只属于「过滤实体」这条路：选「全部实体」时整行隐藏，
+            // 避免出现「显示模式是全部实体，却还摆着两份不起作用的名单」。
+            ConfigVisibility.register(FILTER_MODE, EntityCount::isFiltering);
+            ConfigVisibility.register(FILTER_LIST, EntityCount::isFiltering);
+        }
+
+        private static boolean isFiltering()
+        {
+            return MODE.getOptionListValue() == ConfigEnums.EntityCountMode.FILTERED;
+        }
     }
 
     /**
