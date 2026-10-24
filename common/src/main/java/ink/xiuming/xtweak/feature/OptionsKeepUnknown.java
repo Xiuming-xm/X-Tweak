@@ -40,6 +40,28 @@ import ink.xiuming.xtweak.config.XTweakConfigs;
  * 典型场景是「给模组升级 / 等模组更新期间先不装它」，
  * 一旦启动过一次没有该模组的游戏，{@code key_*.某地图mod_*} 之类就丢了。</p>
  *
+ * <h2>⚠ 时序（这一段是本功能能不能生效的关键）</h2>
+ *
+ * <p>{@code Options} 是 {@code Minecraft} 构造器里 {@code new} 出来的，它的 {@code load()}
+ * 也在那一刻执行；而 malilib 读取<b>所有模组配置</b>（{@code ConfigManager.loadAllConfigs()}）
+ * 挂在<b>同一个构造器的 {@code RETURN}</b>（{@code InitializationHandler.onGameInitDone()}），
+ * 也就是<b>晚于</b> {@code Options.load()}。更麻烦的是 {@code Minecraft} 构造器在
+ * {@code new Options(...)} 之后紧接着就调了一次 {@code options.save()}（1.21.11 字节码
+ * offset 631），这次保存同样早于配置读取。</p>
+ *
+ * <p>所以扫描阶段<b>不能</b>拿 {@link #isEnabled()} 当闸门：那一刻配置项还是构造时的默认值
+ * （本功能默认 {@code false}），一旦按默认值提前返回，{@link #PENDING} 永远是空的，
+ * 后面所有 {@code save()} 都补不了，<b>功能整场失效</b>（界面上却显示「已启用」）。
+ * 正因为这样：</p>
+ *
+ * <ul>
+ *   <li>{@link #onLoad} <b>无条件扫描</b>（只读文件、只存内存，没有副作用）；</li>
+ *   <li>开关只在 {@link #onSave} 里判 —— 每次保存时配置都已读进来了；</li>
+ *   <li>配置读完的那一刻由 {@code XTweakConfigHandler.load()} 调
+ *       {@link #repairAfterConfigLoaded()} 立刻补写一次，把「启动时那次 {@code options.save()}
+ *       已经写掉的行」当场补回去，不用等用户改设置或退出游戏。</li>
+ * </ul>
+ *
  * <h2>二、本实现补的两个子设置</h2>
  *
  * <p>本实现按本工程惯例
@@ -111,6 +133,16 @@ public final class OptionsKeepUnknown
      */
     private static final Map<String, String> PENDING = new LinkedHashMap<>();
 
+    /**
+     * 本次启动的 {@code options.txt} 路径 —— 由 {@link #onLoad} 记下。
+     *
+     * <p>用途：{@link #onLoad}（扫描）和 {@code Minecraft} 构造器里那次 {@code options.save()}
+     * 都发生在 malilib 读取模组配置之前，那时开关还是默认值；等配置真正读进来
+     * （{@code XTweakConfigHandler.load()}）后，要用这个路径立刻补写一次。
+     * 没有它就得在 config 包里反向依赖 {@code Minecraft.getInstance()}，这里顺手存下来更干净。</p>
+     */
+    private static File LAST_FILE;
+
     private OptionsKeepUnknown()
     {
     }
@@ -122,28 +154,35 @@ public final class OptionsKeepUnknown
     }
 
     /**
-     * 扫描阶段 —— 由 {@code KeepUnknownOptionsMixin} 在 {@code Options.load()} 里、
-     * 原版那条 {@code processOptions} 调用之前调到。
+     * 扫描阶段 —— 由 {@code KeepUnknownOptionsMixin} 在 {@code Options.load()} 的
+     * {@code TAIL}（原版已经读完文件）调到。mixin 把 {@code options.txt} 按
+     * {@code key:value} 扫成 {@link CompoundTag}，这里存进 {@link #PENDING}。
      *
-     * <p>本实现直接让 mixin 把 {@code dataFix} 的<b>结果</b>
-     * {@code compoundTag2} 捕获过来 —— 它是 {@code Options.load()} 里
-     * {@code astore_2} 存下来的那一份，也正是马上要喂给 {@code Options$2} 的对象，
-     * 所以这里读到的就是原版马上要用的同一个实例。</p>
+     * <p><b>这里一律不看开关</b>（原因见类注释「时序」一节）：{@code Options.load()} 发生在
+     * {@code Minecraft} 构造器内部，比 malilib 的 {@code loadAllConfigs()}（同一构造器的
+     * {@code RETURN}）更早，此刻 {@link #isEnabled()} 只会读到默认值。
+     * 扫描本身没有副作用（只读文件、只写内存），真正的开关判定放在
+     * {@link #onSave} / {@link #repairAfterConfigLoaded}。</p>
      *
-     * <p><b>为什么过滤「含冒号的 key」</b>：原版 {@code method_24230}（读文件的那个 lambda）
+     * <p><b>为什么过滤「含冒号的 key」</b>：原版读文件的那个 lambda
      * 对每行做 {@code OPTION_SPLITTER.split(line)} 后只取 {@code next()} 两次，
      * 切不出两段的行会被它整行丢掉；而含冒号的 key 反过来说明这一行至少有两处冒号
      * （key 里一个、分隔处一个），原版读回来时同样对不上，写回去也是死的。
      * 丢掉它们与「只记原版真能读回来的行」这一意图一致。</p>
+     *
+     * @param optionsFile  原版的 {@code options.txt}（存起来给配置加载后的补偿写回用）
+     * @param fixedOptions mixin 从文件扫出来的全部 {@code key:value}
      */
-    public static void onLoad(CompoundTag fixedOptions)
+    public static void onLoad(File optionsFile, CompoundTag fixedOptions)
     {
-        if (isEnabled() == false)
+        LAST_FILE = optionsFile;
+
+        PENDING.clear();
+
+        if (fixedOptions == null)
         {
             return;
         }
-
-        PENDING.clear();
 
         for (String key : fixedOptions.keySet())
         {
@@ -182,6 +221,27 @@ public final class OptionsKeepUnknown
             // 绝不因为本功能让原版保存流程炸掉：吞异常 + 记日志即可
             XtweakLog.error("按键绑定记忆", "补写 options.txt",
                     "补写失败，本次未保留未识别的选项（原版保存流程已正常结束，不影响游戏）", e);
+        }
+    }
+
+    /**
+     * 配置加载完成后的补偿写回 —— 由 {@code XTweakConfigHandler.load()} 在配置真正读进来之后调到。
+     *
+     * <p><b>为什么需要它</b>：{@code Options.load()}（本功能的扫描时机）与 {@code Minecraft}
+     * 构造器里那次 {@code options.save()} 都发生在 malilib 的 {@code loadAllConfigs()} 之前
+     * （见类注释「时序」一节）。扫描是无条件做的，所以 {@link #PENDING} 里已经有行；
+     * 但{@code 启动时那次 save()} 执行时开关还是默认值、补写被跳过，文件里那些行可能已经被写掉。
+     * 配置一读进来就立刻补一次，把它们当场补回去，不依赖「用户改设置」或「正常退出」。语义上它
+     * 等价于又一次 {@link #onSave}，所以幂等：只补文件里没有的 key，重复调用不会写重复行；
+     * 异常在 {@link #onSave} 里已经吞掉，这里不向外抛。</p>
+     */
+    public static void repairAfterConfigLoaded()
+    {
+        File optionsFile = LAST_FILE;
+
+        if (optionsFile != null)
+        {
+            onSave(optionsFile);
         }
     }
 
@@ -232,6 +292,7 @@ public final class OptionsKeepUnknown
 
         if (PersonalConfig.OptionsKeepUnknown.ANNOUNCE.getBooleanValue())
         {
+            XtweakLog.info("按键绑定记忆", "补写完成", "已把 {} 条原版不认识的选项补写回 options.txt", missing.size());
         }
         else
         {

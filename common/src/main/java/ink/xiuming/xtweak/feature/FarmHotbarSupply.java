@@ -43,7 +43,8 @@ import net.minecraft.world.item.Items;
  *
  * <p>只调 {@code Inventory.setSelectedSlot} 与 {@code MultiPlayerGameMode.handleInventoryMouseClick}，
  * 两者都是原版自己的客户端 API（后者就是原版背包界面点击走的那条路），
- * <b>不发任何自定义包</b>。背包换出默认<b>关闭</b>（子设置 {@code farmAutoSearchBackpack}），
+ * <b>不发任何自定义包</b>。背包换出<b>只有一个总开关</b>（「通用」分类的
+ * {@code searchBackpack}，默认开，见 {@code XTweakConfigs.Features.SEARCH_BACKPACK}），
  * 因为容器点击是唯一会真正改动背包内容、且可能被服务端拒绝的一路动作。</p>
  */
 public final class FarmHotbarSupply
@@ -447,12 +448,12 @@ public final class FarmHotbarSupply
     /**
      * 当前这一刻允不允许走「从背包换出物品」那条路。
      *
-     * <p>需求 #16 的配置结构重构（2026-10-16）之后，四个功能是平级的顶层配置项，
-     * 所以「从背包换出物品」也是<b>每个功能一份</b>
-     * （{@link PersonalConfig.FarmCropRunner} / {@link PersonalConfig.FarmFeedRunner} /
-     * {@link PersonalConfig.FarmFishingRunner} 各自的 {@code SEARCH_BACKPACK}）。
-     * {@code FarmAutomationController.beginMode(int)} 在每一刻开始前把当前功能那一份设进来，
-     * 本类只读这个字段 —— 这样这一层不用知道「现在是哪个功能」。</p>
+     * <p><b>2026-10-24 收敛</b>：以前农夫 / 喂食 / 剪毛 / 钓鱼<b>各有一份</b>
+     * {@code SEARCH_BACKPACK} 子设置，{@code FarmAutomationController.beginMode(int)}
+     * 在每一刻开始前把「当前功能那一份」设进来。现在只剩「通用」分类里的一个
+     * 总开关 {@code XTweakConfigs.Features.SEARCH_BACKPACK}，所有调用方都把它的值写进本字段：
+     * 农商在 {@code beginMode} 每刻下发，活塞 / 范围填充 / 精确台阶在借用前临时写、
+     * 用完还原。本类仍然只读这个字段 —— 这样这一层不用知道「现在是哪个功能」。</p>
      */
     private static boolean allowBackpack;
 
@@ -460,18 +461,20 @@ public final class FarmHotbarSupply
     {
     }
 
-    /** 由 {@code FarmAutomationController} 每刻设置：当前功能自己的「从背包换出物品」开关。 */
+    /** 由调用方在取物前设置：当前吃「从背包中取出物品」总开关的哪个值。 */
     public static void setAllowBackpack(boolean value)
     {
         allowBackpack = value;
     }
 
     /**
-     * 读「从背包换出物品」当前开关。
+     * 读「从背包换出物品」当前开关（诊断 / 借用方保存现场用）。
      *
-     * <p>给<b>非农商</b>的功能借用这条通道用（活塞强制破坏要直接从主背包取材料）：
-     * 这些开关本来是「每个功能一份、由 {@code FarmAutomationController.beginMode} 每刻下发」的，
-     * 借用者必须<b>临时改写 → 用完还原</b>，否则会把同一 tick 里农商的配置带偏。</p>
+     * <p>给<b>非农商</b>的功能借用这条通道用（活塞强制破坏要直接从主背包取材料、
+     * 范围填充 / 精确台阶破坏要取建造材料）：它们的取物时刻不在
+     * {@code FarmAutomationController.beginMode} 的下发序列里，所以借用前必须
+     * 显式把 <b>总开关</b> {@code XTweakConfigs.Features.SEARCH_BACKPACK} 的当前值写进来
+     * （需要的话临时改写 → 用完还原），不能让本字段停在上一刻别的功能留下的值。</p>
      */
     public static boolean allowBackpack()
     {
@@ -751,10 +754,10 @@ public final class FarmHotbarSupply
             return RESULT_SWITCHED;
         }
 
-        // ---- 路 2：背包换出（可选，默认关）----
+        // ---- 路 2：背包换出（受「通用」分类的总开关控制，默认开）----
         if (allowBackpack == false)
         {
-            return missing("没开「从背包换出物品」");
+            return missing("没开「从背包中取出物品」总开关");
         }
 
         if (tickCounter < backpackBlockedUntil)
@@ -979,7 +982,7 @@ public final class FarmHotbarSupply
         }
         else if (allowBackpack == false)
         {
-            bagBlockedReason = "没开「从背包换出物品」—— 副手模式需要它才能从背包取东西";
+            bagBlockedReason = "没开「从背包中取出物品」总开关 —— 副手模式需要它才能从背包取东西";
         }
         else if (tickCounter < backpackBlockedUntil)
         {
@@ -1221,9 +1224,22 @@ public final class FarmHotbarSupply
     }
 
     /**
-     * 界面开着且光标里有东西 ⇒ 玩家正在手动拖拽，这一刻让开。
+     * 界面开着时，这一刻要不要「让开」。
      *
-     * <p>光标为空时（只是打开背包看）不算「忙」—— 模组可以正常干活。</p>
+     * <p><b>2026-10-24 修正：不再「任何界面 ⇒ 让开」</b>。旧实现只要
+     * {@code minecraft.screen != null} 就返回 true（哪怕只是打开背包看一眼），
+     * 于是「一开背包功能就停」—— 这是用户点名要修的那条。</p>
+     *
+     * <p>现在与 {@code ArmorSlotSwap.canClick} 同口径：</p>
+     * <ul>
+     *   <li>{@code screen == null} ⇒ 不忙（允许换物）；</li>
+     *   <li>真正的别的容器（{@code containerMenu != inventoryMenu}，例如箱子 / 工作台 /
+     *       创造物品栏）⇒ 忙 —— 点击会落到那个容器上，绝不能发；</li>
+     *   <li>光标（{@code containerMenu.getCarried()}）里有物品 ⇒ 忙 —— 玩家正在拖拽，
+     *       这一刻必须让开（<b>用户明确要求保持这一条</b>，不放宽）；</li>
+     *   <li>其它界面（背包 / 聊天 / ESC 菜单 / 设置）不替换 {@code containerMenu}，
+     *       光标又是空的 ⇒ 不忙。</li>
+     * </ul>
      */
     private static boolean isPlayerBusyWithScreen(LocalPlayer player)
     {
@@ -1232,6 +1248,14 @@ public final class FarmHotbarSupply
         if (minecraft == null || minecraft.screen == null)
         {
             return false;
+        }
+
+        // 真正的别的容器：containerMenu 已被替换，本地点击 / 服务端都会按那个菜单解释槽位索引。
+        // 用「就是不是 player.inventoryMenu」判，比 containerId == 0 更可靠 ——
+        // 创造模式的 ItemPickerMenu 的 containerId 也是 0，但它不是背包菜单。
+        if (player.containerMenu != player.inventoryMenu)
+        {
+            return true;
         }
 
         return player.containerMenu.getCarried().isEmpty() == false;
@@ -1245,7 +1269,7 @@ public final class FarmHotbarSupply
      *
      * <h2>2026-10-19 审计修正：补上主背包通道</h2>
      *
-     * <p>旧实现只找快捷栏，于是 {@code FarmFishingRunner.SEARCH_BACKPACK}（默认开）完全是
+     * <p>旧实现只找快捷栏，于是「从背包中取出物品」总开关（默认开）完全是
      * 空转配置 —— 鱼竿只在主背包时自动钓鱼会一直报「快捷栏里没有鱼竿」。
      * 这里复用 {@link #acquireMainHandFromBag}：与按物品身份取物的背包通道完全同一套
      * 记账 / 点击 / 本地校验 / 失败收尾。</p>
@@ -1303,7 +1327,7 @@ public final class FarmHotbarSupply
         // ---- 主背包通道 ----
         if (allowBackpack == false)
         {
-            return missing("没开「从背包换出物品」");
+            return missing("没开「从背包中取出物品」总开关");
         }
 
         if (tickCounter < backpackBlockedUntil)
@@ -1401,7 +1425,7 @@ public final class FarmHotbarSupply
         // 旧实现只找快捷栏；「喂食」这种「候选是一组物品」的取物一旦只落在背包里就永远取不到。
         if (allowBackpack == false)
         {
-            return missing("没开「从背包换出物品」");
+            return missing("没开「从背包中取出物品」总开关");
         }
 
         if (tickCounter < backpackBlockedUntil)
@@ -1521,6 +1545,43 @@ public final class FarmHotbarSupply
     public static void releaseNoTarget(LocalPlayer player, MultiPlayerGameMode gameMode, int owner)
     {
         if (hasOpenLedger() == false || owner == 0 || ledgerOwner != owner)
+        {
+            return;
+        }
+
+        settle(player, gameMode);
+    }
+
+    /**
+     * <b>立即收尾</b>：不管账本里的东西是不是还拿在手上 / 还在那一格，都<b>当 tick 换回去</b>。
+     *
+     * <h2>为什么需要它（2026-10-24，「离开农田 / 目标消失后不还原」）</h2>
+     *
+     * <p>{@link #release} 的语义是「手上还拿着就继续留着」，这是为了支持「换出一次 →
+     * 连续使用多刻」。但它有代价：只要目标物品还在手上 / 副手里，账本就永远不会自己结算。
+     * 玩家<b>离开农田 / 目标消失 / 关掉功能</b>之后，那些已经没用的种子 / 食物 / 剪刀 /
+     * 骨粉仍然被「还拿着」判据保着，靠 {@link #endTick} 的 {@code 100} 刻闲置兜底才慢慢归还
+     * （副手最明显：被寄存的盾牌 / 工具要等 5 秒才回来，期间功能看着像「卡住了」）。
+     * 真正该做的是：<b>控制器一旦判定「这一刻不再干活」，就在同一 tick 把账收掉</b> ——
+     * 现场还原不会比下一刻更危险，反而避免了「下一刻玩家已经走远 / 换了物品」时
+     * 账本里的槽位索引对不上的问题。</p>
+     *
+     * <p>{@link #releaseNoTarget(LocalPlayer, MultiPlayerGameMode, int)} 只能按 owner 收
+     * 「自己那一笔」；而「停止工作 / 玩家离开」时不一定知道 / 还在乎是哪个子流程开的账，
+     * 所以这里不按 owner 过滤，直接复用 {@link #settle} 把当前<b>唯一</b>那笔账
+     * （主手背包换出 / 副手换出 / 剪毛都记在同一份账本里）收干净。账本本身同一时刻只有一笔，
+     * 不需要知道 owner。</p>
+     *
+     * <p>{@code settle} 自带两条保护：真正别的容器开着（点击会被服务端按别的菜单解释）、
+     * 或光标里有物品（玩家在拖拽）时它<b>不会</b>清账，本方法因此可以每 tick 安全调用，
+     * 条件一放开就会在那一 tick 真正收尾。</p>
+     *
+     * <p>调用点：{@code FarmAutomationController.onClientTick()} 里
+     * {@code canRun == false} 的那条路径（功能全关 / 玩家离开 / 死亡 / 真正的容器界面）每 tick 一次。</p>
+     */
+    public static void releaseImmediately(LocalPlayer player, MultiPlayerGameMode gameMode)
+    {
+        if (hasOpenLedger() == false)
         {
             return;
         }

@@ -115,7 +115,9 @@ public final class FeatureCategories
         map.put(Category.GENERAL, ImmutableList.of(
                 // 高亮方式：统一设置三类高亮框（框选白框 / 工作蓝框 / 错误橙框）的
                 // 颜色、粗细、是否穿透渲染、是否渲染面
-                "highlightStyle"
+                "highlightStyle",
+                // 从背包中取出物品：所有功能共用的「不在快捷栏时从主背包换出」总开关
+                "searchBackpack"
         ));
 
         map.put(Category.AUTO, ImmutableList.of(

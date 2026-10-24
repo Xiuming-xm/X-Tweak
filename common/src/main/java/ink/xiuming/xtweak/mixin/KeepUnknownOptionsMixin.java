@@ -190,6 +190,12 @@ public class KeepUnknownOptionsMixin
      * {@code key:value} 的格式把文件扫一遍，得到的就是「文件里有哪些 key」——
      * 与捕获 {@code compoundTag2} 等价，且<b>没有任何可被重映射写坏的字符串</b>。
      * 读文件失败时直接返回（等价于本功能不生效），绝不打断原版加载。</p>
+     *
+     * <p><b>⚠ 时序</b>：{@code Options.load()} 发生在 {@code Minecraft} 构造器内部，
+     * 比 malilib 的 {@code loadAllConfigs()}（同一构造器的 RETURN）更早 —— 这里
+     * {@link ink.xiuming.xtweak.config.XTweakConfigs} 的开关值还是默认值。
+     * 所以本次调用只做「扫描 + 记住文件路径」，<b>不能</b>在这里判断开关
+     * （详见 {@link ink.xiuming.xtweak.feature.OptionsKeepUnknown} 类注释「时序」一节）。</p>
      */
     @Inject(method = "load()V", at = @At("TAIL"))
     private void optionsKeepUnknown$captureLoadedData(CallbackInfo ci)
@@ -215,7 +221,7 @@ public class KeepUnknownOptionsMixin
             return;
         }
 
-        OptionsKeepUnknown.onLoad(loaded);
+        OptionsKeepUnknown.onLoad(this.optionsFile, loaded);
     }
 
     /**

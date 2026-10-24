@@ -1618,32 +1618,24 @@ public class XTweakConfigs
                         + "纯客户端，放置走原版右键，不发自定义包").apply(PREFIX);
 
         /**
-         * 无限鞘翅耐久（换甲重置，<b>2026-10-17 新增</b>，追加在 {@code Features} 末尾，未改动既有字段）。
+         * 无限鞘翅耐久（<b>2026-10-24 重建</b>，位置与原来相同，未改动既有字段）。
          *
          * <p>原版扣鞘翅耐久只发生在服务端的 {@code LivingEntity.updateFallFlying()}：
-         * 连续滑翔到第 20 / 40 / 60 刻各扣 1 点，读的是 {@code fallFlyTicks}，
-         * 而 {@code isFallFlying() == false} 时该字段<b>整型归零</b>。所以本功能做的是：
-         * 在跨过第 20 刻之前把胸甲槽换成一个备用胸甲（服务端看到未滑翔 ⇒ 计数器归零），
-         * 等服务端真的把滑翔停下之后再换回鞘翅、并把滑翔重新接上。</p>
+         * 连续滑翔每 <b>20 刻扣 1 点</b>，读的是 {@code fallFlyTicks}，而
+         * {@code isFallFlying() == false} 时该字段<b>整型归零</b>。所以本功能做的是：
+         * 在跨过第 20 刻之前把胸甲槽换成胸甲（服务端看到未滑翔 ⇒ 计数器归零），
+         * 再换回鞘翅并把滑翔重新接上。</p>
          *
-         * <p><b>换甲会真的中断一次滑翔</b>（客户端与服务端各停 2~4 刻），所以「重新进入滑翔」
-         * 是本功能的核心：换回鞘翅后调 {@code Player.tryToStartFallFlying()}（javap：
-         * {@code isFallFlying == false && canGlide() && !isInWater()} ⇒ {@code setSharedFlag(7, true)}），
-         * 再发一个原版的 {@code ServerboundPlayerCommandPacket(START_FALL_FLYING)} ——
-         * 与 {@code LocalPlayer.aiStep()} 里「跳跃键 + tryToStartFallFlying + 发包」那段完全同一条路。</p>
+         * <p>子设置只有两项 —— 自动切换鞘翅、切换间隔，见
+         * {@link PersonalConfig.ElytraDurability}。</p>
          *
-         * <p><b>安全阀</b>：血量 ≤ 3 颗心 / 正在挨打 / 附近 8 格有敌对生物 / 脚下 8 格不是全空 /
-         * 背包里没有备用胸甲 / 玩家没在滑翔 / 有界面打开 ⇒ 一个点击都不发（宁可失效，不许摔人）。
-         * 完整论证见 {@code 本功能} 的类注释。</p>
-         *
-         * <p><b>纯客户端</b>：只用原版 {@code MultiPlayerGameMode.handleInventoryMouseClick} 换甲、
-         * 只发原版已有的 {@code ServerboundPlayerCommandPacket}，不含任何自定义包。</p>
+         * <p><b>纯客户端</b>：只用原版 {@code MultiPlayerGameMode.handleInventoryMouseClick}
+         * 换甲、只发原版已有的 {@code ServerboundPlayerCommandPacket}，不含任何自定义包。</p>
          */
         public static final ConfigBooleanHotkeyedWithSettings ELYTRA_DURABILITY = new ConfigBooleanHotkeyedWithSettings(
                 "elytraDurability", false, "", PersonalConfig.ElytraDurability.OPTIONS,
-                "无限鞘翅耐久 —— 快扣耐久前把胸甲换成备用胸甲、停一下滑翔再换回鞘翅并重新起飞，"
-                        + "计数器归零所以永不走耐久；换甲会中断一次滑翔，血量低 / 附近有敌对生物 / "
-                        + "贴地 / 没有备用胸甲时完全不动；纯客户端，只用原版容器点击与跳跃命令包").apply(PREFIX);
+                "无限鞘翅耐久 —— 滑翔中周期性用 2 游戏刻把鞘翅换成胸甲再换回鞘翅并重新进入滑翔，"
+                        + "让服务端的滑翔计时归零、鞘翅永不掉耐久；默认每 18 刻一次").apply(PREFIX);
 
         /**
          * 猪灵防仇恨自动换金装（<b>2026-10-17 新增</b>，追加在 {@code Features} 末尾）。
@@ -2544,6 +2536,30 @@ public class XTweakConfigs
                 "连发弩 —— 长按右键连续发射，松开后自动补好一发[只对弩生效、纯客户端；默认关]")
                 .apply(PREFIX);
 
+        /**
+         * <b>从背包中取出物品</b>（<b>总开关</b>，默认开）。
+         *
+         * <p>需要用的物品（种子 / 骨粉 / 食物 / 剪刀 / 建材 / 活塞材料等）不在快捷栏时，
+         * 自动从主背包换进快捷栏或副手，做完保证换回。它是<b>所有功能</b>的
+         * 「从背包取物」总开关：自动农夫 / 自动喂食 / 自动剪毛 / 自动钓鱼 /
+         * 活塞强制破坏 / 范围填充 / 精确台阶破坏等一律读它。</p>
+         *
+         * <p>默认<b>开</b>：重构前鱼竿那一路的同类子设置默认就是开的，其它几路默认关；
+         * 收敛成一个总开关后统一取「开」，需要更保守时在这里一次性关掉即可
+         * （关掉后各功能退回「只用快捷栏 / 两只手已经拿着的」）。</p>
+         *
+         * <p>纯客户端：只调原版 {@code MultiPlayerGameMode.handleInventoryMouseClick}
+         * 的 {@code ClickType.SWAP}（背包界面点击走的就是这条路），<b>不发任何自定义包</b>。
+         * 这是唯一会真正改动背包内容、而且可能被服务端拒绝并回滚的一路动作，
+         * 所以各功能都有「换出当刻校验本地预测 → 失败立刻收尾」的记账。</p>
+         */
+        public static final ConfigBooleanHotkeyedWithSettings SEARCH_BACKPACK = new ConfigBooleanHotkeyedWithSettings(
+                "searchBackpack", true, "", ImmutableList.of(),
+                "从背包中取出物品 —— 需要用的物品（种子/骨粉/食物/剪刀/建材/活塞材料等）"
+                        + "不在快捷栏时，自动从主背包换进快捷栏或副手，做完保证换回；"
+                        + "这是所有功能的总开关[默认开]")
+                .apply(PREFIX);
+
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
                 HIGHLIGHT_STYLE,
                 MULTI_DIRECTIONAL_MOVEMENT,
@@ -2643,7 +2659,8 @@ public class XTweakConfigs
                 SPEAR_INTERACTION_FIX,
                 ENTITY_SCALE_GUARD,
                 GUI_USE_FIX,
-                CROSSBOW_NO_COOLDOWN
+                CROSSBOW_NO_COOLDOWN,
+                SEARCH_BACKPACK
         );
 
         static

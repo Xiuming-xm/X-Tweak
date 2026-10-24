@@ -201,10 +201,10 @@ public final class ContainerFillSession
             }
         }
 
-        XtweakLog.info(LOG_TAG, "静默会话", "发起静默开箱：{} @ {}（probe={}，服务端临时松开潜行={}）",
+        // 每次「静默开箱」都会调到这里（一次粘贴可能开很多个容器）：只留 DEBUG，不写 INFO。
+        // 原来这里有一条 INFO + 紧随其后一条内容几乎相同的 DEBUG，合并成下面这一条。
+        XtweakLog.debug(LOG_TAG, "静默会话", "发起静默开箱：{} @ {}（probe={}，服务端临时松开潜行={}）",
                 session.blockId, pos.toShortString(), session.probe, releasedServerSneak);
-        XtweakLog.debug(LOG_TAG, "静默会话", "已发送静默开箱请求：{} @ {}（服务端临时松开潜行={}）",
-                session.blockId, pos.toShortString(), releasedServerSneak);
 
         return session;
     }

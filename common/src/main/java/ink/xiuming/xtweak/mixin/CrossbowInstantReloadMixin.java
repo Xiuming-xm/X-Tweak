@@ -40,8 +40,6 @@ public abstract class CrossbowInstantReloadMixin
     {
         if (CrossbowNoCooldown.shouldInstantReload(stack))
         {
-            CrossbowNoCooldown.trace("getChargeDuration orig=" + cir.getReturnValue() + " -> 1");
-
             cir.setReturnValue(Integer.valueOf(1));
         }
     }

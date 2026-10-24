@@ -18,10 +18,13 @@ logs/
 hs_err_pid*.log
 replay_pid*.log
 
-# ===== 临时脚本 =====
+# ===== 临时脚本 / 备份 =====
 _tmp_*.py
 _tmp_*.ps1
 _tmp_*.txt
+_tmp_*.json
+_tmp_*/
+_backup_*/
 
 # ===== IDE =====
 .idea/

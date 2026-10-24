@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 import fi.dy.masa.malilib.event.TickHandler;
+import ink.xiuming.xtweak.config.XTweakConfigs;
 import ink.xiuming.xtweak.feature.FarmHotbarSupply;
 import ink.xiuming.xtweak.feature.SelfActionGuard;
 import ink.xiuming.xtweak.feature.XtweakLog;
@@ -3430,9 +3431,13 @@ public final class PbBreakSession
      * 显式改成「PB 需要的样子」，并<b>用完立刻还原</b> —— 否则会把同一 tick 里农商的配置带偏：</p>
      *
      * <ul>
-     *   <li>{@code allowBackpack = true}：材料默认放在主背包，这正是本需求要的
-     *       「直接从背包取材料」。旧版没有这一行，{@code acquire} 会直接以
-     *       「没开『从背包换出物品』」返回，用户看到的就是「文字说能从背包取、实际取不出来」。</li>
+     *   <li>{@code allowBackpack = 总开关}：材料默认放在主背包，这正是本需求要的
+     *       「直接从背包取材料」。2026-10-24 起「从背包换出物品」已收敛成「通用」分类的
+     *       总开关 {@code XTweakConfigs.Features.SEARCH_BACKPACK}（默认开），所以这里写的是
+     *       它的<b>当前值</b>，而不是写死 true —— 用户关掉总开关后活塞也只认快捷栏 / 两只手，
+     *       与自动农商 / 精确台阶 / 范围填充保持同一口径。旧版没有这一行，{@code acquire}
+     *       会直接以「没开『从背包换出物品』」返回，用户看到的就是「文字说能从背包取、
+     *       实际取不出来」。</li>
      *   <li>{@code allowedHotbarSlots = 空集}：空集 = 任意<b>空</b>快捷栏格都能当承接格；
      *       农商的槽位白名单（例如 {@code 6,7,8,9}）不该限制 PB。</li>
      *   <li>{@code preferOffhand = false}：PB 所有放置都走 {@code MAIN_HAND}，
@@ -3446,7 +3451,11 @@ public final class PbBreakSession
         boolean previousPreferOffhand = FarmHotbarSupply.preferOffhand();
 
         FarmHotbarSupply.setAcquireOwner(PB_LEDGER_OWNER);
-        FarmHotbarSupply.setAllowBackpack(true);
+        // 2026-10-24：「从背包中取出物品」已收敛成「通用」分类的<b>一个总开关</b>
+        // （{@code XTweakConfigs.Features.SEARCH_BACKPACK}，默认开）。活塞这里仍然
+        // 「临时改写 → 用完还原」，但写的是总开关的当前值 —— 关掉它时材料只在主背包
+        // 就取不到，与自动农商 / 精确台阶 / 范围填充同一口径。
+        FarmHotbarSupply.setAllowBackpack(XTweakConfigs.Features.SEARCH_BACKPACK.getBooleanValue());
         FarmHotbarSupply.setAllowedHotbarSlots(java.util.Set.of());
         FarmHotbarSupply.setPreferOffhand(false);
 

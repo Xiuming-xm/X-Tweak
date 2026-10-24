@@ -117,12 +117,13 @@ import net.minecraft.world.item.ItemStack;
  * {@link PiglinGoldArmor} 的每刻检查在同一 tick 里把鞘翅耐久的账<b>收掉了</b>：</p>
  *
  * <pre>
+ * 历史故障（2026-10-23 重构前，相关的三个旧类已删除）：
  * Minecraft.tick() TAIL（MinecraftTickMixin，顺序固定）：
- *   1) ElytraDurabilityGuard.onClientTick()   → equip() 发 SWAP，本地预测胸甲槽=备用甲，打「+0 刻」
- *   2) PiglinGoldArmor.onClientTick()          → 没有猪灵在范围（滑翔时必然）→ restore()
- *                                              → 遍历 SLOTS = {HEAD, CHEST, LEGS, FEET}
- *                                              → CHEST 上有账（是鞘翅耐久建的）→ release(CHEST)
- *                                              → unequip() 再发一次 SWAP，把鞘翅换回来 + 删账
+ *   1) 旧「无限耐久」类.onClientTick()   → equip() 发 SWAP，本地预测胸甲槽=备用甲，打「+0 刻」
+ *   2) PiglinGoldArmor.onClientTick()    → 没有猪灵在范围（滑翔时必然）→ restore()
+ *                                        → 遍历 SLOTS = {HEAD, CHEST, LEGS, FEET}
+ *                                        → CHEST 上有账（是鞘翅耐久建的）→ release(CHEST)
+ *                                        → unequip() 再发一次 SWAP，把鞘翅换回来 + 删账
  * 下一 tick：胸甲槽=elytra（「+1 刻」）、服务端从未看见过「没穿鞘翅」、
  *           ARMORED 窗口结束时 unequip 发现账已不存在 → 「换回鞘翅的点击没有生效」
  * </pre>
@@ -169,7 +170,10 @@ import net.minecraft.world.item.ItemStack;
  *   <li><b>反向（耐久抢占正在滑翔的自动切换账）在物理上不可行</b>：收掉自动切换的账会先把
  *       玩家的原胸甲换回身上、把鞘翅塞进快捷栏，人立刻停止滑翔；耐久那一轮也无法保证重新起飞。
  *       所以自动切换持账期间耐久<b>让位</b>（每刻一条节流日志），落地还原、账本清掉后自动恢复。
- *       这条已在 {@link ElytraDurabilityGuard} 的「让位」日志与交付报告里明确写出。</li>
+ *       这条已在旧「无限耐久」类的「让位」日志与交付报告里明确写出。
+ *       （2026-10-23 重构后，两个鞘翅功能已改为各留一道单向护栏：
+ *        {@code ElytraAutoSwitchSimple} 与 {@code ElytraDurabilityCycle}，
+ *        不再共用这套账本仲裁。）</li>
  * </ol>
  */
 public final class ArmorSlotSwap

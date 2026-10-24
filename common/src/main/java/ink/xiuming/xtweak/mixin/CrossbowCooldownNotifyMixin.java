@@ -26,7 +26,6 @@ public abstract class CrossbowCooldownNotifyMixin
     @Inject(method = "handleItemCooldown", at = @At("HEAD"), require = 0)
     private void xtweak$onServerCooldown(ClientboundCooldownPacket packet, CallbackInfo ci)
     {
-        CrossbowNoCooldown.diag("服务端冷却包", null);
         if (packet == null)
         {
             return;

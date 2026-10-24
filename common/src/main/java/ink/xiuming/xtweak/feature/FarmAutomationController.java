@@ -67,8 +67,8 @@ import net.minecraft.world.phys.Vec3;
  *       {@link #weedRound}；「除花」是极性相反的同一个开关。</li>
  *   
  *   <li><b>喂食 / 剪毛已彻底分开</b>：{@link #feedRound} 只喂食（手上是不是剪刀都不管），
- *       {@link #shearRound} 只剪毛（拿着剪刀才动作，没剪刀时按本组自己的「自动切出剪刀 /
- *       从背包取剪刀」把它取出来）。两者各自有一级开关，同一 tick 的先后见 {@link #runRound}。</li>
+ *       {@link #shearRound} 只剪毛（拿着剪刀才动作，没剪刀时按本组自己的「自动切出剪刀」 +
+ *       通用总开关「从背包中取出物品」把它取出来）。两者各自有一级开关，同一 tick 的先后见 {@link #runRound}。</li>
  *   <li><b>钓鱼咬钩</b>：<b>两档可选</b>（{@code farmAutoFishingDetectionMode}）。
  *       默认 <b>实体检测</b>：直接读浮标本体同步下来的咬钩状态（{@code FishingHook.biting}，
  *       由 {@code DATA_BITING} 驱动，见 {@link #isFishBitingByEntity} 与
@@ -236,6 +236,16 @@ public final class FarmAutomationController
     private static final int LEDGER_OWNER_SHEAR = 4;
 
     /**
+     * 催熟两轮（骨粉 / 烈焰粉）<b>各用各的编号</b>。
+     *
+     * <p>它们是同一刻里先后跑的两轮、材料不同。共用一个编号时，「骨粉轮这一刻没有可催熟的
+     * 目标」触发的收账会把「烈焰粉轮上一刻刚换出来的烈焰粉」也收掉，下一刻再换回来 ——
+     * 每刻来回倒腾。分开之后各收各的。</p>
+     */
+    private static final int LEDGER_OWNER_BONEMEAL = 6;
+    private static final int LEDGER_OWNER_BLAZE = 7;
+
+    /**
      * 当前这一刻属于哪个功能（{@link #MODE_FARMER} 等）。
      *
      * <p>只用来在 {@link #acquireForAutoSwitch} 与
@@ -253,6 +263,18 @@ public final class FarmAutomationController
     private static long fishRecastAt;
     private static Item lastSeed;
     private static boolean abortRestOfTick;
+
+    /**
+     * 这一 tick 里「收割后立即补种」({@code replantSameCrop}) 是否已经用同一笔「补种」账本。
+     *
+     * <p>2026-10-24 新增：它和 {@link #plantRound} 共用 {@link #LEDGER_OWNER_PLANT} 这笔账
+     * （补种两种路径用的就是同一种种子）。{@code plantRound} 在「附近没有空耕地」时会立刻收掉
+     * 补种的账；但如果本 tick 的 {@code replantSameCrop} 刚刚换出种子、正要连续种下一个成熟作物，
+     * 那一收就会变成「收掉 → 下一刻重新换出」的每 tick 来回倒腾。所以有它参与时这一 tick 不收，
+     * 等真正没有成熟作物可补种的那一 tick 再收。</p>
+     */
+    private static boolean replantRanThisTick;
+
     private static boolean warnedNoRod;
     private static boolean warnedFishingFilter;
     private static boolean warnedFishingFluid;
@@ -334,6 +356,21 @@ public final class FarmAutomationController
             else
             {
                 resetRuntimeState();
+
+                // ---- 2026-10-24：「停止工作 / 玩家离开」时<b>当 tick</b>还原换出账本 ----
+                //
+                // 走不到这里时（功能全关 / 玩家死亡或旁观 / 玩家离开世界 / 真正的容器界面开着），
+                // 旧实现只在 resetRuntimeState() 里清运行期状态，<b>账本不动</b>：
+                // 换出来的种子 / 食物 / 剪刀仍然留在手上或副手，要靠 FarmHotbarSupply.endTick 的
+                // 「闲置 100 刻（5 秒）」兜底才归还；副手尤其明显 —— 被寄存到背包里的盾牌 / 工具
+                // 要等 5 秒才回来，玩家看到的是「功能都关了，东西还卡在副手」。
+                //
+                // 为什么要在这个 tick 就收：这一刻控制器已经明确知道「不再干活」了，
+                // 再等下一刻 / 等闲置，只会在玩家走远、切换物品之后才去还原，
+                // 那时账本里记的槽位索引很可能已经对不上。releaseImmediately 内部复用 settle，
+                // 自带「真正的别的容器开着 / 光标有物品时不动、只等条件放开」的保护，
+                // 所以每 tick 调用是安全且幂等的。
+                FarmHotbarSupply.releaseImmediately(player, gameMode);
             }
         }
         finally
@@ -357,7 +394,22 @@ public final class FarmAutomationController
 
         // 开着界面 / 容器时一律不动手：这时候玩家的意图不是「让机器人干活」，
         // 而且容器打开时 containerId 不是 0，背包换出的点击会打到别的容器上。
-        if (minecraft.screen != null)
+        //
+        // ---- 2026-10-24 修正：不再「任何界面 ⇒ 停摆」 ----
+        //
+        // 旧判断是 {@code minecraft.screen != null ⇒ return false}，于是玩家只是
+        // 打开背包整理一下 / 看一眼聊天 / 按 ESC，自动农商的整条 tick 都被跳过，
+        // 表现为「一开背包功能就停」。
+        //
+        // 现在与新口径对齐（同 {@code ArmorSlotSwap.canClick}）：
+        //   · screen == null            ⇒ 允许；
+        //   · 真正的别的容器（containerMenu != inventoryMenu，例如箱子 / 工作台 /
+        //     创造物品栏）⇒ 拦，点击会落到那个容器上；
+        //   · 光标里有物品              ⇒ 拦（玩家正在拖拽，绝不能抢槽；用户明确要求保持）；
+        //   · 背包 / 聊天 / ESC 菜单等不替换 containerMenu 的界面 ⇒ 允许。
+        if (minecraft.screen != null
+                && (player.containerMenu != player.inventoryMenu
+                        || player.containerMenu.getCarried().isEmpty() == false))
         {
             return false;
         }
@@ -669,26 +721,19 @@ public final class FarmAutomationController
     }
 
     /**
-     * 当前功能自己的「从背包换出物品」子设置。
+     * 「从背包中取出物品」<b>总开关</b>（{@code XTweakConfigs.Features.SEARCH_BACKPACK}）。
      *
-     * <p>它与「自动切换快捷栏」一起构成了取物的两层。除草不需要物品，所以没有这一项。</p>
+     * <p>与「自动切换快捷栏」一起构成了取物的两层。除草不需要物品，所以不受它影响。</p>
+     *
+     * <p><b>2026-10-24 收敛</b>：以前农夫 / 喂食 / 剪毛 / 钓鱼<b>各有一份</b>同名子设置，
+     * 四处机制完全相同、默认值却不一样（鱼竿默认开、其它默认关），用户在界面里要分别找。
+     * 现在统一成「通用」分类里的一个总开关，读取点只剩这一处 —— 底下所有
+     * {@code acquire*} 通道都经由 {@code beginMode} 把同一个布尔值下发给
+     * {@link FarmHotbarSupply#setAllowBackpack(boolean)}。</p>
      */
     private static boolean searchBackpack()
     {
-        switch (currentMode)
-        {
-            case MODE_FARMER:
-                return PersonalConfig.FarmCropRunner.SEARCH_BACKPACK.getBooleanValue();
-            case MODE_FEED:
-                return PersonalConfig.FarmFeedRunner.SEARCH_BACKPACK.getBooleanValue();
-            case MODE_SHEAR:
-                return PersonalConfig.FarmShearRunner.SEARCH_BACKPACK.getBooleanValue();
-            case MODE_FISHING:
-                return PersonalConfig.FarmFishingRunner.SEARCH_BACKPACK.getBooleanValue();
-            case MODE_WEED:
-            default:
-                return false;
-        }
+        return XTweakConfigs.Features.SEARCH_BACKPACK.getBooleanValue();
     }
 
     /** 把某个功能的「每刻数量」配置读成一个动作预算。 */
@@ -733,6 +778,10 @@ public final class FarmAutomationController
         // 可可 / 催熟各 1）。共用之后才与「合计」一致，也才真的能起到「别让服务端把这一刻
         // 当异常高频」的作用。
         Budget budget = new Budget(perTick);
+
+        // 本 tick 还没有「收割后就地补种」参与；replantSameCrop 一旦真的换出种子就会置 true，
+        // plantRound 看到它就不会在「附近没有空耕地」时把同一笔账收掉（理由见字段注释）。
+        replantRanThisTick = false;
 
         // ---- 1) 收割（收完就地补种同一种作物；没种子也照样收）----
         harvestRound(player, gameMode, budget);
@@ -943,7 +992,9 @@ public final class FarmAutomationController
             return;
         }
 
-        int swap = acquireForAutoSwitch(player, gameMode, seed);
+        // 与 {@link #plantRound} 共用「补种」这一个账本归属：两条路径用的就是同一种种子，
+        // 分开编号反而会出现「这条路径换出来、另一条收不掉」的漏账。
+        int swap = acquireForAutoSwitch(player, gameMode, seed, LEDGER_OWNER_PLANT);
 
         if (swap == FarmHotbarSupply.RESULT_PENDING_SWAP)
         {
@@ -956,6 +1007,10 @@ public final class FarmAutomationController
         {
             return;
         }
+
+        // 种子已经到手（HELD / SWITCHED）：本 tick 由「收割后补种」占着这笔补种账本。
+        // 下面 if (hasTarget) 的「没有空耕地就收账」这一 tick 不能收，否则会每 tick 反复换出换回。
+        replantRanThisTick = true;
 
         try
         {
@@ -1095,12 +1150,76 @@ public final class FarmAutomationController
         {
             XtweakLog.once("farmAuto.noSeed", FEATURE_ID, "补种",
                     "主手 / 副手 / 快捷栏里都没有可种的种子，本功能的「补种」不会做任何事"
-                            + "（如需从主背包自动换出，请打开子设置「从背包换出物品」）");
+                            + "（如需从主背包自动换出，请打开「通用」分类的「从背包中取出物品」总开关）");
 
             // 2026-10-19：目标确实不存在时别让上一刻留下的账本一直等到 100 刻闲置兜底。
             // 用 releaseNoTarget（按「补种」这个账本归属匹配）—— 目标不存在就意味着「这一轮结束了」，
             // 哪怕那笔账里的种子还拿在手上也要立刻还原；同时不会误收同一刻其它子流程（骨粉 / 可可）的账。
             FarmHotbarSupply.releaseNoTarget(player, gameMode, LEDGER_OWNER_PLANT);
+
+            return;
+        }
+
+        // ---- 2026-10-24：先扫目标，再取种子（与 fertilizeRound 同一套理由）----
+        //
+        // 旧顺序是「先 acquire 种子 → 再扫可种位置」。玩家走出农田 / 附近没有空耕地时，
+        // acquire 仍然每刻被调用（副手模式返回 HELD 并「认领」本刻），而 finally 的 release
+        // 又因为「种子还在副手」而保留账本 —— 那笔账就永远不会结算：副手里的种子、
+        // 被寄存的盾牌 / 工具要等玩家彻底关掉功能后才靠 100 刻闲置兜底回来。
+        // 先扫目标、没有目标就直接 releaseNoTarget，「离开农田」当刻就能还原。
+        net.minecraft.world.level.block.Block seedBlock =
+                FarmFeedTables.seedBlock(new ItemStack(seedItem));
+
+        if (seedBlock == null)
+        {
+            // 这个物品在种子表里查不到对应方块 ⇒ 这一轮没有可种目标。
+            FarmHotbarSupply.releaseNoTarget(player, gameMode, LEDGER_OWNER_PLANT);
+
+            return;
+        }
+
+        BlockState plantState = seedBlock.defaultBlockState();
+        Level level = player.level();
+        int radius = range(MODE_FARMER, PersonalConfig.FarmCropRunner.RANGE_FARMER);
+
+        // 与催熟轮相同：scan() 返回的是共享缓冲，acquireForAutoSwitch 不会调用 scan，
+        // 所以预扫结果可以直接给下面的正式循环复用（不要在这里再 scan 一次）。
+        List<BlockPos> positions = scan(player, radius);
+        boolean hasTarget = false;
+
+        for (BlockPos pos : positions)
+        {
+            if (FarmFeedTables.canPlantAt(level, pos, plantState) == false)
+            {
+                continue;
+            }
+
+            if (level.getBlockState(pos.below()).getBlock() == Blocks.KELP_PLANT)
+            {
+                continue;
+            }
+
+            if (isWithinBlockReach(player, pos.below()) == false)
+            {
+                continue;
+            }
+
+            hasTarget = true;
+            break;
+        }
+
+        if (hasTarget == false)
+        {
+            // 目标刚才还有、这一刻没了 ⇒ 立刻收掉「补种」这笔账（按 owner 精确匹配，
+            // 不会误收同一 tick 里骨粉 / 可可豆的账）。
+            //
+            // 唯一的例外：本 tick 的「收割后立即补种」刚刚换出种子、还要连续种下一个成熟作物
+            // （{@link #replantRanThisTick}）。那种情况下这笔账正被使用，收了就会变成
+            // 「收掉 → 下一刻重新换出」的每 tick 来回倒腾；等真正没有成熟作物可补种时才收。
+            if (replantRanThisTick == false)
+            {
+                FarmHotbarSupply.releaseNoTarget(player, gameMode, LEDGER_OWNER_PLANT);
+            }
 
             return;
         }
@@ -1116,8 +1235,14 @@ public final class FarmAutomationController
 
         if (result == FarmHotbarSupply.RESULT_MISSING)
         {
-            // 种子取不到（没开对应通道 / 手上与可及位置都没有）：这一刻不做补种。
+            // 种子取不到（没开总开关 / 手上与可及位置都没有）：这一刻不做补种，
+            // 并把「补种」之前留下的账收掉（目标已存在，只是拿不到种子）。
             // 按「去诊断化」要求，这里不再逐刻输出日志。
+            if (replantRanThisTick == false)
+            {
+                FarmHotbarSupply.releaseNoTarget(player, gameMode, LEDGER_OWNER_PLANT);
+            }
+
             return;
         }
 
@@ -1126,19 +1251,7 @@ public final class FarmAutomationController
 
         try
         {
-            net.minecraft.world.level.block.Block seedBlock =
-                    FarmFeedTables.seedBlock(new ItemStack(seedItem));
-
-            if (seedBlock == null)
-            {
-                return;
-            }
-
-            BlockState plantState = seedBlock.defaultBlockState();
-            Level level = player.level();
-            int radius = range(MODE_FARMER, PersonalConfig.FarmCropRunner.RANGE_FARMER);
-
-            for (BlockPos pos : scan(player, radius))
+            for (BlockPos pos : positions)
             {
                 if (FarmFeedTables.canPlantAt(level, pos, plantState) == false)
                 {
@@ -1321,6 +1434,55 @@ public final class FarmAutomationController
     // 三、农夫：种可可（ PlantMode 里的丛林木分支）
     // ==================================================================
 
+    /**
+     * 附近有没有「这一刻能种可可豆」的丛林木（预扫：不取物、不消耗预算）。
+     *
+     * <p>2026-10-24：与 {@link #plantRound} / {@link #fertilizeRound} 同一套「先扫目标再取物」。
+     * 否则玩家带着可可豆走出丛林后，{@code acquire} 每刻认领、{@code release} 又因为
+     * 「豆子还在手上」而保留账本，那笔账就永远不会结算 —— 副手最明显。</p>
+     */
+    private static boolean hasCocoaTarget(LocalPlayer player, Level level, int radius)
+    {
+        int centerX = Mth.floor(player.getX());
+        int centerY = Mth.floor(player.getY() + 0.2D);
+        int centerZ = Mth.floor(player.getZ());
+
+        for (int dy = 0; dy <= 7; ++dy)
+        {
+            for (int dz = -radius; dz <= radius; ++dz)
+            {
+                for (int dx = -radius; dx <= radius; ++dx)
+                {
+                    BlockPos logPos = new BlockPos(centerX + dx, centerY + dy, centerZ + dz);
+
+                    if (isWithinSphere(player, logPos, radius) == false)
+                    {
+                        continue;
+                    }
+
+                    if (level.getBlockState(logPos).getBlock() != Blocks.JUNGLE_LOG)
+                    {
+                        continue;
+                    }
+
+                    for (Direction face : HORIZONTAL_DIRECTIONS)
+                    {
+                        BlockPos cocoaPos = logPos.relative(face);
+                        BlockState cocoa = Blocks.COCOA.defaultBlockState()
+                                .setValue(net.minecraft.world.level.block.CocoaBlock.FACING, face);
+
+                        if (cocoa.canSurvive(level, cocoaPos) && isWithinBlockReach(player, logPos))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
     private static void cocoaRound(LocalPlayer player, MultiPlayerGameMode gameMode, Budget budget)
     {
         // 2026-10-19：与 plantRound 同一理由 —— 共用预算已经用光时不要白换手。
@@ -1339,6 +1501,17 @@ public final class FarmAutomationController
             return;
         }
 
+        Level level = player.level();
+        int radius = range(MODE_FARMER, PersonalConfig.FarmCropRunner.RANGE_FARMER);
+
+        // 2026-10-24：先确认附近真的有能种的丛林木，没有就「当刻」把可可豆那笔账收掉。
+        if (hasCocoaTarget(player, level, radius) == false)
+        {
+            FarmHotbarSupply.releaseNoTarget(player, gameMode, LEDGER_OWNER_COCOA);
+
+            return;
+        }
+
         int result = acquireForAutoSwitch(player, gameMode, Items.COCOA_BEANS, LEDGER_OWNER_COCOA);
 
         if (result == FarmHotbarSupply.RESULT_PENDING_SWAP)
@@ -1350,13 +1523,13 @@ public final class FarmAutomationController
 
         if (result == FarmHotbarSupply.RESULT_MISSING)
         {
+            FarmHotbarSupply.releaseNoTarget(player, gameMode, LEDGER_OWNER_COCOA);
+
             return;
         }
 
         try
         {
-            Level level = player.level();
-            int radius = range(MODE_FARMER, PersonalConfig.FarmCropRunner.RANGE_FARMER);
             int centerX = Mth.floor(player.getX());
             int centerY = Mth.floor(player.getY() + 0.2D);
             int centerZ = Mth.floor(player.getZ());
@@ -1436,7 +1609,7 @@ public final class FarmAutomationController
      */
     private static void bonemealRound(LocalPlayer player, MultiPlayerGameMode gameMode, Budget budget)
     {
-        fertilizeRound(player, gameMode, budget, Items.BONE_MEAL,
+        fertilizeRound(player, gameMode, budget, LEDGER_OWNER_BONEMEAL, Items.BONE_MEAL,
                 (pos, state) -> FarmFeedTables.isRipenable(player.level(), pos, state));
     }
 
@@ -1461,7 +1634,7 @@ public final class FarmAutomationController
             return;
         }
 
-        fertilizeRound(player, gameMode, budget, Items.BLAZE_POWDER,
+        fertilizeRound(player, gameMode, budget, LEDGER_OWNER_BLAZE, Items.BLAZE_POWDER,
                 (pos, state) -> FarmFeedTables.isBlazePowderTarget(state));
     }
 
@@ -1482,11 +1655,13 @@ public final class FarmAutomationController
      * <p>流程：预扫目标 → 拿材料（同一套换手 / 背包通道）→ 按手上实际数量给预算封顶 →
      * 对每个目标右键 → 材料用光或预算用光就收工 → {@code finally} 收尾账本。</p>
      *
+     * @param ledgerOwner 本轮在 {@link FarmHotbarSupply} 账本里的归属编号
+     *                    （{@link #LEDGER_OWNER_BONEMEAL} / {@link #LEDGER_OWNER_BLAZE}）
      * @param material 催熟材料（骨粉 / 烈焰粉）
      * @param isTarget 目标判定：{@code (pos, state)} → 是否值得催熟
      */
     private static void fertilizeRound(LocalPlayer player, MultiPlayerGameMode gameMode, Budget budget,
-            Item material, java.util.function.BiPredicate<BlockPos, BlockState> isTarget)
+            int ledgerOwner, Item material, java.util.function.BiPredicate<BlockPos, BlockState> isTarget)
     {
         // 2026-10-19：与 plantRound 同一理由 —— 共用预算已经用光时不要白换手。
         if (budget.isEmpty())
@@ -1514,15 +1689,24 @@ public final class FarmAutomationController
         if (hasTarget == false)
         {
             // 没有目标：不取材料（避免把骨粉轮 / 烈焰粉轮中另一轮的账本顶掉，也避免白换手）。
+            //
+            // 2026-10-24：但「目标刚才还有、这一刻没了」时必须<b>立刻</b>把本轮的账收掉
+            // （按 owner 精确匹配，不会误收另一轮）。否则材料一直留在手上 / 副手，
+            // 要等 FarmHotbarSupply 的 100 刻闲置兜底才归还 —— 就是用户说的
+            // 「走开以后东西迟迟不换回去，副手尤其明显」。
+            FarmHotbarSupply.releaseNoTarget(player, gameMode, ledgerOwner);
+
             return;
         }
 
-        int result = acquireForAutoSwitch(player, gameMode, material);
+        int result = acquireForAutoSwitch(player, gameMode, material, ledgerOwner);
 
-        // 材料取不到（没开对应开关 / 手上 + 快捷栏 + 允许的背包通道都没有）：
-        // 这一刻不做催熟，也不拿别的物品硬右键。
+        // 材料取不到（没开总开关 / 手上 + 快捷栏 + 允许的背包通道都没有）：
+        // 这一刻不做催熟，也不拿别的物品硬右键；本轮之前留下的账也一并收掉。
         if (result == FarmHotbarSupply.RESULT_MISSING)
         {
+            FarmHotbarSupply.releaseNoTarget(player, gameMode, ledgerOwner);
+
             return;
         }
 
@@ -1695,7 +1879,7 @@ public final class FarmAutomationController
             XtweakLog.once("farmAuto.noFeed", FEATURE_ID, "喂食",
                     "附近有可喂的动物，但手上 / 快捷栏 / 主背包里没有它们爱吃的食物"
                             + "（关着「自动切换快捷栏」时只认两只手已经拿着的；"
-                            + "如需从主背包自动换出，请打开子设置「从背包换出物品」）");
+                            + "如需从主背包自动换出，请打开「通用」分类的「从背包中取出物品」总开关）");
 
             FarmHotbarSupply.releaseNoTarget(player, gameMode, LEDGER_OWNER_FEED);
 
@@ -1880,8 +2064,9 @@ public final class FarmAutomationController
      *   
      *   <li>两只手都不是剪刀 ⇒ 走与喂食<b>完全相同</b>的取物路径
      *       {@link #acquireForAutoSwitch(LocalPlayer, MultiPlayerGameMode, Item)} + {@code Items.SHEARS}：
-     *       由本组自己的「自动切出剪刀」决定要不要在快捷栏里切、由本组自己的「从背包取剪刀」决定
-     *       要不要从主背包 SWAP 出来（{@link #beginMode} 已经把 {@link #searchBackpack()} 设好了）。
+     *       由本组自己的「自动切出剪刀」决定要不要在快捷栏里切、由「通用」分类的
+     *       「从背包中取出物品」总开关决定要不要从主背包 SWAP 出来
+     *       （{@link #beginMode} 已经把 {@link #searchBackpack()} 设好了）。
      *       换出来的剪刀必然在主手，所以这时手型取 {@link InteractionHand#MAIN_HAND}；</li>
      *   
      * </ol>
@@ -2408,7 +2593,7 @@ public final class FarmAutomationController
             if (warnedNoRod == false)
             {
                 warnedNoRod = true;
-                XtweakLog.info(FEATURE_ID, "钓鱼",
+                XtweakLog.debug(FEATURE_ID, "钓鱼",
                         "快捷栏里没有（还能用的）鱼竿，本功能的「自动钓鱼」不会做任何事");
             }
 
@@ -2495,7 +2680,7 @@ public final class FarmAutomationController
                 if (warnedOpenWater == false)
                 {
                     warnedOpenWater = true;
-                    XtweakLog.info(FEATURE_ID, "钓鱼",
+                    XtweakLog.debug(FEATURE_ID, "钓鱼",
                             "「只在开阔水域」已打开，但浮标附近不是开阔水域 —— 已收竿并把下一次抛竿推迟 {} 刻。"
                                     + "岸边 / 有睡莲 / 有水草的位置都可能被判成不开放",
                             OPEN_WATER_RETRY_TICKS);
@@ -2757,7 +2942,7 @@ public final class FarmAutomationController
         if (ok == false && warnedFishingFilter == false)
         {
             warnedFishingFilter = true;
-            XtweakLog.info(FEATURE_ID, "钓鱼",
+            XtweakLog.debug(FEATURE_ID, "钓鱼",
                     "「只在特定天气 / 维度钓鱼」的条件当前不满足（维度 {}，下雨 {}，雷雨 {}），自动钓鱼已停止抛竿",
                     level.dimension().identifier(), level.isRaining(), level.isThundering());
         }
@@ -2798,7 +2983,7 @@ public final class FarmAutomationController
             if (warnedFishingFluid == false)
             {
                 warnedFishingFluid = true;
-                XtweakLog.info(FEATURE_ID, "钓鱼",
+                XtweakLog.debug(FEATURE_ID, "钓鱼",
                         "「钓鱼流体」填的不是合法 ID（{}），已退回 {}", want, DEFAULT_FISHING_FLUID);
             }
 

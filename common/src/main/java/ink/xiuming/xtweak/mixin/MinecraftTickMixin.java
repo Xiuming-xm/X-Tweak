@@ -5,13 +5,12 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import ink.xiuming.xtweak.feature.ElytraAutoSwitch;
-import ink.xiuming.xtweak.config.PersonalConfig;
 import ink.xiuming.xtweak.config.XTweakConfigs;
+import ink.xiuming.xtweak.feature.ElytraAutoSwitch;
 import ink.xiuming.xtweak.feature.ElytraBounce;
-import ink.xiuming.xtweak.feature.ElytraFastDurability;
+import ink.xiuming.xtweak.feature.ElytraDurabilityBypass;
+import ink.xiuming.xtweak.feature.ElytraDurabilitySnapshot;
 import ink.xiuming.xtweak.feature.ElytraSwapState;
-import ink.xiuming.xtweak.feature.ElytraDurabilityGuard;
 import ink.xiuming.xtweak.feature.HarvestAutoSeed;
 import ink.xiuming.xtweak.feature.PiglinGoldArmor;
 import ink.xiuming.xtweak.feature.SelfActionGuard;
@@ -28,16 +27,37 @@ import net.minecraft.client.Minecraft;
  * X-Tweak 不把 Fabric API 当依赖（元数据 里只在 recommends）。</p>
  *
  * <p><b>2026-10-17 追加</b>：同一个 {@code TAIL} 钩子顺带驱动几个需要「每 tick 跑一次」的功能
- * （{@link ElytraDurabilityGuard} 无限鞘翅耐久 / {@link PiglinGoldArmor} 猪灵防仇恨自动换金装 /
- * {@link ElytraAutoSwitch} 自动切换鞘翅 / {@link ElytraBounce} 鞘翅弹跳的「弹起后续滑翔」重试）。
- * 这么做的原因：本工程「能用现有机制就别新建」——
+ * （{@link PiglinGoldArmor} 猪灵防仇恨自动换金装 / {@link ElytraSwapState} 鞘翅弹跳的
+ * 「弹起后续滑翔」重试）。这么做的原因：本工程「能用现有机制就别新建」——
  * 再建一个 {@code @Mixin(Minecraft.class)} + 一个 {@code @Inject} 只是把同一件事做两遍，
  * 还会让 mixin 数 / 注入点数无意义地涨。这几个功能自己也都是「开关关着时第一行就 return」，
  * 对原版 tick 没有可观测影响。</p>
  *
- * <p><b>顺序很重要</b>：自动切换排在无限鞘翅耐久之后 —— 它要在「耐久功能这一刻已经把
- * 胸甲槽还给我 / 仍然占着胸甲槽」之后再做决定，看到别人的账就按 owner 优先级仲裁。
- * 鞘翅弹跳的重试排在最后：它只在「本 tick 弹过、还没续上滑翔」时才动作。</p>
+ * <h2>2026-10-24：鞘翅无限耐久「移除 → 同日重新实现」</h2>
+ *
+ * <p>上午这一整套功能（周期切甲 + 自动切换鞘翅）曾被整体删除、计划放到独立子项目重做；
+ * 同日方案回到本仓库，于是在这里重新接上它的两个每 tick 驱动。
+ * <b>「鞘翅弹跳」（{@link ElytraSwapState} + {@link ElytraBounce}）从头到尾没被动过</b> ——
+ * 它的语义是「落地不还原、蹲下才还原」，与耐久功能完全无关。</p>
+ *
+ * <p>重新接上的三个状态机<b>互不共享状态变量</b>（用户明确要求「起飞/落地」与「绕过行为」
+ * 不许塞进同一个状态机）：</p>
+ *
+ * <ul>
+ *   <li>{@link ElytraAutoSwitch} —— 起飞（空中再按一次空格时，由 {@code aiStep} 的注入点把鞘翅换上）
+ *       + 落地还原；由子开关 {@code PersonalConfig.ElytraDurability.AUTO_SWITCH} 门控；</li>
+ *   <li>{@link ElytraDurabilityBypass} —— 2 游戏刻一轮的绕过行为；由一级开关
+ *       {@code XTweakConfigs.Features.ELYTRA_DURABILITY} 门控；</li>
+ *   <li>{@link ElytraDurabilitySnapshot} —— 胸甲槽快照（纯数据，不是状态机；
+ *       只是上面两个功能共用的记录本）。</li>
+ * </ul>
+ *
+ * <p>⚠️ <b>两行的调用顺序有意为之：先绕过、后起飞/落地。</b>
+ * 绕过行为「穿快照」的那一格只有 1 刻（那一刻胸甲槽是快照盔甲、鞘翅在暂存格），
+ * 落地还原必须等它先把鞘翅换回来再动；反过来的话会出现
+ * 「落地还原刚把快照结清、绕过行为紧接着又把鞘翅换回身上」的错配，
+ * 结果是玩家穿着鞘翅站在地上、而且再也没人记得还原。
+ * 详见 {@code ElytraDurabilityBypass#finishOut} 的落地分支。</p>
  */
 @Mixin(Minecraft.class)
 public abstract class MinecraftTickMixin
@@ -77,67 +97,48 @@ public abstract class MinecraftTickMixin
             // 传送淡入淡出：扣住的位置包绝不能跨世界留着（否则新世界第一步就被人为延迟）
             ink.xiuming.xtweak.feature.display.TeleportFade.onWorldUnavailable();
 
+            // 鞘翅弹跳：跨世界的账要清掉，否则新世界第一步会拿旧下标乱换甲。
+            ElytraSwapState.reset();
+
+            // 鞘翅无限耐久：快照 / 2 刻窗口 / 接回滑翔窗口全部作废 ——
+            // 上一局那份「欠玩家一件胸甲」的账绝不能带进新世界（换了维度就再也换不回去了）。
+            ElytraAutoSwitch.reset();
+            ElytraDurabilityBypass.reset();
+            ElytraDurabilitySnapshot.reset();
+
             return;
         }
 
         HarvestAutoSeed.onClientTick();
 
         // ==================================================================
-        // 鞘翅：职责划分（2026-10-23 第二次修正）
+        // 鞘翅弹跳（elytraBounce）
         // ==================================================================
         //
-        // 上一轮我把 ElytraDurabilityGuard 与 ElytraAutoSwitch 都停掉了，
-        // 导致<b>「18 tick 秒切一次胸甲」这个防耐久机制消失</b> ——
-        // 用户实测：手动滑翔后不再周期性切胸甲，鞘翅耐久会一路掉。
-        //
-        // 现在的职责划分（两个功能语义不同，实现也不同）：
-        //
-        //   ① 【鞘翅无限耐久】(elytraDurability)
-        //      = 由 <b>ElytraDurabilityGuard</b> 负责。它的核心是
-        //        「滑翔到 trigger 刻（默认 18）前把胸甲换出来、停一下滑翔、
-        //          再换回鞘翅续飞」，从而永远赶在原版第 19 刻扣耐久之前。
-        //      这是它本来的设计，<b>不应该</b>被 ElytraSwapState 抢 owner。
-        //
-        //   ② 【鞘翅弹跳】(elytraBounce)
-        //      = 由 <b>ElytraSwapState</b> 负责。语义是
-        //        「空中下落按空格 → 换鞘翅 → 滑翔；落地不还原；蹲下才还原；
-        //          落地后再落体会自动重新滑翔」。
-        //      用户实测这个模式是<b>正常</b>的。
-        //
-        // 两者互斥：同 tick 只让<b>一个</b> owner 动胸甲槽，避免互相覆盖。
-        // ==================================================================
-        boolean durabilityOn = XTweakConfigs.Features.ELYTRA_DURABILITY.getBooleanValue();
-        boolean bounceOn = XTweakConfigs.Features.ELYTRA_BOUNCE.getBooleanValue();
-
-        if (durabilityOn)
-        {
-            // 无限耐久：<b>快速切甲循环</b>（穿胸甲 → 等退滑翔 → 换回鞘翅 + 立刻重滑翔 + 恢复速度）。
-            //
-            // 为什么换掉旧的 ElytraDurabilityGuard：它靠"等确认/RTT 自适应"，
-            // 中断滑翔的窗口太长，用户实测<b>减速非常严重</b>。
-            // 新版在同一个 tick 内换回并重发 START_FALL_FLYING，并把速度写回去。
-            // 平滑模式：不切甲，只负责「自动穿鞘翅起飞」；耐久由 mixin 直接跳过扣耐久判定。
-            // 非平滑模式：跑周期切甲循环（会短暂中断滑翔）。
-            boolean smooth = PersonalConfig.ElytraDurability.SMOOTH_MODE.getBooleanValue();
-
-            ElytraFastDurability.onClientTick(
-                    PersonalConfig.ElytraDurability.AUTO_SWITCH.getBooleanValue(),
-                    PersonalConfig.ElytraDurability.SWAP_TICKS.getIntegerValue(),
-                    smooth == false,
-                    PersonalConfig.ElytraDurability.PRESERVE_SPEED.getBooleanValue());
-
-            // 状态机在此模式下不接管。
-            ElytraSwapState.onClientTick(false, false);
-        }
-        else
-        {
-            // 弹跳模式（或都关）：状态机负责，弹跳语义完全按用户口径。
-            ElytraSwapState.onClientTick(bounceOn, false);
-        }
+        // 语义（用户口径）：空中下落按空格 → 换鞘翅 → 滑翔；落地不还原；
+        // 蹲下才还原；落地后再落体会自动重新滑翔。
+        // 用户实测该模式正常，除必要修复外不要动。
+        ElytraSwapState.onClientTick(XTweakConfigs.Features.ELYTRA_BOUNCE.getBooleanValue(), false);
 
         PiglinGoldArmor.onClientTick();
         ElytraBounce.onClientTick();
 
+        // ==================================================================
+        // 鞘翅无限耐久（elytraDurability）—— 2026-10-24 重新实现
+        // ==================================================================
+        //
+        // ⚠️ 顺序有意为之：【先绕过，后起飞/落地】。
+        //
+        //   绕过行为（ElytraDurabilityBypass）会用 2 刻把胸甲槽临时换成快照再换回来；
+        //   「穿快照」那一格里胸甲槽不是鞘翅。落地还原（ElytraAutoSwitch）必须等它
+        //   先把鞘翅换回来再判断，否则会在同一 tick 里把胸甲槽的账算重：
+        //   落地还原刚结清快照、绕过行为紧接着又把鞘翅换回身上 ⇒
+        //   玩家穿着鞘翅站在地上，而且再也没人记得还原。
+        //
+        //   两个功能各自的开关是分开的（一级开关 / AUTO_SWITCH 子开关），
+        //   这里不做任何合并判断，各自在自己的方法第一行 return。
+        ElytraDurabilityBypass.onClientTick();
+        ElytraAutoSwitch.onClientTick();
 
         // 调试类：挖掘耗时统计（纯观测，不改任何游戏行为）
         ink.xiuming.xtweak.feature.debug.MiningTimeDisplay.onClientTick();

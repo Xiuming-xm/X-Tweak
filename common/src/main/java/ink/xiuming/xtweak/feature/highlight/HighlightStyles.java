@@ -1,6 +1,8 @@
 package ink.xiuming.xtweak.feature.highlight;
 
+import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -12,6 +14,7 @@ import ink.xiuming.xtweak.config.XTweakConfigs;
 import ink.xiuming.xtweak.feature.XtweakLog;
 import ink.xiuming.xtweak.mixin.RenderTypeInvoker;
 
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -222,9 +225,17 @@ public final class HighlightStyles
     // ------------------------------------------------------------------
 
     /**
-     * 线框管线：{@code penetrate} 为真时用 MaLiLib 的无深度管线，否则用原版。
+     * 线框管线：{@code penetrate} 为真时用<b>自建的无深度管线</b>，否则用原版。
      *
-     * @return 永远非 null（自建失败时退回原版管线，只是没有穿透效果）
+     * <p><b>穿透分支也必须用原版的线着色器，否则线宽不生效</b>：原版
+     * {@code RenderTypes.lines()} 的 {@code core/rendertype_lines} 着色器会按顶点里的
+     * {@code LineWidth} 把线段在屏幕空间扩成四边形，所以「粗细」画得出来；
+     * MaLiLib 的无深度线框管线走的是 {@code position_color_lines} 着色器，它只把
+     * {@code LineWidth} 写进 {@code gl_PointSize}（对线段无效），而 GL 核心模式的
+     * 线宽又恒为 1 —— 于是「一开穿透，粗细就退回 1px」。见
+     * {@link #createPenetrateLinePipeline()}。</p>
+     *
+     * @return 永远非 null（自建失败时退回原版管线，只是没有穿透效果，粗细仍然正确）
      */
     public static RenderType linesType(boolean penetrate)
     {
@@ -236,10 +247,72 @@ public final class HighlightStyles
         if (penetrateLines == null)
         {
             penetrateLines = createRenderType("xtweak_highlight_lines_no_depth",
-                    MaLiLibPipelines.DEBUG_LINES_TRANSLUCENT_NO_DEPTH_NO_CULL);
+                    createPenetrateLinePipeline());
         }
 
         return penetrateLines == null ? RenderTypes.lines() : penetrateLines;
+    }
+
+    /**
+     * 造一条「原版 {@link RenderPipelines#LINES} 的着色器 / 顶点格式 + 不测深度」的线框管线。
+     *
+     * <p><b>为什么必须重建、不能沿用现成管线</b>：{@link RenderPipeline} 和
+     * {@link RenderType} 都是不可变的，深度测试写在管线里，没法给一条管线打补丁。
+     * 所以照着原版 LINES 管线把着色器、顶点格式、uniform 描述抄一份，只把
+     * {@code DepthTestFunction} 换成 {@link DepthTestFunction#NO_DEPTH_TEST}。</p>
+     *
+     * <p>顶点格式仍是 {@code POSITION_COLOR_NORMAL_LINE_WIDTH}，因此
+     * {@link #maskOf(RenderType)} 会照旧要求写 Normal 与 LineWidth ——
+     * 穿透分支的「粗细」就是靠这个和原版着色器一起生效的。</p>
+     *
+     * @return 失败时返回 {@code null}（调用方退回原版 {@code lines()}）
+     */
+    private static RenderPipeline createPenetrateLinePipeline()
+    {
+        try
+        {
+            RenderPipeline base = RenderPipelines.LINES;
+            RenderPipeline.Builder builder = RenderPipeline.builder()
+                    .withLocation("xtweak:pipeline/highlight_lines_no_depth")
+                    .withVertexShader(base.getVertexShader())
+                    .withFragmentShader(base.getFragmentShader())
+                    .withVertexFormat(base.getVertexFormat(), base.getVertexFormatMode())
+                    .withBlend(BlendFunction.TRANSLUCENT)
+                    .withCull(false)
+                    .withDepthWrite(false)
+                    .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST);
+
+            for (String sampler : base.getSamplers())
+            {
+                builder.withSampler(sampler);
+            }
+
+            for (RenderPipeline.UniformDescription uniform : base.getUniforms())
+            {
+                if (uniform.textureFormat() == null)
+                {
+                    builder.withUniform(uniform.name(), uniform.type());
+                }
+                else
+                {
+                    builder.withUniform(uniform.name(), uniform.type(), uniform.textureFormat());
+                }
+            }
+
+            return builder.build();
+        }
+        catch (Throwable throwable)
+        {
+            if (warned == false)
+            {
+                warned = true;
+                XtweakLog.warn(LOG_TAG, "创建线框管线",
+                        "无法创建无深度的线框管线，「穿透渲染」本次退回原版 lines()（粗细仍生效、但不穿墙）：{}",
+                        throwable.toString());
+            }
+
+            return null;
+        }
     }
 
     /**

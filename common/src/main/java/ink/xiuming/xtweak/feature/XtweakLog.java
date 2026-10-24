@@ -1,5 +1,13 @@
 package ink.xiuming.xtweak.feature;
 
+import java.io.BufferedWriter;
+import java.io.FileWriter;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,6 +47,24 @@ import net.fabricmc.loader.api.FabricLoader;
  *   <li>{@link #startupBanner} —— 启动横幅（版本 / 启用了哪些功能 / 哪些被禁用 / 哪些故障）。</li>
  * </ul>
  *
+ * <h2>2026-10-24：两级去向 —— 控制台只留 WARN/ERROR，其余进「游戏目录\xtweak\logs\xtweak.log」</h2>
+ *
+ * <p>用户反馈 latest.log 里 X-Tweak 的 INFO 太多（含已删除的临时鞘翅诊断层），
+ * 于是把出口拆成两条：</p>
+ *
+ * <ul>
+ *   <li><b>控制台</b>（仍走 {@link MaLiLib#LOGGER}，即 log4j / latest.log）：
+ *       只输出 {@code WARN} / {@code ERROR}。这样「默认配置仅显示错误」，latest.log 保持干净；</li>
+ *   <li><b>文件</b>（{@code <游戏目录>/xtweak/logs/xtweak.log}）：
+ *       {@code WARN} / {@code ERROR} / {@code INFO} / {@code DEBUG} / {@code TRACE}
+ *       全部写入，仍按下面的「日志等级」配置过滤；每行写完立刻 flush，
+ *       崩溃时也能留下现场。文件在<b>每次启动的首次写入时以截断方式打开</b>
+ *       （{@code new FileWriter(file, false)}），并先写一段版本 / 启动时间头信息。</li>
+ * </ul>
+ *
+ * <p><b>日志本身绝不能让游戏崩</b>：文件目录建不出来 / 打开失败时静默退化为「不写文件」，
+ * 控制台那条 WARN/ERROR 仍照常输出；所有出口方法都用 try/catch 兜住。</p>
+ *
  * <h2>为什么用 MaLiLib.LOGGER 而不是自己拿 LoggerFactory</h2>
  * <p>malilib 的 {@code LOGGER} 是平台保证存在的 log4j 出口（Fabric/NeoForge 都提供），
  * 自己 {@code LoggerFactory.getLogger} 需要额外依赖；而「一眼看出是谁」这件事
@@ -49,9 +75,6 @@ import net.fabricmc.loader.api.FabricLoader;
  * <p>{@link #error} 会读异常的第一个栈帧，判断它到底出在谁的代码里，
  * 并把结论写进日志（{@code 责任方=X-Tweak/原版/malilib/外部模组 xxx}）。
  * 这样「别人炸了」不会被记成我们的锅，「我们炸了」也不会甩给别人。</p>
- *
- * <p><b>日志本身绝不能让游戏崩</b>：所有出口方法都用 try/catch 兜住，
- * 排版/取值出问题时静默丢弃这一条，绝不再抛。</p>
  */
 public final class XtweakLog
 {
@@ -74,6 +97,33 @@ public final class XtweakLog
     private static final String MALILIB_PACKAGE = "fi.dy.masa.malilib.";
 
     private static final AtomicBoolean BANNER_PRINTED = new AtomicBoolean(false);
+
+    // ------------------------------------------------------------------
+    // 文件出口（<游戏目录>/xtweak/logs/xtweak.log）
+    // ------------------------------------------------------------------
+
+    /** 日志文件相对游戏目录的位置。 */
+    private static final String LOG_DIR = "xtweak/logs";
+
+    /** 日志文件名（每次启动首次写入时截断，见 {@link #openLogFile()}）。 */
+    private static final String LOG_FILE = "xtweak.log";
+
+    /** 文件写入锁：多线程（渲染线程 / 主线程 / 网络线程）同时写时不交叉。 */
+    private static final Object FILE_LOCK = new Object();
+
+    /** 行首时间戳（{@code [HH:mm:ss]}）。 */
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
+
+    /** 头信息里的启动时间。 */
+    private static final DateTimeFormatter START_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    /** 是否已经尝试打开过文件（失败也置 true，避免每行都重试建目录）。 */
+    private static boolean fileOpenTried;
+
+    /** 文件出口；{@code null} = 打不开 / 已退化，只走控制台。 */
+    private static Writer fileWriter;
+
+    private static final String LINE_SEPARATOR = System.lineSeparator();
 
     private XtweakLog()
     {
@@ -153,12 +203,13 @@ public final class XtweakLog
     {
         try
         {
-            // 先检查主开关：如果 Features.LOG_LEVEL 关闭，回退到 QUIET（只输出 WARN/ERROR）
-            if (ink.xiuming.xtweak.config.XTweakConfigs.Features.LOG_LEVEL.getBooleanValue() == false)
-            {
-                return ink.xiuming.xtweak.config.ConfigEnums.LogLevel.QUIET;
-            }
-
+            // ⚠️ 2026-10-23 修：这里原本还会先看 Features.LOG_LEVEL（一个布尔「总开关」），
+            // 但那个布尔与 PersonalConfig.Debug.LOG_LEVEL（枚举「档位」）**共用同一个配置 id
+            // `logLevel`** ⇒ 存到 xtweak.json 里只剩枚举的字符串 "normal"，
+            // 布尔读回来是 false ⇒ 整个 level() 恒返回 QUIET ⇒
+            // **游戏内所有 INFO 都被静默**（表现：日志里一条本模组 INFO 都没有，
+            // 让人误判成「代码没执行」，实机排查被坑了整整两轮）。
+            // 现在只认枚举档位：QUIET 本身就是「只 WARN/ERROR」的语义，布尔开关是多余的。
             Object value = ink.xiuming.xtweak.config.PersonalConfig.Debug.LOG_LEVEL.getOptionListValue();
 
             return value instanceof ink.xiuming.xtweak.config.ConfigEnums.LogLevel level
@@ -270,12 +321,12 @@ public final class XtweakLog
     }
 
     /**
-     * <b>固定前缀日志</b>：{@code [X-Tweak][tag] 正文}。
+     * <b>固定前缀日志</b>：{@code [功能名] 步骤 | 正文}，级别 INFO。
      *
-     * <p>给「用户会把日志贴回来」的诊断功能用：中间不留级别段，玩家用
-     * {@code [X-Tweak][功能名]} 就能把整段输出一次性 grep 出来。级别固定 INFO
-     * （诊断输出必须能在默认日志级别下看到）。仍然经过本类的 {@code sanitize/format}
-     * 与统一出口，不自己拿 LoggerFactory。</p>
+     * <p>给「用户会把日志贴回来」的诊断功能用：玩家在日志文件里按 {@code [功能名]}
+     * 就能把整段输出一次性找出来。2026-10-24 起它与普通 INFO 走同一条去向 ——
+     * <b>只写文件、不写控制台</b>（见类注释「两级去向」），仍然经过本类的
+     * {@code sanitize/format} 与统一出口，不自己拿 LoggerFactory。</p>
      *
      * @param tag   稳定标签（例如「鞘翅耐久」）
      * @param message 正文（支持 {@code {}} 占位）
@@ -284,7 +335,13 @@ public final class XtweakLog
     {
         try
         {
-            MaLiLib.LOGGER.info(TAG + "[" + blankTo(tag, "通用") + "] " + format(sanitize(message), args));
+            // 与普通 INFO 同级：QUIET 档位下也不写文件。
+            if (shouldOutput(Level.DEBUG) == false)
+            {
+                return;
+            }
+
+            writeToFile(fileLine(Level.DEBUG, tag, "-", message, null, args));
         }
         catch (Throwable ignored)
         {
@@ -400,6 +457,16 @@ public final class XtweakLog
     // 内部：排版与归因
     // ------------------------------------------------------------------
 
+    // ------------------------------------------------------------------
+    // 内部：出口分流（控制台 / 文件）
+    // ------------------------------------------------------------------
+
+    /**
+     * 统一出口：先按等级闸门过滤 → 写文件（所有级别）→ 只有 WARN/ERROR 再写控制台。
+     *
+     * <p>这就是 2026-10-24 用户要求的「默认配置仅显示错误」：latest.log 里 X-Tweak
+     * 只剩 WARN/ERROR，INFO 及以下都进 {@code <游戏目录>/xtweak/logs/xtweak.log}。</p>
+     */
     private static void log(Level level, String feature, String step, String message, Throwable throwable, Object... args)
     {
         try
@@ -410,25 +477,29 @@ public final class XtweakLog
                 return;
             }
 
+            // ---- 去向 1：日志文件（所有级别，仍受上面的等级闸门过滤）----
+            writeToFile(fileLine(level, feature, step, message, throwable, args));
+
+            // ---- 去向 2：控制台（只留 WARN/ERROR）----
+            if (level != Level.WARN && level != Level.ERROR)
+            {
+                return;
+            }
+
             String text = line(level, feature, step, message, throwable, args);
 
-            switch (level)
+            if (level == Level.WARN)
             {
-                case DEBUG, TRACE -> MaLiLib.LOGGER.debug(text);
-                case INFO -> MaLiLib.LOGGER.info(text);
-                case WARN -> MaLiLib.LOGGER.warn(text);
-                case ERROR ->
-                {
-                    if (throwable != null)
-                    {
-                        // 完整堆栈（含 cause 链）由 log4j 打印，我们不再自己 printStackTrace
-                        MaLiLib.LOGGER.error(text, throwable);
-                    }
-                    else
-                    {
-                        MaLiLib.LOGGER.error(text);
-                    }
-                }
+                MaLiLib.LOGGER.warn(text);
+            }
+            else if (throwable != null)
+            {
+                // 完整堆栈（含 cause 链）由 log4j 打印，我们不再自己 printStackTrace
+                MaLiLib.LOGGER.error(text, throwable);
+            }
+            else
+            {
+                MaLiLib.LOGGER.error(text);
             }
         }
         catch (Throwable ignored)
@@ -437,7 +508,7 @@ public final class XtweakLog
         }
     }
 
-    /** 统一形状：{@code [X-Tweak][级别][功能] 步骤 | 正文} */
+    /** 统一形状：{@code [X-Tweak][级别][功能] 步骤 | 正文}（控制台用） */
     private static String line(Level level, String feature, String step, String message, Throwable throwable, Object... args)
     {
         StringBuilder builder = new StringBuilder(160);
@@ -455,6 +526,141 @@ public final class XtweakLog
 
         return builder.toString();
     }
+
+    /**
+     * 文件里的一行（<b>不带</b> {@code [X-Tweak]} 前缀、<b>不带</b>时间戳）：
+     * {@code [级别] [功能] 步骤 | 正文}。
+     *
+     * <p>时间戳由 {@link #writeToFile(String)} 统一加在最前面，这样「每行一个时间」
+     * 的地方只有一处。</p>
+     */
+    private static String fileLine(Level level, String feature, String step, String message, Throwable throwable, Object... args)
+    {
+        StringBuilder builder = new StringBuilder(160);
+
+        builder.append('[').append(level.token).append("] ")
+               .append('[').append(blankTo(feature, "通用")).append("] ")
+               .append(blankTo(step, "-"))
+               .append(" | ").append(format(sanitize(message), args));
+
+        if (throwable != null)
+        {
+            builder.append(" | ").append(describeThrowable(throwable));
+        }
+
+        return builder.toString();
+    }
+
+    // ------------------------------------------------------------------
+    // 内部：日志文件（<游戏目录>/xtweak/logs/xtweak.log）
+    // ------------------------------------------------------------------
+
+    /**
+     * 写一行到日志文件：{@code [HH:mm:ss] [级别] [功能] 步骤 | 正文}，<b>写完立刻 flush</b>。
+     *
+     * <p>文件打不开 / 写失败时静默跳过 —— 绝不能因为日志崩游戏；
+     * 控制台那条 WARN/ERROR 仍然照常输出。</p>
+     */
+    private static void writeToFile(String text)
+    {
+        try
+        {
+            Writer writer = openLogFile();
+
+            if (writer == null)
+            {
+                return;
+            }
+
+            synchronized (FILE_LOCK)
+            {
+                writer.write('[');
+                writer.write(LocalDateTime.now().format(TIME_FORMAT));
+                writer.write("] ");
+                writer.write(text);
+                writer.write(LINE_SEPARATOR);
+                writer.flush();
+            }
+        }
+        catch (Throwable ignored)
+        {
+            // 写文件失败只影响日志，不影响游戏
+        }
+    }
+
+    /**
+     * 首次写入时打开日志文件，<b>截断并写头信息</b>。
+     *
+     * <p>截断靠 {@code new FileWriter(file, false)}：每次启动的清空语义就来自它。
+     * 目录建不出来 / 文件被占用时返回 {@code null} 并只尝试一次（{@link #fileOpenTried}），
+     * 之后所有日志静默走「不写文件」，绝不在每行重试建目录。</p>
+     */
+    private static Writer openLogFile()
+    {
+        synchronized (FILE_LOCK)
+        {
+            if (fileOpenTried)
+            {
+                return fileWriter;
+            }
+
+            fileOpenTried = true;
+
+            try
+            {
+                Path dir = FabricLoader.getInstance().getGameDir().resolve(LOG_DIR);
+                Files.createDirectories(dir);
+                Path file = dir.resolve(LOG_FILE);
+
+                Writer writer = new BufferedWriter(
+                        new FileWriter(file.toFile(), StandardCharsets.UTF_8, false));
+                fileWriter = writer;
+
+                writer.write(header());
+                writer.flush();
+
+                return writer;
+            }
+            catch (Throwable ignored)
+            {
+                // 目录不可写 / 路径被占：退化为「不写文件」，控制台 WARN/ERROR 不受影响
+                fileWriter = null;
+
+                return null;
+            }
+        }
+    }
+
+    /** 日志文件头：启动时间 / 游戏版本 / 模组版本（方便与 latest.log 对齐）。 */
+    private static String header()
+    {
+        StringBuilder builder = new StringBuilder(200);
+
+        builder.append("==================== X-Tweak 日志 ====================").append(LINE_SEPARATOR);
+        builder.append("启动时间: ").append(LocalDateTime.now().format(START_FORMAT)).append(LINE_SEPARATOR);
+        builder.append("游戏版本: ").append(gameVersion()).append(LINE_SEPARATOR);
+        builder.append("模组版本: ").append(modVersion()).append(LINE_SEPARATOR);
+        builder.append("=====================================================").append(LINE_SEPARATOR);
+
+        return builder.toString();
+    }
+
+    /** 游戏版本（Fabric 的 {@code minecraft} 模组元数据；取不到写「未知」）。 */
+    private static String gameVersion()
+    {
+        try
+        {
+            return FabricLoader.getInstance()
+                    .getModContainer("minecraft")
+                    .map(container -> container.getMetadata().getVersion().getFriendlyString())
+                    .orElse("未知");
+        }
+        catch (Throwable ignored)
+        {
+            return "未知";
+        }
+    }
+
 
     /** 出错定位：{@code 责任方=... 异常=... 顶层帧=类.方法(文件:行)} */
     private static String describeThrowable(Throwable throwable)

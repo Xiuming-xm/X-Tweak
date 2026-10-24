@@ -330,7 +330,8 @@ public final class ElytraSwapState
         active = true;
         bounceMode = bounce;
 
-        XtweakLog.info("鞘翅自动换装", "进入",
+        // 每次换装都会走到这里：INFO 会刷屏（控制台已不显示 INFO，但日志文件里也没必要每轮一条）。
+        XtweakLog.debug("鞘翅自动换装", "进入",
                 "鞘翅=" + equippedElytra.getItem() + " 模式=" + (bounce ? "弹跳" : "无限耐久"));
 
         // ⚠️ 不在这里启动滑翔：SWAP 点击要等一 tick 服务端才确认，
@@ -367,7 +368,8 @@ public final class ElytraSwapState
 
         if (ok)
         {
-            XtweakLog.info("鞘翅自动换装", "还原", "已还原胸甲槽");
+            // 每次还原一条：与「进入」同一频率，降为 DEBUG 避免刷屏。
+            XtweakLog.debug("鞘翅自动换装", "还原", "已还原胸甲槽");
 
             active = false;
             bounceMode = false;

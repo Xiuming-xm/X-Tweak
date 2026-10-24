@@ -2547,20 +2547,6 @@ public class PersonalConfig
         // ------------------------------------------------------------------
 
         /**
-         * 从背包换出物品（默认关）。
-         *
-         * <p>打开后，需要的种子 / 骨粉 / 食物 / 鱼竿如果不在快捷栏里，就用
-         * {@code ClickType.SWAP} 从主背包换进当前选中的快捷栏槽位（用同一套记账 + try/finally
-         * 收尾，做完必定换回）。默认关的原因：容器点击是<b>唯一</b>会真正改动背包内容、
-         * 而且可能被服务端拒绝并全量回滚的一路动作，还会与「客户端收割」的换种子记账抢槽位。</p>
-         */
-        public static final ConfigBoolean SEARCH_BACKPACK = new ConfigBoolean(
-                "farmAutoFarmerSearchBackpack", false,
-                "从背包换出物品 —— 需要的种子 / 骨粉不在快捷栏时，自动从主背包换进当前快捷栏槽位"
-                        + "（做完保证换回）。默认关：容器点击可能被服务端拒绝，而且换槽本身会与「客户端收割」的换种子抢同一个槽位")
-                .apply("xtweak.config");
-
-        /**
          * 交互手（默认副手）。
          *
          * <p>主手：换进快捷栏某格，需要用「允许换出的槽位」挑一格，那一格原来的东西会被挪进背包；
@@ -2586,7 +2572,7 @@ public class PersonalConfig
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
                 RANGE_FARMER,
                 TICKS_PER_ACTION, ACTIONS_PER_TICK,
-                AUTO_SWITCH_HOTBAR, SEARCH_BACKPACK,
+                AUTO_SWITCH_HOTBAR,
                 HAND_MODE, BACKPACK_SLOT_WHITELIST, RESTORE_OFFHAND,
                 REPLANT, BONEMEAL, BONEMEAL_NETHER_WART);
 
@@ -2613,8 +2599,9 @@ public class PersonalConfig
      * 本功能），
      * 花要另外打开 {@link #WEED_FLOWERS}。</p>
      *
-     * <p>它不需要手上拿任何工具（除草是直接破坏方块），所以<b>没有</b>「自动切换快捷栏 /
-     * 从背包换出物品」两项 —— 那两项只挂在农夫 / 喂食 / 钓鱼三个组里。</p>
+     * <p>它不需要手上拿任何工具（除草是直接破坏方块），所以<b>没有</b>「自动切换快捷栏」
+     * 这一项；「从背包取物」也不再是各组自己的子设置，而是「通用」分类里的
+     * {@code XTweakConfigs.Features.SEARCH_BACKPACK} 总开关。</p>
      *
      * <p>子设置<b>无条件可见</b>：总开关关着也能先把范围 / 速度调好（用户要求）；
      * 原先「功能关闭就整组隐藏」的条件已删除。范围也统一成 {@code 0~30}
@@ -2707,14 +2694,6 @@ public class PersonalConfig
                         + "（ autoSwitchHotbar，默认开）。关掉后只用你手上已经拿着的那一格")
                 .apply("xtweak.config");
 
-        /** 从背包换出物品（默认关）。 */
-        public static final ConfigBoolean SEARCH_BACKPACK = new ConfigBoolean(
-                "farmAutoFeedSearchBackpack", false,
-                "从背包换出物品 —— 需要的食物不在快捷栏时，自动从主背包换进当前快捷栏槽位"
-                        + "（做完保证换回）。默认关：容器点击可能被服务端拒绝，而且换槽本身会与"
-                        + "「客户端收割」的换种子抢同一个槽位")
-                .apply("xtweak.config");
-
         /** 只喂能繁殖 / 幼年（默认开）。 */
         public static final ConfigBoolean FEED_BREEDABLE_ONLY = new ConfigBoolean(
                 "farmAutoFeedBreedableOnly", true,
@@ -2755,7 +2734,7 @@ public class PersonalConfig
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
                 RANGE_FEED,
                 TICKS_PER_ACTION, ACTIONS_PER_TICK,
-                AUTO_SWITCH_HOTBAR, SEARCH_BACKPACK,
+                AUTO_SWITCH_HOTBAR,
                 HAND_MODE, RESTORE_OFFHAND,
                 FEED_BREEDABLE_ONLY, FEED_COOLDOWN);
 
@@ -2782,8 +2761,10 @@ public class PersonalConfig
      * {@code Sheep.isShearable()} 为真的羊剪毛。</p>
      *
      * <p>子设置与 {@link #FarmFeedRunner} 一一对应（范围 / 操作间隔 / 每刻数量 /
-     * 自动切换快捷栏 / 从背包换出物品），写法与默认值风格也一致；同样<b>无条件可见</b>：
-     * 总开关关着也能先把范围 / 速度调好（用户要求）。</p>
+     * 自动切换快捷栏），写法与默认值风格也一致；同样<b>无条件可见</b>：
+     * 总开关关着也能先把范围 / 速度调好（用户要求）。
+     * 「从背包取剪刀」不再是本组自己的子设置，已收敛成「通用」分类里的
+     * {@code XTweakConfigs.Features.SEARCH_BACKPACK} 总开关。</p>
      *
      * <p>范围同样是 {@code 0~30}（与另外四个功能共用同一个区间），
      * 并且由控制器在初始化时把越界值收敛回来（见 {@code clampRanges}）。</p>
@@ -2821,13 +2802,6 @@ public class PersonalConfig
                         + "切出来之后沿用与喂食完全同一套换手 / 切回逻辑")
                 .apply("xtweak.config");
 
-        /** 从背包取剪刀（默认关）。 */
-        public static final ConfigBoolean SEARCH_BACKPACK = new ConfigBoolean(
-                "farmAutoShearSearchBackpack", false,
-                "从背包取剪刀 —— 剪刀不在快捷栏时，自动从主背包换进当前快捷栏槽位（做完保证换回）。"
-                        + "默认关：容器点击可能被服务端拒绝，而且换槽本身会与其它功能的取物抢同一个槽位")
-                .apply("xtweak.config");
-
         /**
          * 交互手（默认副手）。
          *
@@ -2848,7 +2822,7 @@ public class PersonalConfig
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
                 RANGE_SHEAR,
                 TICKS_PER_ACTION, ACTIONS_PER_TICK,
-                AUTO_SWITCH_HOTBAR, SEARCH_BACKPACK,
+                AUTO_SWITCH_HOTBAR,
                 HAND_MODE, RESTORE_OFFHAND);
 
         /** 当前是否用副手交互（决定「用完还原副手物品」是否显示）。 */
@@ -2939,13 +2913,6 @@ public class PersonalConfig
                 "farmAutoFishingAutoSwitchHotbar", true,
                 "自动切换快捷栏 —— 需要鱼竿时自动在快捷栏切到合适的那一格"
                         + "（  autoSwitchRod，默认开）。关掉后只用你手上拿着的那一格")
-                .apply("xtweak.config");
-
-        /** 从背包换出物品（默认关）。 */
-        public static final ConfigBoolean SEARCH_BACKPACK = new ConfigBoolean(
-                "farmAutoFishingSearchBackpack", true,
-                "从背包换出物品 —— 鱼竿不在快捷栏时自动从主背包换进当前快捷栏槽位（做完保证换回）。"
-                        + "默认开：容器点击可能被服务端拒绝，失败后会冷却 20 刻再重试")
                 .apply("xtweak.config");
 
         /** 保竿 / 断裂保护（默认开）。 */
@@ -3170,7 +3137,7 @@ public class PersonalConfig
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
                 RANGE_FISHING,
                 TICKS_PER_ACTION, ACTIONS_PER_TICK,
-                AUTO_SWITCH_HOTBAR, SEARCH_BACKPACK,
+                AUTO_SWITCH_HOTBAR,
                 KEEP_ROD_ALIVE, MULTI_ROD, PERSISTENT_MODE,
                 STABLE_DELAY, HORIZONTAL_THRESHOLD, DEPTH_THRESHOLD,
                 DETECTION_MODE,
@@ -3531,149 +3498,108 @@ public class PersonalConfig
     }
 
     /**
-     * 无限鞘翅耐久（换甲重置）的子设置（<b>2026-10-17 新增</b>，追加在本文件末尾，未改动任何既有字段）。
+     * 无限鞘翅耐久 / 自动切换鞘翅的子设置（<b>2026-10-24 重建</b>，位置与原来相同，
+     * 就在 {@link PiglinGoldArmor} 之前，未改动任何既有字段）。
      *
      * <p>总开关是 {@link XTweakConfigs.Features#ELYTRA_DURABILITY}（{@code elytraDurability}，
-     * 默认 <b>false</b>）。机制与安全阀见
-     * 本功能的类注释。</p>
+     * 默认 <b>false</b>）。本类只保留用户要的两项：是否自动切换鞘翅、以及换甲绕过的间隔。</p>
      *
-     * <h2>为什么三个数都在 5~19 / 1~5 这个量级</h2>
+     * <h2>为什么间隔必须 &lt; 20</h2>
      *
-     * <p>原版扣耐久发生在<b>连续滑翔的第 20 / 40 / 60 刻</b>（javap：{@code (fallFlyTicks + 1) % 10 == 0}
-     * 且 {@code (fallFlyTicks + 1) / 10} 为偶数时才 {@code hurtAndBreak(1, ...)}）。所以
-     * 每轮滑翔刻数 必须 &lt; 20 才有意义；默认 16 留了 4 刻给客户端与服务端的节拍偏差。</p>
-     *
-     * <p>换甲刻数 是「胸甲<b>刻意停留</b>的刻数」（默认 4，范围 2~20）。真正决定成败的是
-     * <b>服务端有没有在某个 tick 的 aiStep 里看到未滑翔</b>，所以实现里还会额外等客户端那条
-     * 共享标记 7 被服务端同步成 false（最多再等 10 刻），并且要求「看到 false 之后」再保持 2 个完整刻，
-     * 外加「发换出包后 ≥3 刻」的硬下限（见 本功能 第 8 节）。
-     * 2026-10-17 D-4 把下限从 1 提到 2、上限从 5 放宽到 20：旧上限会把用户设的 10 悄悄夹回 5，
-     * 看起来就像「瞬间换甲」。</p>
+     * <p>原版扣鞘翅耐久发生在服务端 {@code LivingEntity.updateFallFlying()}：
+     * <b>每 20 游戏刻扣 1 点</b>，读的是 {@code fallFlyTicks}；而
+     * {@code isFallFlying() == false} 时该字段整型归零。所以只要在跨过第 20 刻之前
+     * 把胸甲槽换成胸甲、让服务端看到「没在滑翔」，计数器就会归零，鞘翅永远不掉耐久 ——
+     * 这也是间隔必须小于 20 的原因。</p>
      */
     public static class ElytraDurability
     {
         /**
-         * 每轮滑翔刻数（默认 <b>12</b>，范围 5~19）。
+         * 自动切换鞘翅（默认<b>开</b>）。
          *
-         * <p>计数器到这么多刻就换一次胸甲。原版扣耐久在第 20 刻（服务端
-         * {@code fallFlyTicks == 19}），所以必须 &lt; 20。</p>
+         * <p>这是「起飞」和「落地」两个功能的开关：空中再按一次空格时自动穿上背包里的
+         * 鞘翅并起飞（同时记录胸甲槽快照）；落地时把快照记录的盔甲换回胸甲槽。</p>
          *
-         * <p><b>2026-10-17 D-2</b>：这个值只是「上限」。真正生效的触发点还会被
-         * 网络往返压一次：{@code min(本值, 19 − (实测往返 + 2))}，往返太慢
-         * （&gt; 400ms）时本功能直接失效。也就是说把它调大<b>不会</b>让功能更危险，
-         * 只是不会比安全上限更晚触发（见 本功能 第 7 节）。</p>
-         */
-        public static final ConfigInteger GLIDE_TICKS = new ConfigInteger(
-                "elytraDurabilityGlideTicks", 18, 5, 19,
-                "每轮滑翔刻数[游戏刻] —— 连续滑翔这么多刻就换一次胸甲，必须小于 20[原版正好在第 20 刻扣 1 点耐久；实际触发点还会按网络往返自动提前]")
-                .apply("xtweak.config");
-
-        /**
-         * 换甲刻数（默认 <b>4</b>，范围 <b>2~20</b>，2026-10-17 D-4 调整）。
+         * <p><b>仍需一级开关打开</b>：本项只是「起飞 / 落地」的子开关，一级开关
+         * （{@code elytraDurability}，默认 false）关着时本项不生效；但<b>落地还原不受开关约束</b>
+         * —— 起飞后中途把一级开关关掉，落地时仍会把快照记录的盔甲还回胸甲槽。</p>
          *
-         * <p>语义是「胸甲<b>刻意停留</b>的刻数」：停留得越久，越容易在日志/画面上看到换甲过程，
-         * 也越能保证服务端至少有一个完整 tick 看见「没穿鞘翅」。下限 2 是为了避免
-         * 「换出 + 换回」落在同一个服务端 tick 里；实现里另有 3 刻硬下限，以及
-         * 「看到服务端停滑翔后再保持 2 刻」的额外条件。</p>
-         *
-         * <p>上限从 5 放宽到 20：用户实测把本项设成 10 时被旧上限悄悄夹回 5（0.25 秒），
-         * 看起来就像「瞬间换甲」。调大只影响换甲窗口（会多掉一点高度，安全阀「脚下 8 格全空」
-         * 仍然生效），不影响耐久判定。</p>
-         */
-        public static final ConfigInteger ARMOR_TICKS = new ConfigInteger(
-                "elytraDurabilityArmorTicks", 2, 1, 20,
-                "换甲刻数[游戏刻] —— 胸甲最少穿这么多刻；默认 2，可调到 1，但低于 3 时服务端可能已跨过第 20 刻、耐久会真的掉 1 点")
-                .apply("xtweak.config");
-
-        /**
-         * 自动切换鞘翅（默认<b>关</b>，2026-10-17 新增，追加在 OPTIONS 末尾；同日 ③ 校正判定与时机）。
-         *
-         * <p>行为按 {@code tweakAutoSwitchElytra}：<b>空中正在下落时按一下跳跃键</b>
-         * ⇒ 自动把背包里的鞘翅换上并开始滑翔；<b>落地</b> ⇒ 立刻换回原来那件胸甲。
-         * 与上面的换甲（无限鞘翅耐久）共用本功能的 owner 账本：</p>
-         *
-         * <ul>
-         *
-         *   <li>任何点击之前都检查 {@code ArmorSlotSwap.isActive(CHEST)}：耐久 / 猪灵 /
-         *       别的功能占着胸甲槽时，本功能<b>一个点击都不发</b>；</li>
-         *   <li>落地还原同样等别人的窗口收尾。</li>
-         * </ul>
-         *
-         * <p><b>判定（2026-10-17 ③ 按真实实现校正）</b>：换上只发生在
-         * 「{@code !onGround} + 竖直速度 &lt; 0（正在下落）+ 跳跃键按下的那一瞬 +
-         * 离地 ≥2 刻 + 身上胸甲不是鞘翅」；换回只发生在「{@code onGround} 成立」的第一刻
-         * （1 刻，不再等 5 刻），且让开被「鞘翅弹跳」弹起来的那一刻。</p>
-         *
-         * <p>安全阀：血量 ≤ 3 颗心 / 挨打 / 8 格内敌对 / 界面打开 / 水里 / 岩浆 / 梯子 /
-         * 骑乘 / 创造飞行 / 漂浮 / 身上没有胸甲可换回 ⇒ 一律不动。
-         * 换上的那一枪不会中断任何滑翔；换回<b>只</b>在 onGround 成立时做 ——
-         * 绝不把玩家从空中换下来。完整论证见 {@code feature.ElytraAutoSwitch} 的类注释。</p>
-         *
-         * <p><b>独立于总开关</b>：本项只看自己，所以不开无限鞘翅耐久也能单独用；
-         * 两者同时打开时按上面那套 owner 账本互斥。</p>
+         * <p><b>不走 owner 账本</b>：实现只用三个无账本的原子原语
+         * （{@code ArmorSlotSwap.canClick} + {@code ArmorSlotSwap.swapChestWithInventory} +
+         * {@code ArmorSlotSwap.unequipChestToInventory}）；还原靠 {@code ElytraDurabilitySnapshot}
+         * 的身份比对，比对不中时用 {@code unequipChestToInventory} 兜底。</p>
          */
         public static final ConfigBoolean AUTO_SWITCH = new ConfigBoolean(
-                "elytraDurabilityAutoSwitch", false,
-                "自动切换鞘翅 —— 空中按跳跃键时自动从背包穿上鞘翅并开始滑翔，落地后再换回原来那件胸甲；"
-                        + "换上的那一枪才占胸甲槽，之后让给无限鞘翅耐久；任何换甲窗口内一个点击都不发；"
-                        + "血量低 / 挨打 / 附近有敌对 / 有界面 / 身上没胸甲时不动；默认关")
-                .apply("xtweak.config");
-
-
-        /**
-         * <b>多少 tick 后切一次甲</b>（默认 <b>10</b>，范围 4~19）。
-         *
-         * <p>原版每 <b>20 tick</b> 扣 1 点耐久（javap 实测 {@code updateFallFlying}：
-         * {@code fallFlyTicks % 10 == 0} 且 {@code (fallFlyTicks / 10) % 2 == 0}）。
-         * 所以必须赶在 20 之前切一次胸甲 —— 服务端 {@code canGlide()} 变 false ⇒
-         * 退滑翔 ⇒ {@code fallFlyTicks} 归零，计数永远到不了 20。</p>
-         */
-        public static final ConfigInteger SWAP_TICKS = new ConfigInteger(
-                "elytraFastSwapTicks", 10, 4, 19, true,
-                "多少 tick 后切一次甲[范围 4~19；原版每 20 tick 扣 1 点耐久，必须小于 20]")
+                "elytraDurabilityAutoSwitch", true,
+                "自动切换鞘翅 —— 空中再按一次空格时自动穿上背包里的鞘翅并起飞[记录胸甲槽快照]，落地时把快照记录的盔甲换回胸甲槽，默认开")
                 .apply("xtweak.config");
 
         /**
-         * <b>平滑模式</b>（默认<b>开</b>）—— 不切甲，直接让本地跳过原版的
-         * {@code updateFallFlying()}，因此<b>完全不中断滑翔、不掉速、不抖动</b>。
+         * 自适应速率（默认<b>开</b>）。
          *
-         * <p>原理见 {@code mixin/ElytraSmoothModeMixin}：{@code aiStep} 里
-         * {@code if (isFallFlying()) updateFallFlying();}，而 {@code updateFallFlying}
-         * 才是 {@code fallFlyTicks++} 与 {@code hurtAndBreak(1, ...)} 的入口。
-         * 拦住那次 {@code isFallFlying()} 判定即可永久免耐久。</p>
+         * <p>开启后不再用「固定刻数」当换甲节奏，而是按<b>真实时间</b>自适应：
+         * 距上一次换出超过 <b>700ms</b> 就立刻换下一轮（并对掉帧 / GC / 低 TPS 自动加快），
+         * 保证任何情况下都赶在服务端「连续滑翔第 20 刻（≈1 秒）扣耐久」之前。</p>
          *
-         * <p><b>打开时</b>：不做切甲循环（{@code SWAP_TICKS} 不生效），滑翔全程连续。<br>
-         * <b>关闭时</b>：退回「周期切甲」方案（会短暂中断滑翔，可能掉速）。</p>
-         *
-         * <p>这是纯客户端状态欺骗：单人 / 整合包完全有效，严格反作弊服有风险。</p>
+         * <p><b>开启时「切换间隔」会在界面上隐藏</b>（不再需要手动调）；关掉后才用「切换间隔」的刻数。</p>
          */
-        public static final ConfigBoolean SMOOTH_MODE = new ConfigBoolean(
-                "elytraFastSmoothMode", true,
-                "平滑模式 —— 不切甲、直接跳过本地扣耐久判定；滑翔全程连续不掉速"
-                        + "[默认开；关掉则退回周期切甲，会短暂中断滑翔]")
-                .apply("xtweak.config");
-        /**
-         * <b>换出保持 tick</b>（默认 <b>2</b>，范围 1~6）。
-         *
-         * <p>切甲时必须让<b>服务端在它自己的某个 tick</b> 里看到「胸甲槽不是鞘翅」，
-         * 它才会把 {@code fallFlyTicks} 归零。若换出与换回在同一 tick 内完成，
-         * 服务端会把两个点击包合并处理，看到的仍是鞘翅
-         * ⇒ 出现「有切甲声但耐久照掉、滑翔毫无受阻」（实机已验证）。</p>
-         *
-         * <p>低延迟服 2 tick 足够；若耐久仍在掉，逐级调到 3~4。</p>
-         */
-        public static final ConfigInteger HOLD_TICKS = new ConfigInteger(
-                "elytraFastHoldTicks", 2, 1, 6, true,
-                "换出保持 tick —— 胸甲换出后保持多久再换回[默认 2；耐久仍在掉就调到 3~4]")
-                .apply("xtweak.config");
-        /** <b>保存/恢复速度</b>（默认<b>开</b>）—— 消除切甲窗口的减速。 */
-        public static final ConfigBoolean PRESERVE_SPEED = new ConfigBoolean(
-                "elytraFastPreserveSpeed", true,
-                "保存/恢复速度 —— 切甲期间保留速度，避免明显减速，默认开")
+        public static final ConfigBoolean ADAPTIVE_RATE = new ConfigBoolean(
+                "elytraDurabilityAdaptiveRate", true,
+                "自适应速率 —— 按真实时间自适应换甲节奏：距上次换出超过 700ms 就立刻换下一轮，服务端卡顿/客户端掉帧时自动加快；开启后隐藏「切换间隔」，默认开")
                 .apply("xtweak.config");
 
+        /**
+         * 速度重装（默认<b>开</b>）。
+         *
+         * <p>换甲窗口会让客户端有 1~2 刻不在滑翔（原版滑翔物理中断 ⇒ 掉速）。开启后：
+         * 换出前<b>记录客户端当前速度</b>（{@code deltaMovement}），接回滑翔后<b>把同一速度原样写回</b>，
+         * 把这一小段速度损失补回来（客户端预测，纯本地）。</p>
+         */
+        public static final ConfigBoolean RESTORE_VELOCITY = new ConfigBoolean(
+                "elytraDurabilityRestoreVelocity", true,
+                "速度重装 —— 换出前记录当前速度，接回滑翔后把同样的速度还给客户端，抵消换甲窗口的掉速；纯客户端预测，默认开")
+                .apply("xtweak.config");
+
+        /**
+         * 滑翔姿态纠正（默认<b>关</b>，<b>有风险</b>）。
+         *
+         * <p>换甲窗口里服务端会把「滑翔标志 7」清掉并同步给客户端（客户端随即变回站立姿态、视角跳一下）。
+         * 开启后<b>客户端忽略这条「站立」同步</b>：窗口内始终按滑翔姿态渲染/物理，换回鞘翅后再
+         * 主动补发一次 {@code START_FALL_FLYING} 把服务端接回来。</p>
+         *
+         * <p>⚠️ 风险：屏蔽期间客户端与服务端的滑翔标志不一致（客户端滑翔、服务端认为在落体）。
+         * 若补发失败，可能出现位置补偿/拉回。出问题就把本项关掉（关掉后回到「短暂变站立再自己接回」的老路径）。</p>
+         */
+        public static final ConfigBoolean PSEUDO_SMOOTH = new ConfigBoolean(
+                "elytraDurabilityPseudoSmooth", false,
+                "滑翔姿态纠正 —— 换甲窗口内客户端继续按滑翔姿态渲染并忽略服务端的「变站立」同步，换回鞘翅后再补发一次起飞包把服务端接回来；可消除视角/姿态跳变，但有风险[出问题请关掉]，默认开")
+                .apply("xtweak.config");
+
+        /**
+         * 切换间隔（游戏刻，默认 <b>17</b>，范围 4~40）—— <b>只在「自适应速率」关闭时生效/可见</b>。
+         *
+         * <p>滑翔中每这么多刻执行一次换甲绕过。<b>这只是「期望间隔」</b> —— 一轮结束后还要等
+         * 客户端看到滑翔标志变 false（去抖）+ 补发 + 服务端确认，实测要多花 <b>3 刻</b>，
+         * 所以配置 18 时的真实轮次间隔是 21 刻（当初默认 18 就是这么踩到掉耐久的）。</p>
+         *
+         * <p>而原版每 <b>20</b> 刻扣 1 点耐久（连续滑翔第 20 刻结算），所以真实间隔必须
+         * &lt; 20 才不会掉耐久。实机已复现过「配置 18 ⇒ 真实 21 ⇒ 每 20 轮左右掉 1 点」，
+         * 因此实现里把<b>实际间隔自动钳到 13 刻以内</b>（见
+         * {@code ElytraDurabilityBypass#SAFE_INTERVAL_MAX_TICKS}）。</p>
+         */
+        public static final ConfigInteger SWAP_INTERVAL = new ConfigInteger(
+                "elytraDurabilitySwapInterval", 17, 4, 40,
+                "切换间隔[游戏刻] —— 期望的换甲间隔[仅在关闭「自适应速率」时生效]；真实轮次还会多 3 刻，为保证永不掉耐久，实际间隔会被自动钳到 13 刻以内[原版每 20 刻扣 1 点耐久；默认 17]")
+                .apply("xtweak.config");
+
+        static
+        {
+            // 「自适应速率」开着时，手动的「切换间隔」不再需要 —— 界面上直接隐藏它。
+            ink.xiuming.xtweak.options.ConfigVisibility.register(SWAP_INTERVAL,
+                    () -> ADAPTIVE_RATE.getBooleanValue() == false);
+        }
         public static final ImmutableList<IConfigBase> OPTIONS =
-                ImmutableList.of(GLIDE_TICKS, ARMOR_TICKS, AUTO_SWITCH, SMOOTH_MODE, SWAP_TICKS, HOLD_TICKS, PRESERVE_SPEED);
+                ImmutableList.of(AUTO_SWITCH, ADAPTIVE_RATE, RESTORE_VELOCITY, PSEUDO_SMOOTH, SWAP_INTERVAL);
     }
 
     /**

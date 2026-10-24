@@ -32,8 +32,8 @@ import net.minecraft.world.phys.Vec3;
  *       <td>POSITION_COLOR_NORMAL + 线宽</td></tr>
  *   <tr><td>穿透 = 关</td><td>面</td><td>{@code debugFilledBox()}（原版，参与深度）</td>
  *       <td>POSITION_COLOR</td></tr>
- *   <tr><td>穿透 = 开</td><td>边框</td><td>自建：MaLiLib {@code DEBUG_LINES_TRANSLUCENT_NO_DEPTH_NO_CULL}</td>
- *       <td>POSITION_COLOR</td></tr>
+ *   <tr><td>穿透 = 开</td><td>边框</td><td>自建：原版 {@code LINES} 管线 + 关深度（着色器同 {@code lines()}）</td>
+ *       <td>POSITION_COLOR_NORMAL + 线宽</td></tr>
  *   <tr><td>穿透 = 开</td><td>面</td><td>自建：MaLiLib {@code POSITION_COLOR_TRANSLUCENT_NO_DEPTH_NO_CULL}</td>
  *       <td>POSITION_COLOR</td></tr>
  * </table>
@@ -43,8 +43,12 @@ import net.minecraft.world.phys.Vec3;
  * {@code debugFilledBox()}。高亮测试的意义就是「把那条路摆到画面上」——
  * 如果它自己也换一条管线，就测不出「开光影后高亮不见了」这类问题了。</p>
  *
- * <p>代价：MaLiLib 的线框管线顶点格式是 {@code POSITION_COLOR}（没有法线与线宽），
- * 所以穿透模式下线是 1px 的细线，比原版 {@code lines()} 的 2px 略细。</p>
+ * <p><b>穿透模式的粗细（2026-10-24 修复）</b>：穿透分支原来直接套 MaLiLib 的
+ * {@code DEBUG_LINES_*} 管线，而那条管线用的着色器不读 {@code LineWidth}
+ * （只写进对线段无效的 {@code gl_PointSize}，GL 核心模式线宽又恒为 1），
+ * 于是「一开穿透，粗细就变回 1px」。现在 {@link HighlightStyles#linesType(boolean)}
+ * 会自建一条「原版 {@code LINES} 的着色器 / 顶点格式 + 关深度」的管线，
+ * 穿透模式的粗细与普通模式一致。</p>
  *
  * <h2>顶点怎么写：由管线的顶点格式决定（2026-10-21 修复）</h2>
  *

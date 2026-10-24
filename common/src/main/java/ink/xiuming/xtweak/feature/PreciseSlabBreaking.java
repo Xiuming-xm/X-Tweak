@@ -597,6 +597,12 @@ public final class PreciseSlabBreaking
             return;
         }
 
+        // 2026-10-24：「从背包中取出物品」已收敛成「通用」分类的一个总开关
+        // （{@code XTweakConfigs.Features.SEARCH_BACKPACK}，默认开）。本功能借
+        // {@link FarmHotbarSupply#acquireHotbar} 取同类台阶：先找快捷栏 / 副手，找不到才走主背包；
+        // 是否允许走主背包由这个总开关决定 —— 这里必须显式把当前值写进 FarmHotbarSupply，
+        // 不能让它停在上一刻自动农商留下的值上。关掉总开关时行为回退成「只用快捷栏」。
+        FarmHotbarSupply.setAllowBackpack(XTweakConfigs.Features.SEARCH_BACKPACK.getBooleanValue());
         int acquired = FarmHotbarSupply.acquireHotbar(player, gameMode, stack -> stack.is(item));
 
         if (acquired == FarmHotbarSupply.RESULT_MISSING)

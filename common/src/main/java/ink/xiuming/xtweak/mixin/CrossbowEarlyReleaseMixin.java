@@ -36,8 +36,6 @@ public abstract class CrossbowEarlyReleaseMixin
     private void xtweak$earlyRelease(ItemStack stack, Level level, LivingEntity entity, int remainingTicks,
             CallbackInfoReturnable<Boolean> cir)
     {
-        ink.xiuming.xtweak.feature.CrossbowNoCooldown.trace("releaseUsing ret=" + cir.getReturnValue() + " timeLeft=" + remainingTicks);
-
         if (cir.getReturnValue() != null && cir.getReturnValue() == false
                 && CrossbowNoCooldown.shouldTreatAsCharged(entity, remainingTicks))
         {

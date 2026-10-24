@@ -30,7 +30,6 @@ public abstract class CrossbowNoCooldownMixin
             require = 0)
     private void xtweak$skipCrossbowCooldown(ItemStack stack, int ticks, CallbackInfo ci)
     {
-        CrossbowNoCooldown.diag("addCooldown", stack);
         if (CrossbowNoCooldown.shouldCancelCooldown(stack))
         {
             // 只有弩、只有客户端：这次冷却不记。

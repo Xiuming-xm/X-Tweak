@@ -235,7 +235,7 @@ public final class AxolotlIconVariantsModel
         if (overrideReported == false)
         {
             overrideReported = true;
-            LOGGER.info("[X-Tweak] 已接管 {} 的物品定义（来源包：{}），补上「幼年」派发层"
+            LOGGER.debug("[X-Tweak] 已接管 {} 的物品定义（来源包：{}），补上「幼年」派发层"
                             + " —— 即使被资源包整体覆盖，幼年桶也能画出幼年图标。",
                     ITEM_DEFINITION, original.sourcePackId());
         }

@@ -15,6 +15,7 @@ import fi.dy.masa.malilib.util.FileUtils;
 import fi.dy.masa.malilib.util.JsonUtils;
 import ink.xiuming.xtweak.Reference;
 import ink.xiuming.xtweak.feature.FeatureGuard;
+import ink.xiuming.xtweak.feature.OptionsKeepUnknown;
 import ink.xiuming.xtweak.feature.XtweakLog;
 import ink.xiuming.xtweak.options.ConfigBooleanHotkeyedRequired;
 import ink.xiuming.xtweak.options.ConfigLiveUpdate;
@@ -114,6 +115,12 @@ public class XTweakConfigHandler implements IConfigHandler
         FeatureGuard.run("配置分类", "自查", FeatureCategories::validate);
 
         logStartupBanner();
+
+        // 「设置功能记忆」的补偿写回：Options.load()（本功能扫描 options.txt 的时机）与
+        // Minecraft 构造器里那次 options.save() 都早于 malilib 的 loadAllConfigs()（即本方法），
+        // 那次保存时开关还是默认值、补写被跳过，文件里的未识别行可能已经被写掉。
+        // 现在配置已经真正读进来，立刻补一次（幂等；异常已在 OptionsKeepUnknown 内部吞掉）。
+        OptionsKeepUnknown.repairAfterConfigLoaded();
     }
 
     /** 一组配置项的读取（带故障隔离：这一组坏了不影响别的组） */

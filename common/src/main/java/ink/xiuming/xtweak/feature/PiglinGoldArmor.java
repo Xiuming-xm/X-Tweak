@@ -52,9 +52,8 @@ import ink.xiuming.xtweak.config.XTweakConfigs;
  * <h2>3. 安全阀</h2>
  *
  * <ol>
- *   <li><b>滑翔中不动胸甲槽</b>：换掉鞘翅会中断滑翔（同 ③ 的风险），所以当勾了「金胸甲」
+ *   <li><b>滑翔中不动胸甲槽</b>：换掉鞘翅会中断滑翔，所以当勾了「金胸甲」
  *       而玩家正在滑翔时，跳过胸甲槽并记一条 once 日志；</li>
- *   <li><b>不跟 ③ 抢胸甲槽</b>：{@link ElytraDurabilityGuard#holdsChestSlot()} 为真时跳过胸甲槽；</li>
  *   <li><b>没有对应金装就不动</b>：这一槽找不到「能穿在该槽的金装」⇒ 跳过 + 一条 once 日志；</li>
  *   <li><b>点击失败不硬重试</b>：一次点击链失败就冷却 20 刻（容器点击可能被服务端拒绝并回滚）；</li>
  *   <li><b>旁观 / 创造 / 死亡</b>：先把换上的金装还原，再收摊（创造玩家本来就不会被猪灵攻击）；</li>
@@ -480,11 +479,14 @@ public final class PiglinGoldArmor
     /**
      * 胸甲槽现在能不能安全地换。
      *
-     * <p>两条：玩家没在滑翔（换掉鞘翅会中断滑翔），且 ③ 无限鞘翅耐久没有占着这一槽。</p>
+     * <p>只有一条：玩家没在滑翔（换掉鞘翅会中断滑翔）。</p>
+     *
+     * <p>2026-10-24：原来这里还会让位给「无限鞘翅耐久」的周期切甲，
+     * 那个功能已整体移除，所以只剩滑翔判定。</p>
      */
     private static boolean isChestSlotBusy(LocalPlayer player)
     {
-        return player.isFallFlying() || ElytraDurabilityGuard.holdsChestSlot();
+        return player.isFallFlying();
     }
 
     // ==================================================================

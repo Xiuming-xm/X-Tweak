@@ -6,7 +6,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LogEvent;
 import org.apache.logging.log4j.core.filter.AbstractFilter;
 import org.apache.logging.log4j.message.Message;
@@ -56,8 +55,6 @@ public final class GlErrorLogFilter extends AbstractFilter
 
     /** 最多记录多少种不同消息，超出后清空重来，避免内存膨胀。 */
     private static final int MAX_TRACKED_MESSAGES = 512;
-
-    private static final org.apache.logging.log4j.Logger SUMMARY_LOGGER = LogManager.getLogger("xtweak/gl-log");
 
     /** 单例：过滤器要挂在 root 上，不能每次 new。 */
     public static final GlErrorLogFilter INSTANCE = new GlErrorLogFilter();
@@ -148,7 +145,11 @@ public final class GlErrorLogFilter extends AbstractFilter
             return;
         }
 
-        SUMMARY_LOGGER.info("[OpenGL 日志去重] 最近 {} 秒抑制了 {} 条重复的 OpenGL 调试日志（本局共 {} 种消息，每种仅保留首条）",
+        // 2026-10-24：汇总行也走统一日志出口 —— 它是 INFO，按新策略只写
+        // <游戏目录>\xtweak\logs\xtweak.log，不再每 10 秒往 latest.log 里塞一行。
+        // 本过滤器只拦「OpenGL debug message」开头的消息，这一行不会命中自己，无递归风险。
+        ink.xiuming.xtweak.feature.XtweakLog.info("OpenGL 日志去重", "汇总",
+                "最近 {} 秒抑制了 {} 条重复的 OpenGL 调试日志（本局共 {} 种消息，每种仅保留首条）",
                 SUMMARY_INTERVAL_SECONDS, count, this.seenMessages.size());
     }
 }

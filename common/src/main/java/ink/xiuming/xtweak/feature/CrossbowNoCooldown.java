@@ -51,82 +51,8 @@ public final class CrossbowNoCooldown
 
     private static long lastNotifyAt;
 
-
-
     private CrossbowNoCooldown()
     {
-    }
-
-
-
-    /** 诊断文件（每次启动覆盖，最多保留 64 行）。 */
-    private static final java.util.List<String> DIAG_LINES = new java.util.ArrayList<>();
-
-    /** 把诊断写进 {@code <gameDir>/xtweak/diag-crossbow.txt}（同时打聊天栏）。 */
-    private static void appendDiagFile(String line)
-    {
-        try
-        {
-            synchronized (DIAG_LINES)
-            {
-                if (DIAG_LINES.size() < 64)
-                {
-                    DIAG_LINES.add(line);
-                }
-
-                java.nio.file.Path dir = net.fabricmc.loader.api.FabricLoader.getInstance()
-                        .getGameDir().resolve("xtweak");
-                java.nio.file.Files.createDirectories(dir);
-                java.nio.file.Files.write(dir.resolve("diag-crossbow.txt"), DIAG_LINES,
-                        java.nio.charset.StandardCharsets.UTF_8);
-            }
-        }
-        catch (Throwable ignored)
-        {
-            // 诊断失败不影响游戏。
-        }
-    }
-    /** 时序追踪：每次调用都记一行（最多 64 行），用来还原"首发 vs 后续"的差异。 */
-    public static void trace(String line)
-    {
-        appendDiagFile("T" + System.currentTimeMillis() % 100000L + " " + line);
-    }
-
-    /** 已经提示过的诊断键（每个只提示一次）。 */
-    private static final java.util.Set<String> DIAG_SHOWN = java.util.concurrent.ConcurrentHashMap.newKeySet();
-
-    /**
-     * <b>可见诊断</b>：把一次拦截尝试写进<b>聊天栏</b>（只写一次/键）。
-     *
-     * <p>为什么不用日志：实机会话里 {@code XtweakLog.info} 受日志级别开关影响
-     * （{@code logLevel} 关掉时 INFO 全丢），排查"到底有没有命中"时不可靠。
-     * 聊天栏提示<b>肉眼可见、且会留在历史里</b>，一次测试就能定位。</p>
-     */
-    public static void diag(String where, ItemStack stack)
-    {
-        try
-        {
-            if (DIAG_SHOWN.add(where) == false)
-            {
-                return;
-            }
-
-            Minecraft minecraft = Minecraft.getInstance();
-
-            String item = stack == null || stack.isEmpty() ? "<空>" : stack.getItem().toString();
-            boolean crossbow = stack != null && stack.isEmpty() == false
-                    && stack.getItem() instanceof net.minecraft.world.item.CrossbowItem;
-
-            appendDiagFile(where + " | item=" + item + " | crossbow=" + crossbow + " | on=" + isEnabled());
-
-            minecraft.player.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                    "[X-Tweak·诊断] " + where + " | 物品=" + item + " | 判定弩=" + crossbow
-                            + " | 开关=" + isEnabled()), false);
-        }
-        catch (Throwable ignored)
-        {
-            // 诊断本身绝不影响游戏。
-        }
     }
 
     /** 上一次自动发射的 tick（防止同一 tick 重复触发）。 */

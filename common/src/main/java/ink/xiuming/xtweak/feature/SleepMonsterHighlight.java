@@ -692,7 +692,7 @@ public final class SleepMonsterHighlight
      * （{@code method_62299} 字节码：法线 = 终点-起点单位向量）。
      *
      * <p>法线与线宽按<b>管线要求的顶点元素</b>写（{@code mask}）——
-     * 穿透渲染用的是 {@code POSITION_COLOR} 管线，没有法线与线宽，
+     * 不同管线的顶点格式不同（例如无深度管线未必带法线/线宽），
      * 无条件写就会在缓冲刷新时抛「Missing elements」。</p>
      */
     private static void writeBoxEdges(VertexConsumer consumer,
