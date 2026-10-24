@@ -1407,7 +1407,7 @@
   "xtweak.config.comment.elytraDurabilityPseudoSmooth": "Keeps rendering/behaving as gliding during the swap window and ignores the server's sync, then re-sends one start-gliding packet so the server catches up, but is risky [turn off if something goes wrong]",
   "xtweak.gui.button.hudEdit": "Edit",
   "xtweak.gui.hudEdit.title": "HUD Editor - %s",
-  "xtweak.gui.hudEdit.hint.move": "Drag to move - drag any of the 8 handles to scale - scroll to zoom",
+  "xtweak.gui.hudEdit.hint.move": "Drag to move - drag any of the 8 handles to scale",
   "xtweak.gui.hudEdit.hint.snap": "Hold %s to disable snapping - arrows 1px / Shift+arrows 10px - grid %s - guides %s - vanilla refs %s",
   "xtweak.gui.hudEdit.hint.keys": "%s reset - %s undo - %s grid - %s guides - %s vanilla refs - ESC save and exit",
   "xtweak.gui.hudEdit.on": "on",

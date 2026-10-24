@@ -33,7 +33,6 @@ import net.minecraft.network.chat.Component;
  * <ul>
  *   <li>拖组件主体 —— 移动，任意边 / 中线吸附；</li>
  *   <li>拖 8 个手柄 —— 等比缩放（对边固定，和 Windows 窗口缩放一致）；</li>
- *   <li>滚轮 —— 缩放；</li>
  *   <li>方向键 / Shift+方向键 —— 1px / 10px 微调；</li>
  *   <li>按住 Alt（可在「通用」页改键）—— 临时关闭吸附；</li>
  *   <li>R / Ctrl+Z / G / L / V —— 重置 / 撤销 / 网格 / 对齐线 / 原版参考框；</li>
@@ -49,18 +48,18 @@ public final class HudEditScreen extends Screen
     private static final int COLOR_GRID = 0x14FFFFFF;
     private static final int COLOR_GRID_MAJOR = 0x28FFFFFF;
     private static final int COLOR_CENTER = 0x40FFFFFF;
-    private static final int COLOR_SELECT = 0xFFFFD24A;
+    private static final int COLOR_SELECT = 0xFFD3D3D3;
     private static final int COLOR_HANDLE = 0xFFFFFFFF;
     private static final int COLOR_HANDLE_HOVER = 0xFFFFF3B0;
     private static final int COLOR_HANDLE_BORDER = 0xFF202020;
     private static final int COLOR_VANILLA = 0x7000E5FF;
     private static final int COLOR_OTHER = 0x50FFFFFF;
-    private static final int COLOR_GUIDE = 0xFFFF4FD8;
+    private static final int COLOR_GUIDE = 0xFFFFFFFF;
     private static final int COLOR_TEXT = 0xFFFFFFFF;
     private static final int COLOR_TEXT_DIM = 0xFFB0B0B0;
 
     private static final double HANDLE_HIT = 5.0;
-    private static final int HANDLE_DRAW = 7;
+    private static final int HANDLE_DRAW = 2;
 
     /**
      * 元素某一方向小于这个尺寸时，不画 / 不响应那一方向的两个「边中点」手柄。
@@ -68,7 +67,7 @@ public final class HudEditScreen extends Screen
      * <p>比如 1 行文字的面板缩放后只有十几像素高，上中 / 下中两个手柄会把
      * 中间那条可拖动区域完全盖住，结果「拖不动」。只留四角即可。</p>
      */
-    private static final double MIN_EDGE_HANDLE_SPAN = HANDLE_DRAW * 3.0;
+    private static final double MIN_EDGE_HANDLE_SPAN = 18.0;
 
     /** 当前正在编辑的元素 id；游戏内 HUD 渲染器据此让位，避免重影。 */
     private static String activeElementId;
@@ -138,8 +137,6 @@ public final class HudEditScreen extends Screen
 
     private double mouseX;
     private double mouseY;
-
-    private long lastScrollPush;
 
     public HudEditScreen(HudElement element, Screen parent)
     {
@@ -374,9 +371,7 @@ public final class HudEditScreen extends Screen
     private void drawChrome(GuiGraphics graphics, HudRect rect)
     {
         Minecraft minecraft = Minecraft.getInstance();
-        int barHeight = 22;
 
-        graphics.fill(0, 0, this.width, barHeight, 0x99000000);
         graphics.drawString(minecraft.font, this.title, 8, 7, COLOR_TEXT, true);
 
         String scale = String.format(Locale.ROOT, "%.2f×", this.element.getLayout().getScale());
@@ -387,11 +382,10 @@ public final class HudEditScreen extends Screen
 
         int footerHeight = 46;
         int top = this.height - footerHeight;
-        graphics.fill(0, top, this.width, this.height, 0x99000000);
 
         graphics.drawString(minecraft.font,
                 Component.translatable("xtweak.gui.hudEdit.hint.move"),
-                8, top + 6, COLOR_TEXT_DIM, false);
+                8, top + 6, COLOR_TEXT_DIM, true);
 
         graphics.drawString(minecraft.font,
                 Component.translatable("xtweak.gui.hudEdit.hint.snap",
@@ -399,7 +393,7 @@ public final class HudEditScreen extends Screen
                         onOff(this.session.isShowGrid()),
                         onOff(this.session.isShowGuides()),
                         onOff(this.session.isShowVanilla())),
-                8, top + 17, COLOR_TEXT_DIM, false);
+                8, top + 17, COLOR_TEXT_DIM, true);
 
         graphics.drawString(minecraft.font,
                 Component.translatable("xtweak.gui.hudEdit.hint.keys",
@@ -408,7 +402,7 @@ public final class HudEditScreen extends Screen
                         display(XTweakConfigs.HudEditing.TOGGLE_GRID, "G"),
                         display(XTweakConfigs.HudEditing.TOGGLE_GUIDES, "L"),
                         display(XTweakConfigs.HudEditing.TOGGLE_VANILLA, "V")),
-                8, top + 28, COLOR_TEXT_DIM, false);
+                8, top + 28, COLOR_TEXT_DIM, true);
     }
 
     private static String onOff(boolean value)
@@ -555,31 +549,6 @@ public final class HudEditScreen extends Screen
         this.guideY = Double.NaN;
 
         this.persist();
-
-        return true;
-    }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount)
-    {
-        HudRect rect = this.selectedRect();
-
-        if (rect.contains(mouseX, mouseY) == false || verticalAmount == 0.0)
-        {
-            return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
-        }
-
-        long now = System.currentTimeMillis();
-
-        if (now - this.lastScrollPush > 500L)
-        {
-            this.session.pushUndo();
-            this.lastScrollPush = now;
-        }
-
-        double factor = Math.pow(1.12, verticalAmount);
-        this.scaleAround(rect, this.element.getLayout().getScale() * factor);
-        this.session.markDirty();
 
         return true;
     }
@@ -865,22 +834,6 @@ public final class HudEditScreen extends Screen
         }
 
         return new HudRect(x, y, width, height);
-    }
-
-    private void scaleAround(HudRect rect, double newScale)
-    {
-        double scale = HudLayout.clampScale(newScale);
-        double centerX = rect.centerX();
-        double centerY = rect.centerY();
-        HudSize size = this.safeSize(Minecraft.getInstance());
-        double width = size.width() * scale;
-        double height = size.height() * scale;
-
-        HudRect scaled = this.clamp(new HudRect(centerX - width / 2.0, centerY - height / 2.0,
-                width, height));
-
-        this.element.getLayout().setScale(scale);
-        this.element.getLayout().setFromRect(scaled, this.width, this.height);
     }
 
     private HudRect clamp(HudRect rect)

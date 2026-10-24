@@ -1407,7 +1407,7 @@
   "xtweak.config.comment.elytraDurabilityPseudoSmooth": "换甲窗口内客户端继续按滑翔姿态渲染并忽略服务端同步，换回鞘翅后再补发一次起飞包把服务端接回来，但有风险[出问题请关掉]",
   "xtweak.gui.button.hudEdit": "编辑",
   "xtweak.gui.hudEdit.title": "HUD 编辑 —— %s",
-  "xtweak.gui.hudEdit.hint.move": "拖动移动 · 拖 8 个手柄等比缩放 · 滚轮缩放",
+  "xtweak.gui.hudEdit.hint.move": "拖动移动 · 拖 8 个手柄等比缩放",
   "xtweak.gui.hudEdit.hint.snap": "%s 临时关闭吸附 · 方向键 1px / Shift+方向键 10px · 网格 %s · 对齐线 %s · 参考框 %s",
   "xtweak.gui.hudEdit.hint.keys": "%s 重置 · %s 撤销 · %s 网格 · %s 对齐线 · %s 参考框 · ESC 保存并退出",
   "xtweak.gui.hudEdit.on": "开",

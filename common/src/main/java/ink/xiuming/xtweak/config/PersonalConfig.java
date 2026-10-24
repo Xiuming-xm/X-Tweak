@@ -1857,7 +1857,7 @@ public class PersonalConfig
          * HUD 面板的位置与缩放（锚点 + 屏幕比例 + 整体缩放）。
          *
          * <p>配置行上只有一个 [编辑] 按钮，点进去是全屏编辑界面：拖动面板移动、
-         * 拖 8 个手柄等比缩放、滚轮缩放，ESC 保存并退出。位置按屏幕比例保存，
+         * 拖 8 个手柄等比缩放，ESC 保存并退出。位置按屏幕比例保存，
          * 换分辨率 / 换屏幕不会跑偏。</p>
          */
         public static final ConfigHudLayout HUD_LAYOUT = new ConfigHudLayout(
