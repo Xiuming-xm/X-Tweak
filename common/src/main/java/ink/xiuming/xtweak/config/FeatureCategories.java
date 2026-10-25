@@ -209,6 +209,8 @@ public final class FeatureCategories
                 "fasterGuiScrolling",
                 "cropBreakGuardBreaking",
                 "signClickThrough",
+                // 攻击不打断疾跑：挥刀后继续保持疾跑（不改变攻击本身的结算）
+                "attackCanSprint",
                 // 生存全投影功能：生存模式下也能切换投影模组的全部 9 种工具模式
                 //（软依赖 Litematica，未安装时不可开启）
                 "survivalToolModes"
@@ -216,11 +218,8 @@ public final class FeatureCategories
 
         map.put(Category.FIX, ImmutableList.of(
                 "noCommandConfirm",
-                "attackCanSprint",
                 "buttonFix",
                 "skipPackCompatCheck",
-                // 常见崩溃拦截：渲染失败时跳过该对象，游戏继续（不影响世界逻辑）
-                "crashGuard",
                 // GUI持续使用修复：开背包/暂停不再残留物品使用状态（MC-306119/306147）
                 "guiUseFix",
                 // 近距离实体优先交互：贴脸时优先点实体而不是背后的方块
@@ -239,9 +238,7 @@ public final class FeatureCategories
                 // 书页上限翻页音效修复：修 MC-166792（第 100 页仍显示右箭头并响翻页音效）
                 "bookPageLimitSoundFix",
                 // TNT 点燃音效修复：修 MC-207916（打火石/火焰弹点 TNT 没有使用音效）
-                "tntIgniteSoundFix",
-                // 举盾交互不冲突：举盾时左键仍能攻击 / 长矛仍能冲刺（原版把点击直接吞掉）
-                "shieldInteractionFix"
+                "tntIgniteSoundFix"
         ));
 
         map.put(Category.PERSISTENCE, ImmutableList.of(
@@ -272,7 +269,10 @@ public final class FeatureCategories
                 // 强制进入服务器：跳过 Fabric 注册表同步
                 "forceJoinServer",
                 // 禁用网络协议错误：单个数据包处理失败时只记录日志、不触发断开
-                "disableNetworkProtocolError"
+                "disableNetworkProtocolError",
+                // 举盾交互不冲突：绕开客户端「使用物品时吞掉左键」的输入门槛，
+                // 攻击/冲刺包与原版一模一样。性质上属于「解除原版限制」，所以归「特殊」
+                "shieldInteractionFix"
         ));
 
         map.put(Category.DEBUG, ImmutableList.of(
@@ -295,7 +295,9 @@ public final class FeatureCategories
         map.put(Category.SECURITY, ImmutableList.of(
                 "blockExploitProbe",
                 // 实体体积崩溃防护：MC-305468 超大 Size/scale 可远程崩客户端
-                "entityScaleGuard"
+                "entityScaleGuard",
+                // 常见崩溃拦截：渲染失败时跳过该对象、游戏继续（防止被异常数据远程崩掉）
+                "crashGuard"
         ));
 
         map.put(Category.PERFORMANCE, ImmutableList.of(

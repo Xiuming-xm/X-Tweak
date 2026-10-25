@@ -2,6 +2,7 @@ package ink.xiuming.xtweak.feature.display;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 
+import ink.xiuming.xtweak.config.PersonalConfig;
 import ink.xiuming.xtweak.config.XTweakConfigs;
 import ink.xiuming.xtweak.feature.XtweakLog;
 import ink.xiuming.xtweak.feature.highlight.HighlightStyles;
@@ -20,7 +21,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * <b>「龙蛋瞬移高亮」</b>—— 右键龙蛋后，把瞬移落点框出来并在聊天栏报坐标。
+ * <b>「龙蛋瞬移高亮」</b>—— 右键龙蛋后，把瞬移落点框出来并在动作栏报坐标。
  *
  * <h2>为什么要「等包」而不是自己算</h2>
  *
@@ -34,11 +35,22 @@ import net.minecraft.world.phys.Vec3;
  * {@code ClientPacketListener#handleBlockUpdate} 里看到「新位置变成龙蛋」就认账。
  * 距离上再卡一道（瞬移范围是 ±16 / ±8 / ±16，留到 48 格足够），避免误认别的龙蛋。</p>
  *
+ * <h2>连续右键为什么不会漏报</h2>
+ *
+ * <p>判断顺序是「<b>先看有没有刚右键的起点</b>，再看是不是上一颗蛋在跟随下落」。
+ * 反过来的话，两次落点相距不远时，第二次会被当成「上一颗蛋又落了一格」，
+ * 只挪框不报坐标（实机复现过）。</p>
+ *
  * <h2>为什么会「跟着走」</h2>
  *
  * <p>龙蛋落在没有支撑的位置会继续下落（{@code FallingBlock}）。下落每走一格都会再来一个
  * 方块更新包，于是高亮框会跟着最新位置走；只要还在高亮窗口内、且与上一格相距不远，
- * 就只移动框子，不重复刷聊天栏。</p>
+ * 就只移动框子，不重复报坐标。</p>
+ *
+ * <h2>提示与时长</h2>
+ *
+ * <p>坐标走<b>动作栏</b>（{@code displayClientMessage(..., true)}），连续右键不会刷满聊天栏。
+ * 高亮时长由子设置控制：1–300 秒，默认 15 秒。</p>
  *
  * <h2>渲染</h2>
  *
@@ -52,9 +64,6 @@ public final class DragonEggTeleportHighlight
 
     /** 右键之后等包的时间：2 秒。网络再慢也够了，超过就当这次没瞬移。 */
     private static final int ARM_TICKS = 40;
-
-    /** 高亮持续：15 秒。 */
-    private static final int HIGHLIGHT_TICKS = 300;
 
     /** 起点 → 落点的最大允许距离（平方）。瞬移本身最大约 ±16/±8/±16。 */
     private static final double MAX_TELEPORT_DISTANCE_SQR = 48.0D * 48.0D;
@@ -130,6 +139,38 @@ public final class DragonEggTeleportHighlight
         BlockPos immutable = pos.immutable();
         Vec3 center = Vec3.atCenterOf(immutable);
 
+        // ⚠ 顺序很重要：**先**判断「这是不是刚刚右键的那次瞬移」。
+        // 如果先走下面的「跟随」分支，连续两次右键且落点相距不远时，
+        // 第二次会被当成「上一颗蛋又下落了一格」，只挪框不报坐标（实机复现过）。
+        if (armedPos != null && armedDimension != null && now <= armedUntil
+                && armedDimension.equals(minecraft.level.dimension())
+                && center.distanceToSqr(Vec3.atCenterOf(armedPos)) <= MAX_TELEPORT_DISTANCE_SQR)
+        {
+            highlightDimension = minecraft.level.dimension();
+            highlightPos = immutable;
+            highlightUntil = now + highlightTicks();
+
+            // 一次右键只认一个落点。
+            armedPos = null;
+            armedUntil = 0L;
+
+            if (loggedActive == false)
+            {
+                loggedActive = true;
+                XtweakLog.info(LOG_TAG, "生效", "已捕获龙蛋瞬移落点，并开始高亮 + 报坐标");
+            }
+
+            double distance = Math.sqrt(minecraft.player.blockPosition().distSqr(immutable));
+            Component message = Component.translatable("xtweak.message.dragonEggTeleport",
+                    immutable.getX(), immutable.getY(), immutable.getZ(),
+                    String.format(java.util.Locale.ROOT, "%.1f", distance))
+                    .withStyle(ChatFormatting.LIGHT_PURPLE);
+
+            // 动作栏而不是聊天栏：连续右键不会把聊天记录刷满。
+            minecraft.player.displayClientMessage(message, true);
+            return;
+        }
+
         // 已经在高亮：下落/再次更新只把框子挪过去，不重复报坐标。
         if (highlightPos != null && highlightDimension != null
                 && highlightDimension.equals(minecraft.level.dimension())
@@ -137,41 +178,13 @@ public final class DragonEggTeleportHighlight
                 && center.distanceToSqr(Vec3.atCenterOf(highlightPos)) <= MAX_FOLLOW_DISTANCE_SQR)
         {
             highlightPos = immutable;
-            return;
         }
+    }
 
-        if (armedPos == null || armedDimension == null || now > armedUntil
-                || armedDimension.equals(minecraft.level.dimension()) == false)
-        {
-            return;
-        }
-
-        if (center.distanceToSqr(Vec3.atCenterOf(armedPos)) > MAX_TELEPORT_DISTANCE_SQR)
-        {
-            return;
-        }
-
-        highlightDimension = minecraft.level.dimension();
-        highlightPos = immutable;
-        highlightUntil = now + HIGHLIGHT_TICKS;
-
-        // 一次右键只认一个落点。
-        armedPos = null;
-        armedUntil = 0L;
-
-        if (loggedActive == false)
-        {
-            loggedActive = true;
-            XtweakLog.info(LOG_TAG, "生效", "已捕获龙蛋瞬移落点，并开始高亮 + 报坐标");
-        }
-
-        double distance = Math.sqrt(minecraft.player.blockPosition().distSqr(immutable));
-        Component message = Component.translatable("xtweak.message.dragonEggTeleport",
-                immutable.getX(), immutable.getY(), immutable.getZ(),
-                String.format(java.util.Locale.ROOT, "%.1f", distance))
-                .withStyle(ChatFormatting.LIGHT_PURPLE);
-
-        minecraft.player.displayClientMessage(message, false);
+    /** 高亮持续 tick 数：子设置里的秒数 × 20。 */
+    private static int highlightTicks()
+    {
+        return PersonalConfig.DragonEggTeleportHighlight.DURATION_SECONDS.getIntegerValue() * 20;
     }
 
     /** 由 {@code LevelRenderer#submitEntities} 的 TAIL 调用。 */

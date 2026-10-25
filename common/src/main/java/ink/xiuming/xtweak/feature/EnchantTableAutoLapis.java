@@ -1,5 +1,6 @@
 package ink.xiuming.xtweak.feature;
 
+import ink.xiuming.xtweak.config.PersonalConfig;
 import ink.xiuming.xtweak.config.XTweakConfigs;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -32,7 +33,8 @@ import net.minecraft.world.item.Items;
  * <ul>
  *   <li>功能开关打开；</li>
  *   <li>玩家手上没拿着东西（正在拖拽时绝不插手，否则会和玩家的点击抢）；</li>
- *   <li>青金石槽为空，或者已经是青金石但没满；槽里放着别的东西时不动它；</li>
+ *   <li>青金石槽为空，或槽内数量 <b>≤ 补充阈值</b>（子设置，3–63，默认 3）；
+ *       槽里放着别的东西时不动它；</li>
  *   <li>背包（含快捷栏）里能找到青金石。</li>
  * </ul>
  *
@@ -109,7 +111,12 @@ public final class EnchantTableAutoLapis
         }
 
         // 已经满了就没有「补充」这回事
-        if (inSlot.isEmpty() == false && inSlot.getCount() >= inSlot.getMaxStackSize())
+        int threshold = PersonalConfig.EnchantTableAutoLapis.REFILL_THRESHOLD.getIntegerValue();
+        int current = inSlot.isEmpty() ? 0 : inSlot.getCount();
+
+        // 阈值语义：槽内数量 ≤ 阈值才补。补的动作是「Shift + 左键」搬一整叠，
+        // 所以补完通常直接到 64；64 > 阈值（阈值最大 63），下一 tick 自然不会再点。
+        if (current > threshold)
         {
             return;
         }

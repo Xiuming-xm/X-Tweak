@@ -1620,12 +1620,13 @@ public class XTweakConfigs
          * <p>纯客户端交互：只发「Shift + 左键」这一种原版点击包，不改世界、
          * 不改容器内容，也不新增任何协议。</p>
          */
-        public static final ConfigBooleanHotkeyed ENCHANT_TABLE_AUTO_LAPIS = new ConfigBooleanHotkeyed(
-                "enchantTableAutoLapis", false, "",
+        public static final ConfigBooleanHotkeyedWithSettings ENCHANT_TABLE_AUTO_LAPIS = new ConfigBooleanHotkeyedWithSettings(
+                "enchantTableAutoLapis", false, "", PersonalConfig.EnchantTableAutoLapis.OPTIONS,
                 "附魔台自动补青金石 —— 打开附魔台时，只要背包里还有青金石，"
                         + "就自动把青金石槽补满；用掉之后会自动再补，槽位不会空着。"
                         + "实现上和手动「Shift + 左键」完全一致（由原版决定放进哪个槽位），"
-                        + "不直接修改容器内容；玩家手上拿着东西时让路。纯客户端")
+                        + "不直接修改容器内容；玩家手上拿着东西时让路。"
+                        + "子项可设置补充阈值（≤ 指定数量时才补）。纯客户端")
                 .apply(PREFIX);
 
         /**
@@ -2653,13 +2654,14 @@ public class XTweakConfigs
          * {@code ClientPacketListener#handleBlockUpdate} 里发现「新位置变成龙蛋」且距离合理时，
          * 认定为本次落点。</p>
          *
-         * <p>落点用关深度的紫色线框高亮 15 秒（跟着下落走），同时在聊天栏报
-         * 「龙蛋已瞬移到 X, Y, Z（距你 N 格）」。纯客户端观察，不改瞬移本身。<b>默认关</b>。</p>
+         * <p>落点用关深度的紫色线框高亮（默认 15 秒，子项可调到 300 秒；跟着下落走），
+         * 同时在动作栏报「龙蛋已瞬移到 X, Y, Z（距你 N 格）」。
+         * 纯客户端观察，不改瞬移本身。<b>默认关</b>。</p>
          */
-        public static final ConfigBoolean DRAGON_EGG_TELEPORT_HIGHLIGHT = new ConfigBoolean(
-                "dragonEggTeleportHighlight", false,
-                "龙蛋瞬移高亮 —— 右键龙蛋后，把瞬移落点用紫色框标出来，并在聊天栏提示坐标"
-                        + "[高亮 15 秒，落点下落时会跟着走；纯客户端；默认关]")
+        public static final ConfigBooleanWithSettings DRAGON_EGG_TELEPORT_HIGHLIGHT = new ConfigBooleanWithSettings(
+                "dragonEggTeleportHighlight", false, PersonalConfig.DragonEggTeleportHighlight.OPTIONS,
+                "龙蛋瞬移高亮 —— 右键龙蛋后，把瞬移落点用紫色框标出来，并在动作栏提示坐标"
+                        + "[落点下落时会跟着走；子项可设置高亮时长（最长 300 秒）；纯客户端；默认关]")
                 .apply(PREFIX);
 
         /**

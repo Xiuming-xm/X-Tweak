@@ -4630,4 +4630,43 @@ public class PersonalConfig
                 public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(COLOR, FADE_IN_MS, HOLD_MS, FADE_MS,
                 ENDER_PEARL);
     }
+
+    /**
+     * <b>「附魔台自动补青金石」的子设置</b> —— 什么时候才补。
+     */
+    public static class EnchantTableAutoLapis
+    {
+        /**
+         * 补充阈值：青金石槽里的数量 <b>≤ 这个值</b> 时才补（空槽同样算 0，会补）。
+         *
+         * <p>范围 3–63。设成 63 就接近于「只要不满就补」，设成 3 就只在快用完时补。
+         * 补的动作仍然是原版「Shift + 左键」，一次搬一整叠到不溢出为止，
+         * 所以不是精确补到某个数量，而是「槽位重新变满」。</p>
+         */
+        public static final ConfigInteger REFILL_THRESHOLD = new ConfigInteger(
+                "enchantTableAutoLapisThreshold", 3, 3, 63, true,
+                "补充阈值 —— 青金石槽里的数量 ≤ 该值且背包里还有青金石时才自动补满"
+                        + "[范围 3–63；补满仍走原版 Shift+左键；默认 3]")
+                .apply("xtweak.config");
+
+        public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(REFILL_THRESHOLD);
+    }
+
+    /**
+     * <b>「龙蛋瞬移高亮」的子设置</b>。
+     */
+    public static class DragonEggTeleportHighlight
+    {
+        /**
+         * 高亮持续秒数：1–300 秒（最长 300 秒 = 5 分钟）。
+         *
+         * <p>从「认到落点」那一刻开始计时；期间落点若继续下落，框子会跟着走但不重新计时。</p>
+         */
+        public static final ConfigInteger DURATION_SECONDS = new ConfigInteger(
+                "dragonEggTeleportHighlightSeconds", 15, 1, 300, true,
+                "高亮时长[秒] —— 落点框保持可见的时间，范围 1–300，默认 15")
+                .apply("xtweak.config");
+
+        public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(DURATION_SECONDS);
+    }
 }
