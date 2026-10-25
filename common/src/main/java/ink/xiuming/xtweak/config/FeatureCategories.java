@@ -133,6 +133,8 @@ public final class FeatureCategories
                 "farmAutoShear",
                 // 自动钓鱼：自动收竿并重新抛竿
                 "farmAutoFishing",
+                // 附魔台自动补青金石：打开附魔台时把青金石槽补满
+                "enchantTableAutoLapis",
                 // 精确台阶破坏：拆掉瞄着的那一半，另一半自动补回
                 "preciseSlabBreaking",
                 // 无限鞘翅耐久：周期性换胸甲规避耐久消耗

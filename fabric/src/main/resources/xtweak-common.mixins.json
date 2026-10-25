@@ -94,6 +94,7 @@
     "EyeStrongholdTickMixin",
     "EyeStrongholdHudMixin",
     "EntityCountHudMixin",
+    "EnchantTableAutoLapisMixin",
     "SleepThreatTickMixin",
     "SleepThreatChatMixin",
     "SleepThreatRenderMixin",

@@ -1596,6 +1596,39 @@ public class XTweakConfigs
                 .apply(PREFIX);
 
         /**
+         * <b>附魔台自动补青金石</b> —— 打开附魔台界面时，只要背包里还有青金石，
+         * 就让青金石槽一直不缺料。
+         *
+         * <h2>实现方式：模拟「Shift + 左键」，不碰容器内容</h2>
+         *
+         * <p>附魔台的青金石槽是<b>服务端容器</b>。客户端直接改 {@code ItemStack} 只会改本地
+         * 那一份，服务端并不知道，下一次同步就覆盖回去；严重时还会因为「客户端容器内容与
+         * 服务端不一致」被判异常。所以这里走和玩家手动操作<b>完全同一条路</b>：
+         * {@code MultiPlayerGameMode#handleInventoryMouseClick(..., ClickType.QUICK_MOVE, ...)}，
+         * 等价于「在背包里的青金石上按一下 Shift + 左键」。放进槽位 1、合并到不溢出
+         * 都由原版 {@code EnchantmentMenu#quickMoveStack} 自己算，不需要我们猜数量。</p>
+         *
+         * <h2>让路条件</h2>
+         *
+         * <ul>
+         *   <li>玩家手上正拿着东西（拖拽 / 分堆）时不动手，免得和人的点击抢；</li>
+         *   <li>青金石槽里放着别的物品时不动它；</li>
+         *   <li>两次自动点击之间至少隔 4 tick —— 服务端的容器同步回来之前本地看到的还是
+         *       旧内容，不等一下会连着发好几个同一槽位的点击。</li>
+         * </ul>
+         *
+         * <p>纯客户端交互：只发「Shift + 左键」这一种原版点击包，不改世界、
+         * 不改容器内容，也不新增任何协议。</p>
+         */
+        public static final ConfigBooleanHotkeyed ENCHANT_TABLE_AUTO_LAPIS = new ConfigBooleanHotkeyed(
+                "enchantTableAutoLapis", false, "",
+                "附魔台自动补青金石 —— 打开附魔台时，只要背包里还有青金石，"
+                        + "就自动把青金石槽补满；用掉之后会自动再补，槽位不会空着。"
+                        + "实现上和手动「Shift + 左键」完全一致（由原版决定放进哪个槽位），"
+                        + "不直接修改容器内容；玩家手上拿着东西时让路。纯客户端")
+                .apply(PREFIX);
+
+        /**
          * 鞘翅拖尾 —— 滑翔时在身后留下<b>左右各一条</b>彩色粒子带。
          *
          * <h2>实现形态</h2>
@@ -2709,6 +2742,7 @@ public class XTweakConfigs
                 AUTO_HARVEST_FEED,
                 AUTO_HARVEST_SHEAR,
                 AUTO_HARVEST_FISHING,
+                ENCHANT_TABLE_AUTO_LAPIS,
                 ELYTRA_TRAIL,
                 PRECISE_SLAB_BREAKING,
                 ELYTRA_DURABILITY,
