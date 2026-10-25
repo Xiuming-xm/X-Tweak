@@ -165,14 +165,14 @@ public final class EntityCountTracker
                 }
 
                 id = itemKey.toString();
-                label = itemType.getName().getString();
+                label = nameOrId(itemType.getName(), itemType.getDescriptionId(), id);
                 amount = Math.max(1, stack.getCount());
                 item = true;
             }
             else
             {
                 id = typeKey.toString();
-                label = type.getDescription().getString();
+                label = nameOrId(type.getDescription(), type.getDescriptionId(), id);
             }
 
             Key key = new Key(id, item);
@@ -199,6 +199,26 @@ public final class EntityCountTracker
                 .thenComparing(Entry::label, String.CASE_INSENSITIVE_ORDER));
 
         return new Snapshot(List.copyOf(entries));
+    }
+
+    /**
+     * 取译名；当前语言里没有这条翻译时退回注册名。
+     *
+     * <p>{@code Component#getString()} 对「查不到的 TranslatableContents」会<b>原样返回键</b>
+     * （例如 HUD 上直接冒出 {@code entity.minecraft.zombie: 3}）。这不是崩溃，但很难看，
+     * 而且玩家根本认不出那是谁。所以这里显式判一下：拿到的字符串等于翻译键本身
+     * （或其前缀）时改用注册名 —— 至少能认出是哪个实体 / 物品。</p>
+     */
+    private static String nameOrId(net.minecraft.network.chat.Component name, String key, String id)
+    {
+        String text = name == null ? "" : name.getString();
+
+        if (text == null || text.isEmpty() || text.equals(key))
+        {
+            return id;
+        }
+
+        return text;
     }
 
     /**

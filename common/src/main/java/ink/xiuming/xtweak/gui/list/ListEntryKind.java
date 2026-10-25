@@ -5,7 +5,9 @@ import java.util.List;
 import java.util.Locale;
 
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -189,15 +191,32 @@ public enum ListEntryKind
             }
             else if (this == ENTITY)
             {
-                // 实体类型的译名键是「entity.minecraft.zombie」这种
-                return net.minecraft.network.chat.Component
-                        .translatable("entity." + parsed.toString()).getString();
+                // 实体类型的译名键是「entity.minecraft.zombie」这种（命名空间和路径之间是点，不是冒号）。
+                // 直接问注册表要 descriptionId 最稳：模组可以自己指定，不一定是 entity.<命名空间>.<路径>。
+                EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(parsed).orElse(null);
+                String key = type == null ? parsed.toLanguageKey("entity") : type.getDescriptionId();
+
+                if (key != null && key.isEmpty() == false)
+                {
+                    String name = Component.translatable(key).getString();
+
+                    // 当前语言缺这条翻译时 getString() 会把键原样吐回来 —— 那还不如显示 id
+                    if (name.equals(key) == false)
+                    {
+                        return name;
+                    }
+                }
             }
             else if (this == PARTICLE)
             {
                 // 粒子的译名键是「particle.minecraft.flame」这种
-                return net.minecraft.network.chat.Component
-                        .translatable("particle." + parsed.toString()).getString();
+                String key = parsed.toLanguageKey("particle");
+                String name = Component.translatable(key).getString();
+
+                if (name.equals(key) == false)
+                {
+                    return name;
+                }
             }
             else
             {

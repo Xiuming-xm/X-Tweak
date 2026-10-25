@@ -163,8 +163,14 @@ public abstract class MoveRuleUsingItemMixin
     {
         if (XTweakConfigs.Features.MOVE_RULE_NO_USING_ITEM_SLOWDOWN.getBooleanValue())
         {
-            MovementRuleOverrides.logFirstApply("moveRuleNoUsingItemSlowdown",
-                    "禁用使用物品减速已生效 —— 使用物品时的移动速度乘数按 1.0 处理");
+            // 只在「原版真的要减速」时记一条：这样日志既证明注入点命中，
+            // 又顺便记下原版乘数（吃东西通常是 0.2）——出问题时一眼能看出卡在哪。
+            if (original != 1.0F)
+            {
+                MovementRuleOverrides.logFirstApply("moveRuleNoUsingItemSlowdown",
+                        "禁用使用物品减速已生效 —— 已把原版移动乘数 " + original + " 改成 1.0");
+            }
+
             return 1.0F;
         }
 

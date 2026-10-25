@@ -152,7 +152,12 @@ public final class MovementRuleOverrides
     }
 
     /**
-     * 首帧真正生效时打一条 DEBUG 日志，方便玩家自证注入点确实命中了。
+     * 首次真正生效时打一条 INFO 日志，方便玩家自证注入点确实命中了。
+     *
+     * <p><b>为什么是 INFO 而不是 DEBUG</b>：项目默认日志等级是
+     * {@code NORMAL}，DEBUG 根本不会进 {@code xtweak/logs/xtweak.log}；
+     * 而「这个功能到底有没有生效」恰恰是排查现场问题的第一手证据。
+     * 每个子功能整个会话只打一条，不存在刷屏风险。</p>
      *
      * <p><b>签名刻意保持不变</b>：本方法被 {@code mixin/} 下的 9 个
      * {@code 移动修正 Mixin} 直接调用，而 mixin 不在本次改造的写入范围内。
@@ -170,7 +175,7 @@ public final class MovementRuleOverrides
         if (LOGGED_ONCE.add(key))
         {
             FeatureGuard.run(key, "首次生效自证",
-                    () -> XtweakLog.debug("移动规则", key, message));
+                    () -> XtweakLog.info("移动规则", key, message));
         }
     }
 
