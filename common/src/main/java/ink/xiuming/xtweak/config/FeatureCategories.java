@@ -117,7 +117,9 @@ public final class FeatureCategories
                 // 颜色、粗细、是否穿透渲染、是否渲染面
                 "highlightStyle",
                 // 从背包中取出物品：所有功能共用的「不在快捷栏时从主背包换出」总开关
-                "searchBackpack"
+                "searchBackpack",
+                // 使用 YACL 风格界面：只改配置界面的页签外观与背景，不改功能行为
+                "yaclStyleConfig"
         ));
 
         map.put(Category.AUTO, ImmutableList.of(

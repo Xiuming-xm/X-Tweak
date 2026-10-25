@@ -52,12 +52,30 @@ public final class TestProjects
     /**
      * 测试项目的配置 id 名单。
      *
-     * <p><b>当前为空</b>：原来的唯一成员「种子破解」已在 2026-10-23 按用户要求
-     * <b>整体移除</b>（见 `F:\X-Tweak相关文件\.种子破解功能分离\`）。
-     * 机制保留下来，以后有「不完善 / 已知有问题」的功能要归进来时，
+     * <p><b>2026-10-25 按用户要求加入六项</b>：这些功能都带明显的实验性 / 高风险性质，
+     * 或者会改写与服务器的网络语义，不适合作为日常功能随手打开，所以统一归入测试项目：
+     * 默认隐藏，打开「显示测试项目」后才出现，并且功能名显示为蓝色。</p>
+     *
+     * <ul>
+     *   <li>{@code forceCrit} —— 强制暴击；</li>
+     *   <li>{@code disableConnectionTimeout} —— 禁用连接超时；</li>
+     *   <li>{@code disablePacketKick} —— 禁用数据包踢出；</li>
+     *   <li>{@code forceJoinServer} —— 强制进入服务器；</li>
+     *   <li>{@code disableNetworkProtocolError} —— 禁用网络协议错误；</li>
+     *   <li>{@code skipLoadingScreen} —— 强制关闭加载屏幕。</li>
+     * </ul>
+     *
+     * <p>以后有「不完善 / 已知有问题」的功能要归进来时，
      * 只把它的配置 id 加到这个列表即可，界面侧不用改一行。</p>
      */
-    public static final ImmutableList<String> IDS = ImmutableList.of();
+    public static final ImmutableList<String> IDS = ImmutableList.of(
+            "forceCrit",
+            "disableConnectionTimeout",
+            "disablePacketKick",
+            "forceJoinServer",
+            "disableNetworkProtocolError",
+            "skipLoadingScreen"
+    );
 
     /** 配置对象 → 它所属的一级功能 id（懒建，见 {@link #buildOwners()}）。 */
     private static volatile Map<IConfigBase, String> owners;

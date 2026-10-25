@@ -9,8 +9,8 @@ import java.util.Map;
 import com.google.common.collect.ImmutableList;
 import fi.dy.masa.malilib.config.IConfigBase;
 import fi.dy.masa.malilib.gui.GuiConfigsBase;
-import fi.dy.masa.malilib.gui.button.ButtonGeneric;
 import fi.dy.masa.malilib.gui.widgets.WidgetListConfigOptions;
+import fi.dy.masa.malilib.render.GuiContext;
 import fi.dy.masa.malilib.util.StringUtils;
 import ink.xiuming.xtweak.Reference;
 import ink.xiuming.xtweak.config.ConfigEnums;
@@ -26,6 +26,10 @@ import ink.xiuming.xtweak.options.ConfigVisibility;
 import ink.xiuming.xtweak.options.IConfigWithSettings;
 import ink.xiuming.xtweak.options.TestProjects;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 
 /**
  * X-Tweak 配置界面 —— <b>分类页签</b> + 可折叠的功能分组。
@@ -70,6 +74,16 @@ public class XTweakConfigGui extends GuiConfigsBase
     private static final int TAB_MAX_WIDTH_RATIO = 70;
     /** 「只看收藏」过滤按钮与页签之间的空隙 */
     private static final int FILTER_BUTTON_GAP = 8;
+
+    /** YACL 风格下配置列表固定从这一行开始（单行页签 20 高 + 间隙）。 */
+    private static final int YACL_LIST_Y = 50;
+
+    /** YACL 风格下页签行的鼠标命中范围（上下各留一点余量，方便点边缘）。 */
+    private static final int YACL_TAB_HIT_TOP = TAB_Y - 6;
+    private static final int YACL_TAB_HIT_BOTTOM = TAB_Y + TAB_HEIGHT + 4;
+
+    /** YACL 风格下滚轮一格横向滚动的像素。 */
+    private static final int YACL_SCROLL_STEP = 24;
 
     /** 当前页签折行占用的总高度（像素），用来把配置列表整体下移。 */
     private static int tabRowsHeight = TAB_HEIGHT;
@@ -170,6 +184,14 @@ public class XTweakConfigGui extends GuiConfigsBase
             return;
         }
 
+        // 「YACL 风格界面」开关：改的不只是贴图，还有布局（折行 ↔ 单行滚动）
+        // 与列表起点，所以必须整屏重建。这就是 Lucidity 原版「开了按钮不更新」的修法。
+        if (isYaclStyle() != this.lastYaclStyle)
+        {
+            this.initGui();
+            return;
+        }
+
         // 收藏夹总开关自己也是列表里的一行：切换它要连带重建按钮行
         //（关闭时「只看收藏」按钮必须消失，打开时要重新出现）。
         if (ConfigFavorites.isEnabled() != this.lastFavoritesEnabled)
@@ -198,16 +220,28 @@ public class XTweakConfigGui extends GuiConfigsBase
                 : ConfigEnums.DropStyleMode.PHYSICS;
     }
 
-    private final List<ButtonGeneric> tabButtons = new ArrayList<>();
+    private final List<YaclStyleTabButton> tabButtons = new ArrayList<>();
 
     /** 按钮行上的「只看收藏 / 显示全部」开关；总开关关闭时为 null（不显示）。 */
-    private ButtonGeneric favoritesFilterButton;
+    private YaclStyleTabButton favoritesFilterButton;
 
     /** 上一次建界面时收藏夹总开关的状态，用来在它被切换后重建按钮行。 */
     private boolean lastFavoritesEnabled;
 
     /** 上一次建界面时「示例页签」开关的状态，用来在它被切换后重建页签行。 */
     private boolean lastShowExampleTab;
+
+    /** 上一次建界面时「YACL 风格」开关的状态，用来在它被切换后重建页签行。 */
+    private boolean lastYaclStyle;
+
+    /** YACL 风格下页签行已横向滚动的像素。 */
+    private int tabScrollOffset;
+
+    /** YACL 风格下页签行最多能滚多少像素（0 = 不需要滚动）。 */
+    private int maxTabScroll;
+
+    /** 当前帧的 partialTick：YACL 背景要传给全景渲染。 */
+    private float lastPartialTick;
 
     /** 上一次建页签时最后一行末尾的落点，用来把「只看收藏」按钮接在后面。 */
     private int nextTabX = TAB_START_X;
@@ -219,6 +253,12 @@ public class XTweakConfigGui extends GuiConfigsBase
     {
         super(10, 50, Reference.MOD_ID, null, "X-Tweak 配置");
         this.selectedTab = clampTab(lastTab);
+    }
+
+    /** 「使用 YACL 风格界面」当前是否开启。 */
+    private static boolean isYaclStyle()
+    {
+        return XTweakConfigs.Features.YACL_STYLE.getBooleanValue();
     }
 
     /**
@@ -259,6 +299,12 @@ public class XTweakConfigGui extends GuiConfigsBase
     @Override
     protected int getBrowserHeight()
     {
+        if (isYaclStyle())
+        {
+            // YACL 风格只有一行页签，列表起点固定 50；高度沿用 malilib 默认值。
+            return Math.max(40, this.height - 80);
+        }
+
         // 列表高度必须扣掉「页签折行后多出来的那几行」。
         //
         // malilib 默认是 `this.height - 80`（页签恒定一行时的值）。页签一旦折成
@@ -278,9 +324,18 @@ public class XTweakConfigGui extends GuiConfigsBase
         this.selectedTab = clampTab(lastTab);
         this.lastShowExampleTab = XTweakConfigs.Features.SHOW_EXAMPLE_TAB.getBooleanValue();
 
-        // 再往前一步：先按「页签折行后占几行」把配置列表整体下移，
-        // 否则第一行配置会被第二行页签压住（super.initGui() 里就会用列表位置建列表）。
-        this.setListPosition(this.getListX(), TAB_Y + this.computeTabRowsHeight() + TAB_LIST_GAP);
+        boolean yaclStyle = isYaclStyle();
+        this.lastYaclStyle = yaclStyle;
+        this.tabScrollOffset = 0;
+        this.maxTabScroll = 0;
+
+        // 再往前一步：先定好配置列表的起点。
+        // - 经典样式：按「页签折行后占几行」整体下移，否则第一行配置会被第二行页签压住
+        //   （super.initGui() 里就会用列表位置建列表）。
+        // - YACL 风格：页签恒定单行，列表固定在 50，页签多了靠横向滚动。
+        this.setListPosition(this.getListX(), yaclStyle
+                ? YACL_LIST_Y
+                : TAB_Y + this.computeTabRowsHeight() + TAB_LIST_GAP);
 
         super.initGui();
 
@@ -296,24 +351,41 @@ public class XTweakConfigGui extends GuiConfigsBase
             String label = StringUtils.translate(ConfigFavorites.isOnlyFavorites()
                     ? ConfigFavorites.FILTER_ALL
                     : ConfigFavorites.FILTER_ONLY);
-            ButtonGeneric probe = new ButtonGeneric(0, 0, -1, TAB_HEIGHT, label);
-            int available = this.getTabAvailableWidth();
-            int filterX = this.nextTabX;
-            int filterY = this.nextTabY;
+            int filterX;
+            int filterY;
 
-            if (filterX + FILTER_BUTTON_GAP + probe.getWidth() > available)
+            if (yaclStyle)
             {
-                filterX = TAB_START_X;
-                filterY += TAB_HEIGHT + TAB_SPACING;
+                // 具体位置由 layoutYaclTabs() 统一排（它负责横向滚动与夹取）
+                filterX = 0;
+                filterY = TAB_Y;
             }
             else
             {
-                filterX += FILTER_BUTTON_GAP;
+                YaclStyleTabButton probe = new YaclStyleTabButton(0, 0, -1, TAB_HEIGHT, label);
+                int available = this.getTabAvailableWidth();
+                filterX = this.nextTabX;
+                filterY = this.nextTabY;
+
+                if (filterX + FILTER_BUTTON_GAP + probe.getWidth() > available)
+                {
+                    filterX = TAB_START_X;
+                    filterY += TAB_HEIGHT + TAB_SPACING;
+                }
+                else
+                {
+                    filterX += FILTER_BUTTON_GAP;
+                }
             }
 
-            ButtonGeneric filterButton = new ButtonGeneric(filterX, filterY, -1, TAB_HEIGHT, label);
+            YaclStyleTabButton filterButton = new YaclStyleTabButton(filterX, filterY, -1, TAB_HEIGHT, label);
             this.addButton(filterButton, (btn, mouseButton) -> this.toggleFavoritesFilter());
             this.favoritesFilterButton = filterButton;
+        }
+
+        if (yaclStyle)
+        {
+            this.layoutYaclTabs();
         }
     }
 
@@ -331,6 +403,31 @@ public class XTweakConfigGui extends GuiConfigsBase
     {
         this.tabButtons.clear();
 
+        if (isYaclStyle())
+        {
+            // YACL 风格：所有页签排成一行，超出可用宽度时靠滚轮横向滚动。
+            // 位置先给 0，initGui() 末尾由 layoutYaclTabs() 统一排。
+            int totalWidth = -TAB_SPACING;
+
+            for (ConfigGuiTab tab : visibleTabs())
+            {
+                YaclStyleTabButton probe = new YaclStyleTabButton(0, 0, -1, TAB_HEIGHT, tab.getDisplayName());
+                int width = probe.getWidth();
+
+                YaclStyleTabButton button = new YaclStyleTabButton(0, 0, width, TAB_HEIGHT, tab.getDisplayName());
+                button.setSelected(this.selectedTab == tab);
+                this.addButton(button, (btn, mouseButton) -> this.selectTab(tab));
+
+                this.tabButtons.add(button);
+                totalWidth += width + TAB_SPACING;
+            }
+
+            this.nextTabX = TAB_START_X + Math.max(0, totalWidth);
+            this.nextTabY = TAB_Y;
+
+            return;
+        }
+
         int available = this.getTabAvailableWidth();
         int x = TAB_START_X;
         int y = TAB_Y;
@@ -338,7 +435,7 @@ public class XTweakConfigGui extends GuiConfigsBase
         for (ConfigGuiTab tab : visibleTabs())
         {
             // 先量宽度：传 -1 的按钮会自己按文字宽调整
-            ButtonGeneric probe = new ButtonGeneric(0, 0, -1, TAB_HEIGHT, tab.getDisplayName());
+            YaclStyleTabButton probe = new YaclStyleTabButton(0, 0, -1, TAB_HEIGHT, tab.getDisplayName());
             int width = probe.getWidth();
 
             if (x > TAB_START_X && x + width > available)
@@ -347,7 +444,8 @@ public class XTweakConfigGui extends GuiConfigsBase
                 y += TAB_HEIGHT + TAB_SPACING;
             }
 
-            ButtonGeneric button = new ButtonGeneric(x, y, width, TAB_HEIGHT, tab.getDisplayName());
+            YaclStyleTabButton button = new YaclStyleTabButton(x, y, width, TAB_HEIGHT, tab.getDisplayName());
+            button.setSelected(this.selectedTab == tab);
             button.setEnabled(this.selectedTab != tab);
             this.addButton(button, (btn, mouseButton) -> this.selectTab(tab));
 
@@ -373,13 +471,20 @@ public class XTweakConfigGui extends GuiConfigsBase
      */
     private int computeTabRowsHeight()
     {
+        if (isYaclStyle())
+        {
+            // 单行固定高度；滚动条不占额外行。
+            tabRowsHeight = TAB_HEIGHT;
+            return TAB_HEIGHT;
+        }
+
         int available = this.getTabAvailableWidth();
         int x = TAB_START_X;
         int rows = 1;
 
         for (ConfigGuiTab tab : visibleTabs())
         {
-            ButtonGeneric probe = new ButtonGeneric(0, 0, -1, TAB_HEIGHT, tab.getDisplayName());
+            YaclStyleTabButton probe = new YaclStyleTabButton(0, 0, -1, TAB_HEIGHT, tab.getDisplayName());
             int width = probe.getWidth();
 
             if (x > TAB_START_X && x + width > available)
@@ -397,7 +502,7 @@ public class XTweakConfigGui extends GuiConfigsBase
             String label = StringUtils.translate(ConfigFavorites.isOnlyFavorites()
                     ? ConfigFavorites.FILTER_ALL
                     : ConfigFavorites.FILTER_ONLY);
-            ButtonGeneric probe = new ButtonGeneric(0, 0, -1, TAB_HEIGHT, label);
+            YaclStyleTabButton probe = new YaclStyleTabButton(0, 0, -1, TAB_HEIGHT, label);
 
             if (x + FILTER_BUTTON_GAP + probe.getWidth() > available)
             {
@@ -429,9 +534,18 @@ public class XTweakConfigGui extends GuiConfigsBase
 
         if (this.favoritesFilterButton != null)
         {
-            this.favoritesFilterButton.setDisplayString(StringUtils.translate(onlyFavorites
+            String label = StringUtils.translate(onlyFavorites
                     ? ConfigFavorites.FILTER_ALL
-                    : ConfigFavorites.FILTER_ONLY));
+                    : ConfigFavorites.FILTER_ONLY);
+
+            this.favoritesFilterButton.setDisplayString(label);
+            // 两种文案宽度不同（英文尤其明显）：跟着重算宽度，否则会截字。
+            this.favoritesFilterButton.setWidth(this.favoritesFilterButton.getStringWidth(label) + 10);
+
+            if (isYaclStyle())
+            {
+                this.layoutYaclTabs();
+            }
         }
 
         if (this.getListWidget() != null)
@@ -471,10 +585,180 @@ public class XTweakConfigGui extends GuiConfigsBase
     private void updateTabButtons()
     {
         List<ConfigGuiTab> tabs = visibleTabs();
+        boolean yaclStyle = isYaclStyle();
 
         for (int i = 0; i < tabs.size() && i < this.tabButtons.size(); ++i)
         {
-            this.tabButtons.get(i).setEnabled(this.selectedTab != tabs.get(i));
+            YaclStyleTabButton button = this.tabButtons.get(i);
+            boolean selected = this.selectedTab == tabs.get(i);
+
+            button.setSelected(selected);
+            // 经典样式沿用「选中页签禁用」的老做法；YACL 样式要保留正常文字颜色，
+            // 选中页签由贴图区分，点击同一个页签时 selectTab() 会直接返回。
+            button.setEnabled(yaclStyle || selected == false);
+        }
+    }
+
+    // ==================================================================
+    // YACL 风格：背景、页签行滚动与点击
+    // ==================================================================
+
+    @Override
+    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick)
+    {
+        // 全景背景需要 partialTick，而 drawScreenBackground() 的签名里没有，
+        // 所以在这里记一份再交给 super。
+        this.lastPartialTick = partialTick;
+        super.render(guiGraphics, mouseX, mouseY, partialTick);
+    }
+
+    /**
+     * YACL 风格背景：全景（标题界面）/ 模糊（游戏内）+ 原版菜单底纹，
+     * 再在列表上下各画一条原版分隔线。
+     *
+     * <p>刻意<b>不</b>调用 malilib 的默认实现 —— 它会在整屏盖一层暗色矩形，
+     * 那样就和 YACL 的通透背景完全不是一个观感了。</p>
+     */
+    @Override
+    protected void drawScreenBackground(GuiContext context, int mouseX, int mouseY)
+    {
+        if (isYaclStyle() == false)
+        {
+            super.drawScreenBackground(context, mouseX, mouseY);
+            return;
+        }
+
+        if (this.minecraft.level == null)
+        {
+            this.renderPanorama(context, this.lastPartialTick);
+        }
+
+        this.renderBlurredBackground(context);
+        this.renderMenuBackground(context);
+
+        // 页签底边接在 header 分隔线上；列表底部再画一条 footer 分隔线。
+        int listY = this.getListY();
+        context.blit(RenderPipelines.GUI_TEXTURED, Screen.HEADER_SEPARATOR,
+                0, listY - 6, 0.0F, 0.0F, this.width, 2, 32, 2);
+        context.blit(RenderPipelines.GUI_TEXTURED, Screen.FOOTER_SEPARATOR,
+                0, listY + this.getBrowserHeight(), 0.0F, 0.0F, this.width, 2, 32, 2);
+    }
+
+    /** YACL 风格下标题上移，避免和页签贴图重叠。 */
+    @Override
+    protected void drawTitle(GuiContext context, int mouseX, int mouseY, float partialTick)
+    {
+        if (isYaclStyle() == false)
+        {
+            super.drawTitle(context, mouseX, mouseY, partialTick);
+            return;
+        }
+
+        this.drawString(context, this.getTitleString(), 10, 8, 0xFFFFFFFF);
+    }
+
+    /**
+     * 只画页签行，并把它裁剪到可用宽度内 —— 否则横向滚出屏幕的页签
+     * 会画到右上角模组切换器下面。
+     *
+     * <p>本界面只往按钮表里加页签与「只看收藏」，没有别的按钮，
+     * 所以整体裁剪不会误伤其它控件（模组切换器是 widget，不走这里）。</p>
+     */
+    @Override
+    protected void drawButtons(GuiContext context, int mouseX, int mouseY, float partialTick)
+    {
+        if (isYaclStyle() == false)
+        {
+            super.drawButtons(context, mouseX, mouseY, partialTick);
+            return;
+        }
+
+        context.enableScissor(0, YACL_TAB_HIT_TOP, this.getTabAvailableWidth(), YACL_TAB_HIT_BOTTOM);
+        super.drawButtons(context, mouseX, mouseY, partialTick);
+        context.disableScissor();
+    }
+
+    /** YACL 风格：鼠标在页签行上滚动 => 页签左右滚动，而不是滚配置列表。 */
+    @Override
+    public boolean onMouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount)
+    {
+        if (isYaclStyle() && mouseY >= YACL_TAB_HIT_TOP && mouseY <= YACL_TAB_HIT_BOTTOM)
+        {
+            double delta = verticalAmount != 0.0D ? verticalAmount : horizontalAmount;
+
+            if (delta != 0.0D)
+            {
+                int next = this.tabScrollOffset - (int) Math.round(delta * YACL_SCROLL_STEP);
+                int clamped = Math.max(0, Math.min(next, this.maxTabScroll));
+
+                if (clamped != this.tabScrollOffset)
+                {
+                    this.tabScrollOffset = clamped;
+                    this.layoutYaclTabs();
+                }
+            }
+
+            return true;
+        }
+
+        return super.onMouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+    }
+
+    /**
+     * 挡住「已经滚出可用区域、但仍被画在裁剪区外」的页签点击。
+     *
+     * <p>右上角的模组切换器正好占着同一行，所以点在它上面时要放行。</p>
+     */
+    @Override
+    public boolean onMouseClicked(MouseButtonEvent click, boolean doubleClick)
+    {
+        if (isYaclStyle()
+                && click.y() >= YACL_TAB_HIT_TOP && click.y() <= YACL_TAB_HIT_BOTTOM
+                && click.x() >= this.getTabAvailableWidth()
+                && (this.modSwitchWidget == null
+                        || this.modSwitchWidget.isMouseOver((int) click.x(), (int) click.y()) == false))
+        {
+            return true;
+        }
+
+        return super.onMouseClicked(click, doubleClick);
+    }
+
+    /**
+     * 按当前滚动偏移排页签行，并夹取滚动范围。
+     *
+     * <p>每次都从「所有页签的宽度之和」重算，而不是在上次坐标上累加 ——
+     * 这样窗口缩放、页签增减、收藏按钮出现/消失都不会把位置算歪。</p>
+     */
+    private void layoutYaclTabs()
+    {
+        int available = this.getTabAvailableWidth();
+        int total = -TAB_SPACING;
+
+        for (YaclStyleTabButton button : this.tabButtons)
+        {
+            total += button.getWidth() + TAB_SPACING;
+        }
+
+        if (this.favoritesFilterButton != null)
+        {
+            total += this.favoritesFilterButton.getWidth() + TAB_SPACING;
+        }
+
+        this.maxTabScroll = Math.max(0, TAB_START_X + total - available);
+        this.tabScrollOffset = Math.max(0, Math.min(this.tabScrollOffset, this.maxTabScroll));
+
+        int x = TAB_START_X - this.tabScrollOffset;
+
+        for (YaclStyleTabButton button : this.tabButtons)
+        {
+            button.setPosition(x, TAB_Y);
+            x += button.getWidth() + TAB_SPACING;
+        }
+
+        if (this.favoritesFilterButton != null)
+        {
+            this.favoritesFilterButton.setPosition(x + FILTER_BUTTON_GAP, TAB_Y);
         }
     }
 

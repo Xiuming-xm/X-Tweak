@@ -2084,6 +2084,27 @@ public class XTweakConfigs
                 .apply(PREFIX);
 
         /**
+         * <b>「使用 YACL 风格界面」</b>（通用）—— 配置界面外观。
+         *
+         * <p>移植自 Lucidity 的 {@code yacl_like_config}：开启后配置界面换成
+         * YACL 风格的页签（原版 {@code widget/tab*} 贴图、单行、可横向滚动）
+         * 与全景模糊背景，并隐藏 malilib 的整屏暗色底。</p>
+         *
+         * <p><b>只改外观</b>：配置值、功能行为、热键都不变。开关本身也是一行配置，
+         * 切换后由 {@code ConfigLiveUpdate} 派发、界面自动重建 —— 所以页签按钮会
+         * <b>立刻</b>换成新样式，不需要关掉重开（Lucidity 原版在这里有个 bug：
+         * 只包了 {@code addButton}，已经建好的按钮不会更新）。</p>
+         *
+         * <p>横向滚动：鼠标在页签行上滚轮即可左右滚动；页签过多时右侧也会出现
+         * 滚动指示箭头（沿用原版的折行判断，不改动功能分类）。<b>默认关</b>。</p>
+         */
+        public static final ConfigBoolean YACL_STYLE = new ConfigBoolean(
+                "yaclStyleConfig", false,
+                "使用 YACL 风格界面 —— 配置界面改用 YACL 风格的页签与背景"
+                        + "[只改外观，不改任何功能；页签可横向滚动；切换后立即生效；默认关]")
+                .apply(PREFIX);
+
+        /**
          * <b>「显示测试项目」</b>（调试）—— 把尚未完成、已知有问题的功能显示出来。
          *
          * <h2>什么是测试项目</h2>
@@ -2855,6 +2876,7 @@ public class XTweakConfigs
                 BLOCK_HIGHLIGHT_TEST,
                 SHOW_EXAMPLE_TAB,
                 SHOW_TEST_PROJECTS,
+                YACL_STYLE,
                 THRESHOLD_MINING,
                 CRASH_GUARD,
                 LOG_LEVEL,
