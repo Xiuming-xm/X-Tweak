@@ -231,7 +231,13 @@ public final class FeatureCategories
                 //（原版靠系统按键重复驱动，窗口系统只重复最近按下的键）
                 "holdToDropFix",
                 // OpenGL 错误日志去重：修 MC-148346（同一条 OpenGL 调试日志刷屏）
-                "glErrorLogFilter"
+                "glErrorLogFilter",
+                // 切石机空点击音效修复：修 MC-149032（点空白配方格也响选择音效）
+                "stonecutterClickSoundFix",
+                // 书页上限翻页音效修复：修 MC-166792（第 100 页仍显示右箭头并响翻页音效）
+                "bookPageLimitSoundFix",
+                // TNT 点燃音效修复：修 MC-207916（打火石/火焰弹点 TNT 没有使用音效）
+                "tntIgniteSoundFix"
         ));
 
         map.put(Category.PERSISTENCE, ImmutableList.of(

@@ -2574,6 +2574,52 @@ public class XTweakConfigs
                 .apply(PREFIX);
 
         /**
+         * <b>切石机空点击音效修复</b>（修复）—— 修 MC-149032。
+         *
+         * <p>切石机的配方网格是固定的 4×3 格，最后一页经常填不满。原版
+         * {@code StonecutterMenu#clickMenuButton} 对<b>越界</b>的配方序号也返回 {@code true}，
+         * 于是 {@code StonecutterScreen#mouseClicked} 对空白格同样播放「选择配方」音效，
+         * 并且还会多发一个按钮包。这里在菜单层把越界序号判成失败：有效配方完全不变，
+         * 空白格既不出声也不发包。<b>默认关</b>。</p>
+         */
+        public static final ConfigBoolean STONECUTTER_CLICK_SOUND_FIX = new ConfigBoolean(
+                "stonecutterClickSoundFix", false,
+                "切石机空点击音效修复 —— 修 MC-149032：点击切石机配方列表的空白格时"
+                        + "不再播放选择音效，也不会误发按钮包[只拦越界序号；纯客户端；默认关]")
+                .apply(PREFIX);
+
+        /**
+         * <b>书页上限翻页音效修复</b>（修复）—— 修 MC-166792 / MC-270906。
+         *
+         * <p>书与笔最多 100 页。到第 100 页后原版 {@code BookEditScreen#pageForward()}
+         * 只是什么都不做（{@code appendPageToBook} 直接返回），但右下角的「下一页」箭头
+         * 仍然显示，点一下照样播放翻页音效。这里在 {@code updateButtonVisibility} 末尾
+         * 补上「已经是最后一页且无法再加页」时隐藏右箭头 —— 看不见也点不到，音效自然消失；
+         * 未满 100 页时右箭头照旧保留（点它仍是原版的「新建一页」）。<b>默认关</b>。</p>
+         */
+        public static final ConfigBoolean BOOK_PAGE_LIMIT_SOUND_FIX = new ConfigBoolean(
+                "bookPageLimitSoundFix", false,
+                "书页上限翻页音效修复 —— 修 MC-166792：书与笔写到第 100 页时"
+                        + "不再显示「下一页」箭头，也不会再响翻页音效[未满 100 页时照旧可以加页；默认关]")
+                .apply(PREFIX);
+
+        /**
+         * <b>TNT 点燃音效修复</b>（修复）—— 修 MC-207916。
+         *
+         * <p>1.21.11 的 TNT 点燃逻辑在 {@code TntBlock#useItemOn} 里：手上是打火石或火焰弹时
+         * 直接 {@code prime}，只播放「TNT 被点燃」的音效，<b>不播放物品自己的使用音效</b>
+         * （打火石 = {@code FLINTANDSTEEL_USE}，火焰弹 = {@code FIRECHARGE_USE}），
+         * 于是点燃 TNT 时听不到「咔哒」那一下。这里在客户端预测执行完 {@code useItemOn} 后
+         * 补播一次，音量与随机音高照抄原版物品实现。只在客户端本地播放，
+         * 不会和服务端声音叠成两份。<b>默认关</b>。</p>
+         */
+        public static final ConfigBoolean TNT_IGNITE_SOUND_FIX = new ConfigBoolean(
+                "tntIgniteSoundFix", false,
+                "TNT 点燃音效修复 —— 修 MC-207916：用打火石或火焰弹点燃 TNT 时"
+                        + "补上对应的使用音效[只在客户端本地播放；默认关]")
+                .apply(PREFIX);
+
+        /**
          * <b>「存储加载加速」</b>（调试）—— 把 GUI 相关精灵的 mip 结果落盘，下次启动省掉重复计算。
          *
          * <p>已有的 {@code textureOptimization} 只在<b>内存</b>里按内容 key 缓存
@@ -2787,6 +2833,9 @@ public class XTweakConfigs
                 SPEAR_INTERACTION_FIX,
                 ENTITY_SCALE_GUARD,
                 GUI_USE_FIX,
+                STONECUTTER_CLICK_SOUND_FIX,
+                BOOK_PAGE_LIMIT_SOUND_FIX,
+                TNT_IGNITE_SOUND_FIX,
                 CROSSBOW_NO_COOLDOWN,
                 SEARCH_BACKPACK
         );
