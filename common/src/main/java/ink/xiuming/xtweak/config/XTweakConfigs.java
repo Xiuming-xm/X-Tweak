@@ -2620,6 +2620,31 @@ public class XTweakConfigs
                 .apply(PREFIX);
 
         /**
+         * <b>「举盾交互不冲突」</b>（修复）—— 举盾（格挡）时左键不再被原版吞掉。
+         *
+         * <p>1.21.11 的 {@code Minecraft.handleKeybinds} 在 {@code player.isUsingItem()} 分支里
+         * 用 {@code while (keyAttack.consumeClick()) {}} 把攻击点击直接排空，
+         * {@code continueAttack} 开头又有 {@code if (player.isUsingItem()) return;}，
+         * 于是举盾期间左键既不能攻击、也不能让长矛冲刺。</p>
+         *
+         * <p>这里在 {@code handleKeybinds} 的 HEAD 接管这些点击：主手是长矛
+         * （带 {@code PIERCING_WEAPON} 组件）就发一次冲刺；其余情况对准星命中的实体走
+         * 原版 {@code MultiPlayerGameMode.attack}，守卫条件（物品可用性、最小攻击蓄力、
+         * {@code ATTACK_RANGE} 范围、旁观者）与 {@code startAttack} 一致。</p>
+         *
+         * <p>服务端本来就不检查 {@code isUsingItem}，所以联机可用；只补回被客户端输入层
+         * 丢掉的那一次点击，不新增协议、不改格挡本身。不做「一边举盾一边吃 / 拉弓」
+         * —— 使用状态在 {@code LivingEntity} 里只有一个槽位，属于改规则而不是解冲突。
+         * <b>默认关</b>。</p>
+         */
+        public static final ConfigBoolean SHIELD_INTERACTION_FIX = new ConfigBoolean(
+                "shieldInteractionFix", false,
+                "举盾交互不冲突 —— 举盾格挡时左键仍可攻击，主手长矛时左键仍可冲刺"
+                        + "[不改格挡本身；只处理实体攻击、不接管挖方块；不做一边举盾一边吃/拉弓；"
+                        + "纯客户端输入层；默认关]")
+                .apply(PREFIX);
+
+        /**
          * <b>「存储加载加速」</b>（调试）—— 把 GUI 相关精灵的 mip 结果落盘，下次启动省掉重复计算。
          *
          * <p>已有的 {@code textureOptimization} 只在<b>内存</b>里按内容 key 缓存
@@ -2836,6 +2861,7 @@ public class XTweakConfigs
                 STONECUTTER_CLICK_SOUND_FIX,
                 BOOK_PAGE_LIMIT_SOUND_FIX,
                 TNT_IGNITE_SOUND_FIX,
+                SHIELD_INTERACTION_FIX,
                 CROSSBOW_NO_COOLDOWN,
                 SEARCH_BACKPACK
         );

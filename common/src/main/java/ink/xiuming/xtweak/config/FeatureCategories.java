@@ -237,7 +237,9 @@ public final class FeatureCategories
                 // 书页上限翻页音效修复：修 MC-166792（第 100 页仍显示右箭头并响翻页音效）
                 "bookPageLimitSoundFix",
                 // TNT 点燃音效修复：修 MC-207916（打火石/火焰弹点 TNT 没有使用音效）
-                "tntIgniteSoundFix"
+                "tntIgniteSoundFix",
+                // 举盾交互不冲突：举盾时左键仍能攻击 / 长矛仍能冲刺（原版把点击直接吞掉）
+                "shieldInteractionFix"
         ));
 
         map.put(Category.PERSISTENCE, ImmutableList.of(

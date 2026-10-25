@@ -98,6 +98,7 @@
     "StonecutterMenuMixin",
     "BookEditScreenMixin",
     "TntBlockMixin",
+    "MinecraftShieldAttackMixin",
     "SleepThreatTickMixin",
     "SleepThreatChatMixin",
     "SleepThreatRenderMixin",
