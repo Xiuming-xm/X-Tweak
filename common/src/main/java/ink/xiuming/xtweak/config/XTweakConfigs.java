@@ -2645,6 +2645,24 @@ public class XTweakConfigs
                 .apply(PREFIX);
 
         /**
+         * <b>「龙蛋瞬移高亮」</b>（显示）—— 右键龙蛋后框出落点并报坐标。
+         *
+         * <p>1.21.11 的 {@code DragonEggBlock#teleport} 在客户端只撒粒子，
+         * 真正改方块的 {@code setBlock / removeBlock} 只在服务端执行，客户端靠方块更新包
+         * 才知道蛋去了哪。所以这里：右键时记下起点与时间戳，
+         * {@code ClientPacketListener#handleBlockUpdate} 里发现「新位置变成龙蛋」且距离合理时，
+         * 认定为本次落点。</p>
+         *
+         * <p>落点用关深度的紫色线框高亮 15 秒（跟着下落走），同时在聊天栏报
+         * 「龙蛋已瞬移到 X, Y, Z（距你 N 格）」。纯客户端观察，不改瞬移本身。<b>默认关</b>。</p>
+         */
+        public static final ConfigBoolean DRAGON_EGG_TELEPORT_HIGHLIGHT = new ConfigBoolean(
+                "dragonEggTeleportHighlight", false,
+                "龙蛋瞬移高亮 —— 右键龙蛋后，把瞬移落点用紫色框标出来，并在聊天栏提示坐标"
+                        + "[高亮 15 秒，落点下落时会跟着走；纯客户端；默认关]")
+                .apply(PREFIX);
+
+        /**
          * <b>「存储加载加速」</b>（调试）—— 把 GUI 相关精灵的 mip 结果落盘，下次启动省掉重复计算。
          *
          * <p>已有的 {@code textureOptimization} 只在<b>内存</b>里按内容 key 缓存
@@ -2862,6 +2880,7 @@ public class XTweakConfigs
                 BOOK_PAGE_LIMIT_SOUND_FIX,
                 TNT_IGNITE_SOUND_FIX,
                 SHIELD_INTERACTION_FIX,
+                DRAGON_EGG_TELEPORT_HIGHLIGHT,
                 CROSSBOW_NO_COOLDOWN,
                 SEARCH_BACKPACK
         );

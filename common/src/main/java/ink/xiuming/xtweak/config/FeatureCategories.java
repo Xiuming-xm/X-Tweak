@@ -197,7 +197,9 @@ public final class FeatureCategories
                 // 禁用埋入方块覆盖层：被埋在方块里时不再糊一层方块贴图
                 "embeddedBlockOverlay",
                 // 传送淡入淡出：被传送时画面一黑再慢慢亮起
-                "teleportFade"
+                "teleportFade",
+                // 龙蛋瞬移高亮：右键龙蛋后框出落点并报坐标
+                "dragonEggTeleportHighlight"
         ));
 
         map.put(Category.OPERATION, ImmutableList.of(
