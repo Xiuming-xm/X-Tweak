@@ -1933,6 +1933,25 @@ public class PersonalConfig
                         + " / 过滤实体：只按下面的过滤列表筛选")
                 .apply("xtweak.config");
 
+        /**
+         * 最多显示多少行（默认 {@code 0} = 不限）。
+         *
+         * <p>实体按数量从多到少排序，所以行数上限实际就是「只显示最常见的 N 类」。
+         * 掉落物按物品名单独分行，也各占一行。</p>
+         *
+         * <p>为了不让人误以为「附近只有这么几种实体」，被截掉时最后一行会改成
+         * <b>「还有 N 种」</b>；这一行也算在上限里。例如上限设 5、实际有 8 类，
+         * 就显示前 4 类 + 「还有 4 种」，总行数仍然是 5。上限为 1 时只显示
+         * 这一行提示，不再显示具体条目。</p>
+         *
+         * <p>上限只影响 HUD 的显示，不会改变统计结果本身；把上限改回 0 就恢复全部显示。</p>
+         */
+        public static final ConfigInteger MAX_ROWS = new ConfigInteger(
+                "entityCountMaxRows", 0, 0, 64,
+                "行数上限 —— 按数量从多到少排序后最多显示多少行；"
+                        + "超出时最后一行显示「还有 N 种」（这一行也计入上限）；0 = 不限")
+                .apply("xtweak.config");
+
         /** 过滤列表是黑名单还是白名单（只在显示模式为「过滤实体」时出现）。 */
         public static final ConfigOptionList FILTER_MODE = new ConfigOptionList(
                 "entityCountFilterMode", ConfigEnums.EntityCountFilterMode.BLACKLIST,
@@ -1973,7 +1992,7 @@ public class PersonalConfig
                 .apply("xtweak.config");
 
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
-                HUD_LAYOUT, MODE, FILTER_MODE, FILTER_LIST,
+                HUD_LAYOUT, MODE, MAX_ROWS, FILTER_MODE, FILTER_LIST,
                 TEXT_COLOR, BACKGROUND_COLOR, ITEM_COLOR);
 
         static

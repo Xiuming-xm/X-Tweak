@@ -138,15 +138,35 @@ public final class EntityCountHudElement implements HudElement
      */
     private static List<Line> linesFor(List<EntityCountTracker.Entry> entries)
     {
-        List<Line> lines = new ArrayList<>(entries.size());
+        int maxRows = PersonalConfig.EntityCount.MAX_ROWS.getIntegerValue();
+        int shownEntries = entries.size();
+        int hiddenEntries = 0;
 
-        for (EntityCountTracker.Entry entry : entries)
+        if (maxRows > 0 && entries.size() > maxRows)
         {
+            // 溢出时把最后一行让给「还有 N 种」，所以具体条目只显示 maxRows - 1 行。
+            shownEntries = Math.max(0, maxRows - 1);
+            hiddenEntries = entries.size() - shownEntries;
+        }
+
+        List<Line> lines = new ArrayList<>(shownEntries + (hiddenEntries > 0 ? 1 : 0));
+
+        for (int i = 0; i < shownEntries; ++i)
+        {
+            EntityCountTracker.Entry entry = entries.get(i);
             int color = entry.item()
                     ? PersonalConfig.EntityCount.ITEM_COLOR.getIntegerValue()
                     : PersonalConfig.EntityCount.TEXT_COLOR.getIntegerValue();
 
             lines.add(new Line(entry.label() + ": " + entry.count(), color));
+        }
+
+        if (hiddenEntries > 0)
+        {
+            int text = PersonalConfig.EntityCount.TEXT_COLOR.getIntegerValue();
+
+            lines.add(new Line(Component.translatable("xtweak.hud.entityCount.more", hiddenEntries).getString(),
+                    (text & 0x00FFFFFF) | 0xB0000000));
         }
 
         return lines;
