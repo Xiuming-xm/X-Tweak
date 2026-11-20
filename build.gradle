@@ -36,8 +36,10 @@ subprojects {
     }
 
     tasks.withType(JavaCompile).configureEach {
-        // 不要改成 -g:none：@Unique 字段的初始化器要靠 Mixin 合并进目标类构造器，
-        // -g:none 构建出的 jar 曾导致 imo$identity 为 null 的物品栏 NPE（2026-11-21 04:09 崩溃）。
-        options.compilerArgs += ["-g:source,lines"]
+        // 1.0.6 起用 -g:none 压体积（对比 -g:source,lines 省约 153 KB）。
+        // 2026-11-21 04:09 的物品栏 NPE 真因是 ItemStateMixin 的 @Unique 字段初始化器，
+        // 已改成懒初始化（imo$identityOrCreate），与调试信息档位无关，可安全使用 -g:none。
+        // 需要可读的崩溃行号时，本行临时换成 "-g:lines"（+约 20 KB）或 "-g:source,lines" 再构建。
+        options.compilerArgs += ["-g:none"]
     }
 }
