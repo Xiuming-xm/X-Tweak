@@ -1155,8 +1155,9 @@ public class XTweakConfigs
                     () -> SHULKER_PRE_SUPPLY_MODE.getOptionListValue()
                             == ConfigEnums.PreSupplyThresholdMode.MANUAL);
 
-            // 污染（噪域彩蛋）只在开发者模式可见；放在本类静态块里，避免 Instance.<clinit> 提前触发 Features.<clinit>
-            ink.xiuming.xtweak.options.ConfigVisibility.register(GLITCH_EGG, DeveloperMode::isEnabled);
+            // 隐藏开发者模式控制的项：污染（噪域彩蛋）与崩溃测试（含「强行崩溃」子项）。
+            // 放在本类自己的静态块里，避免 Instance.<clinit> 提前触发 Features.<clinit> 打乱初始化顺序。
+            DeveloperMode.hideUnlessEnabled(GLITCH_EGG, CRASH_TEST, CRASH_TEST_FORCE);
         }
 
         public static final ImmutableList<IConfigBase> HIDDEN_OPTIONS = ImmutableList.of(

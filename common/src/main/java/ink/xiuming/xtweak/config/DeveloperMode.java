@@ -80,4 +80,29 @@ public final class DeveloperMode
 
         return false;
     }
+
+    /**
+     * 把这些配置项登记为「仅在隐藏开发者模式可见」。
+     *
+     * <p>只做 {@link ink.xiuming.xtweak.options.ConfigVisibility} 注册，不碰 Minecraft/PersonalConfig
+     * 的静态初始化；条件在界面构建时才求值，所以开关开发者模式后 {@link #setEnabled(boolean)}
+     * 里的 {@code initGui()} 能立刻生效。</p>
+     */
+    public static void hideUnlessEnabled(fi.dy.masa.malilib.config.IConfigBase... configs)
+    {
+        if (configs == null)
+        {
+            return;
+        }
+
+        for (fi.dy.masa.malilib.config.IConfigBase config : configs)
+        {
+            if (config == null)
+            {
+                continue;
+            }
+
+            ink.xiuming.xtweak.options.ConfigVisibility.register(config, DeveloperMode::isEnabled);
+        }
+    }
 }
