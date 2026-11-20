@@ -12,17 +12,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
-/**
- * 「实体数量显示」的 HUD 元素。
- *
- * <p>和数据采集完全解耦：{@link EntityCountTracker} 只回答「这一游戏刻有哪些类型、各多少个」，
- * 本类只负责<b>量尺寸</b>和<b>在本地坐标 (0, 0) 画</b>。位置 / 锚点 / 缩放由
- * {@link HudLayout} 与 {@code HudRenderer} 负责，所以同一份绘制代码在游戏内 HUD 和
- * 编辑界面预览里像素级一致。</p>
- *
- * <p>没有实体时返回的不是 0×0，而是一个<b>占位尺寸</b>（两行提示）—— 否则编辑界面里
- * 元素会缩成一个点，既看不见也点不中。游戏内则由 {@link #render} 提前返回，不会真的画占位。</p>
- */
 public final class EntityCountHudElement implements HudElement
 {
     public static final String ID = "entityCount";
@@ -31,6 +20,14 @@ public final class EntityCountHudElement implements HudElement
 
     private static final int PADDING = 3;
     private static final int LINE_HEIGHT = 11;
+
+    /** HUD 行表缓存：快照对象（5 tick 一换）或显示配置变化时才重建，measure/render 共用。 */
+    private static List<Line> cachedLines;
+    private static EntityCountTracker.Snapshot cachedSnapshot;
+    private static int cachedMaxRows = Integer.MIN_VALUE;
+    private static int cachedItemColor = Integer.MIN_VALUE;
+    private static int cachedTextColor = Integer.MIN_VALUE;
+    private static int cachedWidth = -1;
 
     private EntityCountHudElement()
     {
@@ -69,12 +66,19 @@ public final class EntityCountHudElement implements HudElement
     @Override
     public HudSize measure(Minecraft minecraft)
     {
-        List<Line> lines = linesForMeasure(minecraft);
-        int width = 0;
+        List<Line> lines = lines(minecraft, EntityCountTracker.snapshot(minecraft));
+        int width = cachedWidth;
 
-        for (Line line : lines)
+        if (width < 0)
         {
-            width = Math.max(width, minecraft.font.width(line.text()));
+            width = 0;
+
+            for (Line line : lines)
+            {
+                width = Math.max(width, minecraft.font.width(line.text()));
+            }
+
+            cachedWidth = width;
         }
 
         return new HudSize(width + PADDING * 2.0, lines.size() * LINE_HEIGHT + PADDING * 2.0);
@@ -83,23 +87,14 @@ public final class EntityCountHudElement implements HudElement
     @Override
     public void render(GuiGraphics graphics, Minecraft minecraft, int width, int height, boolean editing)
     {
-        List<EntityCountTracker.Entry> entries = EntityCountTracker.snapshot(minecraft).entries();
-        List<Line> lines;
+        EntityCountTracker.Snapshot snapshot = EntityCountTracker.snapshot(minecraft);
 
-        if (entries.isEmpty())
+        if (snapshot.entries().isEmpty() && editing == false)
         {
-            if (editing == false)
-            {
-                return;
-            }
-
-            lines = placeholderLines();
-        }
-        else
-        {
-            lines = linesFor(entries);
+            return;
         }
 
+        List<Line> lines = lines(minecraft, snapshot);
         int background = PersonalConfig.EntityCount.BACKGROUND_COLOR.getIntegerValue();
 
         if ((background >>> 24) != 0)
@@ -122,29 +117,39 @@ public final class EntityCountHudElement implements HudElement
         return XTweakConfigs.Features.ENTITY_COUNT_DISPLAY.getBooleanValue();
     }
 
-    private static List<Line> linesForMeasure(Minecraft minecraft)
+    private static List<Line> lines(Minecraft minecraft, EntityCountTracker.Snapshot snapshot)
     {
-        List<EntityCountTracker.Entry> entries = EntityCountTracker.snapshot(minecraft).entries();
+        final int maxRows = PersonalConfig.EntityCount.MAX_ROWS.getIntegerValue();
+        final int itemColor = PersonalConfig.EntityCount.ITEM_COLOR.getIntegerValue();
+        final int textColor = PersonalConfig.EntityCount.TEXT_COLOR.getIntegerValue();
 
-        return entries.isEmpty() ? placeholderLines() : linesFor(entries);
+        if (cachedLines != null && snapshot == cachedSnapshot && maxRows == cachedMaxRows
+                && itemColor == cachedItemColor && textColor == cachedTextColor)
+        {
+            return cachedLines;
+        }
+
+        final List<Line> fresh = snapshot.entries().isEmpty()
+                ? placeholderLines(textColor)
+                : linesFor(snapshot.entries(), maxRows, itemColor, textColor);
+
+        cachedSnapshot = snapshot;
+        cachedMaxRows = maxRows;
+        cachedItemColor = itemColor;
+        cachedTextColor = textColor;
+        cachedLines = fresh;
+        cachedWidth = -1;
+
+        return fresh;
     }
 
-    /**
-     * 把快照条目转成「文字 + 颜色」。
-     *
-     * <p>测量与绘制共用这一份转换，避免「量的时候一种写法、画的时候另一种写法」
-     * 导致宽度对不上（例如漏掉冒号后的空格）。颜色在这里取，所以改文字色不会
-     * 让实体统计缓存失效。</p>
-     */
-    private static List<Line> linesFor(List<EntityCountTracker.Entry> entries)
+    private static List<Line> linesFor(List<EntityCountTracker.Entry> entries, int maxRows, int itemColor, int textColor)
     {
-        int maxRows = PersonalConfig.EntityCount.MAX_ROWS.getIntegerValue();
         int shownEntries = entries.size();
         int hiddenEntries = 0;
 
         if (maxRows > 0 && entries.size() > maxRows)
         {
-            // 溢出时把最后一行让给「还有 N 种」，所以具体条目只显示 maxRows - 1 行。
             shownEntries = Math.max(0, maxRows - 1);
             hiddenEntries = entries.size() - shownEntries;
         }
@@ -154,35 +159,28 @@ public final class EntityCountHudElement implements HudElement
         for (int i = 0; i < shownEntries; ++i)
         {
             EntityCountTracker.Entry entry = entries.get(i);
-            int color = entry.item()
-                    ? PersonalConfig.EntityCount.ITEM_COLOR.getIntegerValue()
-                    : PersonalConfig.EntityCount.TEXT_COLOR.getIntegerValue();
+            int color = entry.item() ? itemColor : textColor;
 
             lines.add(new Line(entry.label() + ": " + entry.count(), color));
         }
 
         if (hiddenEntries > 0)
         {
-            int text = PersonalConfig.EntityCount.TEXT_COLOR.getIntegerValue();
-
             lines.add(new Line(Component.translatable("xtweak.hud.entityCount.more", hiddenEntries).getString(),
-                    (text & 0x00FFFFFF) | 0xB0000000));
+                    (textColor & 0x00FFFFFF) | 0xB0000000));
         }
 
         return lines;
     }
 
-    private static List<Line> placeholderLines()
+    private static List<Line> placeholderLines(int textColor)
     {
-        int text = PersonalConfig.EntityCount.TEXT_COLOR.getIntegerValue();
-
         return List.of(
-                new Line(Component.translatable("xtweak.hud.entityCount.placeholder").getString(), text),
+                new Line(Component.translatable("xtweak.hud.entityCount.placeholder").getString(), textColor),
                 new Line(Component.translatable("xtweak.hud.entityCount.placeholderHint").getString(),
-                        (text & 0x00FFFFFF) | 0xB0000000));
+                        (textColor & 0x00FFFFFF) | 0xB0000000));
     }
 
-    /** 一行文字 + 颜色；颜色在快照之外单独取，改颜色不需要重算实体统计。 */
     private record Line(String text, int color)
     {
     }

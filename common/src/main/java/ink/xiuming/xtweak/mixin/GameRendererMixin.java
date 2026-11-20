@@ -13,29 +13,6 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 
-/**
- * 夜视平滑淡出（参考 half 的 {@code mixin/夜视淡出.java}）。
- *
- * <pre>
- * &#64;Inject(method = "getNightVisionScale", at = &#64;At("HEAD"), cancellable = true)
- * private static void half$fadeNightVision(LivingEntity entity, float partialTick,
- *         CallbackInfoReturnable&lt;Float&gt; cir) {
- *     MobEffectInstance effect = entity.getEffect(MobEffects.NIGHT_VISION);
- *     if (effect == null || !Configs.NIGHT_VISION_FADE.getBooleanValue()) return;
- *
- *     int fadeTicks = Configs.NIGHT_VISION_FADE_SECONDS.getIntegerValue() * 20;
- *     if (fadeTicks &lt;= 0 || !effect.endsWithin(fadeTicks)) {
- *         cir.setReturnValue(1.0F);
- *         return;
- *     }
- *
- *     float remainingTicks = Math.max(0.0F, effect.getDuration() - partialTick);
- *     cir.setReturnValue(Mth.clamp(remainingTicks / fadeTicks, 0.0F, 1.0F));
- * }
- * </pre>
- *
- * <p>1.21.11 的方法名确认过是 {@code public static float GameRenderer.getNightVisionScale(LivingEntity, float)}。</p>
- */
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin
 {

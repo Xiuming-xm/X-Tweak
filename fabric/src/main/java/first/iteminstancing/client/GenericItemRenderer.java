@@ -1,0 +1,183 @@
+package first.iteminstancing.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import first.iteminstancing.ItemInstancing;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.rendertype.TextureTransform;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL;
+import org.lwjgl.system.MemoryStack;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.lwjgl.opengl.GL43.*;
+
+// 在原生物品通道内合批，保留提交者提供的姿态与光照。
+public final class GenericItemRenderer {
+    private final Map<Key, GpuItemBatch> meshes = new HashMap<>();
+    private final Matrix4f identity = new Matrix4f();
+    private int frame, program, framebuffer;
+    private long meshBytes;
+    private boolean active, failed;
+    private int irisGeneration;
+    public int instances, drawCalls;
+    public long totalInstances, totalDraws;
+
+    public void begin() {
+        if (irisGeneration != ItemInstancing.IRIS.generation) {
+            invalidate();
+            irisGeneration = ItemInstancing.IRIS.generation;
+        }
+        active = !failed && ItemInstancing.CONFIG.enabled.get() && ItemInstancing.IRIS.canInstance() && ItemInstancing.IRIS.canSubmit()
+                && Minecraft.getInstance().getMainRenderTarget().getColorTexture() instanceof com.mojang.blaze3d.opengl.GlTexture
+                && GL.getCapabilities().OpenGL33 && RenderSystem.getProjectionMatrixBuffer() != null && RenderSystem.getShaderFog() != null;
+        if (active && ItemInstancing.IRIS.active()) ItemInstancing.RENDERER.drawIrisShadows();
+        frame = Minecraft.getInstance().gui.getGuiTicks();
+        instances = drawCalls = 0;
+        if (active && !ItemInstancing.IRIS.active() && program == 0) {
+            try {
+                program = ItemInstancing.RENDERER.createProgram("generic_instanced.vsh", "generic_instanced.fsh");
+                glUniformBlockBinding(program, glGetUniformBlockIndex(program, "Projection"), 4);
+                glUniformBlockBinding(program, glGetUniformBlockIndex(program, "Fog"), 5);
+                framebuffer = glGenFramebuffers();
+            } catch (Exception exception) {
+                failed = true;
+                active = false;
+                ink.xiuming.xtweak.feature.XtweakLog.error("物品实例化", "兼容", "Keeping native item submissions: {}", exception.toString());
+            }
+        }
+        var iterator = meshes.values().iterator();
+        while (iterator.hasNext()) {
+            GpuItemBatch batch = iterator.next();
+            batch.count = 0;
+            if (frame - batch.lastFrame > 300) {
+                meshBytes -= batch.meshBytes;
+                batch.close();
+                iterator.remove();
+            }
+        }
+    }
+
+    public boolean submit(SubmitNodeStorage.ItemSubmit submit) {
+        if (!active || submit.outlineColor() != 0 || submit.overlayCoords() != OverlayTexture.NO_OVERLAY
+                || submit.foilType() == ItemStackRenderState.FoilType.SPECIAL || submit.quads().isEmpty()) return false;
+        int[] captured = ItemInstancing.IRIS.capture(submit);
+        try {
+            Key key = new Key(List.copyOf(submit.quads()), new IntArrayList(submit.tintLayers()), submit.renderType(), submit.foilType(), ItemInstancing.IRIS.identifiers());
+            GpuItemBatch batch = meshes.get(key);
+            if (batch == null) {
+                if (meshes.size() >= 256 || meshBytes >= 67108864) return false;
+                ItemStackRenderState state = new ItemStackRenderState();
+                var layer = state.newLayer();
+                layer.prepareQuadList().addAll(submit.quads());
+                System.arraycopy(submit.tintLayers(), 0, layer.prepareTintLayers(submit.tintLayers().length), 0, submit.tintLayers().length);
+                layer.setRenderType(submit.renderType());
+                layer.setFoilType(submit.foilType());
+                try {
+                    batch = new GpuItemBatch(new ItemStack(Items.STONE), state, ItemInstancing.RENDERER, false, submit);
+                    meshes.put(key, batch);
+                    meshBytes += batch.meshBytes;
+                } catch (RuntimeException exception) {
+                    ink.xiuming.xtweak.feature.XtweakLog.debug("物品实例化", "兼容", "Keeping native item submission: {}", exception.toString());
+                    return false;
+                }
+            }
+            if (batch.count >= 65536) return false;
+            batch.add(submit.pose().pose(), submit.pose().normal(), 0, 0, false, submit.lightCoords(), false, 0, 0, 0);
+            batch.lastFrame = frame;
+            instances++; totalInstances++;
+            return true;
+        } finally { ItemInstancing.IRIS.restore(captured); }
+    }
+
+    // 过滤可实例化的提交，其余交还原版物品特性渲染。
+    public List<SubmitNodeStorage.ItemSubmit> collect(List<SubmitNodeStorage.ItemSubmit> submits) {
+        List<SubmitNodeStorage.ItemSubmit> remaining = submits;
+        if (active) {
+            remaining = new java.util.ArrayList<>(submits.size());
+            for (SubmitNodeStorage.ItemSubmit submit : submits) {
+                if (!submit(submit)) remaining.add(submit);
+            }
+        }
+        return remaining;
+    }
+
+    public void flush() {
+        if (active && instances != 0) {
+            if (ItemInstancing.IRIS.active()) {
+                var zero = new org.joml.Vector3f();
+                for (GpuItemBatch batch : meshes.values()) if (batch.count != 0) {
+                    ItemInstancing.SODIUM.mark(batch.sprites);
+                    batch.upload();
+                    for (int pass = 0; pass < (batch.foil ? 2 : 1); pass++) for (var mesh : batch.meshes) {
+                        var type = pass == 0 ? mesh.type : net.minecraft.client.renderer.entity.ItemRenderer.getFoilRenderTypes(mesh.type, true, true).get(1);
+                        if (pass == 0 || !ItemInstancing.IRIS.shadowPass()) {
+                            ItemInstancing.IRIS.draw(type, mesh.vertices, mesh.vertexBuffer, mesh.indexBuffer, mesh.format, mesh.indices,
+                                    batch.count, batch.instanceBuffer, 0, zero, 0, 0, batch.center, batch.halfSize);
+                            drawCalls++; totalDraws++;
+                        }
+                    }
+                }
+            } else try (GpuFrame gpu = new GpuFrame(framebuffer, true); MemoryStack memory = MemoryStack.stackPush()) {
+                var scissor = RenderSystem.getScissorStateForRenderTypeDraws();
+                if (scissor.enabled()) { glEnable(GL_SCISSOR_TEST); glScissor(scissor.x(), scissor.y(), scissor.width(), scissor.height()); }
+                glUseProgram(program);
+                glUniformMatrix4fv(glGetUniformLocation(program, "View"), false, RenderSystem.getModelViewMatrix().get(memory.mallocFloat(16)));
+                glUniform3f(glGetUniformLocation(program, "Camera"), 0, 0, 0);
+                glUniform1i(glGetUniformLocation(program, "Sampler0"), 0);
+                glUniform1i(glGetUniformLocation(program, "Sampler2"), 2);
+                glUniform4f(glGetUniformLocation(program, "ColorModulator"), 1, 1, 1, 1);
+                for (GpuItemBatch batch : meshes.values()) {
+                    if (batch.count != 0) {
+                        ItemInstancing.SODIUM.mark(batch.sprites);
+                        batch.upload();
+                        for (int pass = 0; pass < (batch.foil ? 2 : 1); pass++) {
+                            glUniform1i(glGetUniformLocation(program, "GlintPass"), pass);
+                            if (pass != 0) {
+                                glEnable(GL_BLEND);
+                                glBlendFuncSeparate(GL_SRC_COLOR, GL_ONE, GL_ZERO, GL_ONE);
+                                glDepthFunc(GL_EQUAL);
+                                glDepthMask(false);
+                            }
+                            glUniformMatrix4fv(glGetUniformLocation(program, "TextureMat"), false,
+                                    (pass == 0 ? identity : TextureTransform.GLINT_TEXTURING.getMatrix()).get(memory.mallocFloat(16)));
+                            glUniform1f(glGetUniformLocation(program, "GlintAlpha"), Minecraft.getInstance().options.glintStrength().get().floatValue());
+                            for (var mesh : batch.meshes) {
+                                if (mesh.cull) glEnable(GL_CULL_FACE); else glDisable(GL_CULL_FACE);
+                                gpu.bindTexture(0, pass == 0 ? mesh.texture : net.minecraft.client.renderer.entity.ItemRenderer.ENCHANTED_GLINT_ITEM);
+                                mesh.bind();
+                                glDrawElementsInstanced(GL_TRIANGLES, mesh.indices, GL_UNSIGNED_INT, 0, batch.count);
+                                drawCalls++; totalDraws++;
+                            }
+                        }
+                        glDisable(GL_BLEND);
+                        glDepthFunc(GL_LEQUAL);
+                        glDepthMask(true);
+                    }
+                }
+            }
+        }
+    }
+
+    public void invalidate() {
+        for (GpuItemBatch batch : meshes.values()) batch.close();
+        meshes.clear();
+        if (program != 0) glDeleteProgram(program);
+        if (framebuffer != 0) glDeleteFramebuffers(framebuffer);
+        program = framebuffer = 0;
+        meshBytes = 0;
+        active = failed = false;
+    }
+
+    private record Key(List<BakedQuad> quads, IntList tints, net.minecraft.client.renderer.rendertype.RenderType type, ItemStackRenderState.FoilType foil, long identifiers) { }
+}

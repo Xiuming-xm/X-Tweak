@@ -6,13 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * HUD 元素注册表。
- *
- * <p>编辑界面不直接认识「要塞定位」这个类，只按 id 从注册表取元素 ——
- * 以后把骑乘血条、精准血量等接进来，只需要在初始化时各注册一行，
- * 编辑界面的拖动 / 吸附 / 对齐目标会自动把它们算进去。</p>
- */
 public final class HudElementRegistry
 {
     private static final Map<String, HudElement> ELEMENTS = new LinkedHashMap<>();
@@ -31,12 +24,35 @@ public final class HudElementRegistry
         ELEMENTS.put(element.getId(), element);
     }
 
+    /**
+     * 注销一个 HUD 元素（插件卸载 / 热重载时用）。
+     *
+     * <p>按 id 移除；重复注销、id 不存在都不会报错，兼容"多次注册同一 id"（register 会用后者覆盖前者）。</p>
+     */
+    public static void unregister(String id)
+    {
+        if (id == null || id.isEmpty())
+        {
+            return;
+        }
+
+        ELEMENTS.remove(id);
+    }
+
+    /** 注销指定元素；等价于 {@link #unregister(String)} 传它的 id。 */
+    public static void unregister(HudElement element)
+    {
+        if (element != null)
+        {
+            unregister(element.getId());
+        }
+    }
+
     public static HudElement get(String id)
     {
         return id != null ? ELEMENTS.get(id) : null;
     }
 
-    /** 注册顺序返回（编辑界面里先注册的排在下面 / 先被点中）。 */
     public static List<HudElement> all()
     {
         return Collections.unmodifiableList(new ArrayList<>(ELEMENTS.values()));

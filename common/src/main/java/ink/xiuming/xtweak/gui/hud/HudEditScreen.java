@@ -26,22 +26,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-/**
- * HUD 位置 / 缩放的<b>全屏编辑界面</b>。
- *
- * <h2>交互</h2>
- * <ul>
- *   <li>拖组件主体 —— 移动，任意边 / 中线吸附；</li>
- *   <li>拖 8 个手柄 —— 等比缩放（对边固定，和 Windows 窗口缩放一致）；</li>
- *   <li>方向键 / Shift+方向键 —— 1px / 10px 微调；</li>
- *   <li>按住 Alt（可在「通用」页改键）—— 临时关闭吸附；</li>
- *   <li>R / Ctrl+Z / G / L / V —— 重置 / 撤销 / 网格 / 对齐线 / 原版参考框；</li>
- *   <li>ESC —— <b>保存并退出</b>（不可改键）。</li>
- * </ul>
- *
- * <p>不暂停游戏、不模糊背景、相机不跟随鼠标 —— 打开的是原版 Screen，
- * 鼠标自然脱离锁定，指针是独立的。</p>
- */
 public final class HudEditScreen extends Screen
 {
     private static final int COLOR_DIM = 0x33000000;
@@ -61,15 +45,8 @@ public final class HudEditScreen extends Screen
     private static final double HANDLE_HIT = 5.0;
     private static final int HANDLE_DRAW = 2;
 
-    /**
-     * 元素某一方向小于这个尺寸时，不画 / 不响应那一方向的两个「边中点」手柄。
-     *
-     * <p>比如 1 行文字的面板缩放后只有十几像素高，上中 / 下中两个手柄会把
-     * 中间那条可拖动区域完全盖住，结果「拖不动」。只留四角即可。</p>
-     */
     private static final double MIN_EDGE_HANDLE_SPAN = 18.0;
 
-    /** 当前正在编辑的元素 id；游戏内 HUD 渲染器据此让位，避免重影。 */
     private static String activeElementId;
 
     private enum DragMode
@@ -150,7 +127,6 @@ public final class HudEditScreen extends Screen
         activeElementId = element.getId();
     }
 
-    /** 由配置行的 [编辑] 按钮调用。 */
     public static void open(String elementId)
     {
         HudElement element = HudElementRegistry.get(elementId);
@@ -166,7 +142,6 @@ public final class HudEditScreen extends Screen
         minecraft.execute(() -> minecraft.setScreen(new HudEditScreen(element, parent)));
     }
 
-    /** 游戏内 HUD 渲染器用：这个元素正被编辑界面接管时不要再画一遍。 */
     public static boolean isEditing(String elementId)
     {
         return elementId != null && elementId.equals(activeElementId);
@@ -181,7 +156,6 @@ public final class HudEditScreen extends Screen
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks)
     {
-        // 不糊背景：保持世界原样，只由 render() 画一层很淡的压暗
     }
 
     @Override
@@ -191,10 +165,6 @@ public final class HudEditScreen extends Screen
         this.ensureReachable();
     }
 
-    /**
-     * 打开编辑界面时把手动改坏 / 换分辨率后跑到屏幕外的布局拉回来，
-     * 否则玩家会看到一个点不到的选框。
-     */
     private void ensureReachable()
     {
         HudRect rect = this.selectedRect();
@@ -230,7 +200,6 @@ public final class HudEditScreen extends Screen
         HudSize size = this.safeSize(minecraft);
         HudRect rect = this.element.getLayout().resolve(size, this.width, this.height);
 
-        // 压暗背景（不模糊），让选中框和手柄更清楚
         graphics.fill(0, 0, this.width, this.height, COLOR_DIM);
 
         if (this.session.isShowGrid())
@@ -240,7 +209,6 @@ public final class HudEditScreen extends Screen
 
         this.drawTargets(graphics, minecraft);
 
-        // 元素本身（编辑态：没有数据也画占位，保证能看见 / 点中）
         HudRenderer.renderAt(graphics, this.element, minecraft, size, rect,
                 this.element.getLayout().getScale(), true);
 
@@ -249,9 +217,6 @@ public final class HudEditScreen extends Screen
         this.drawChrome(graphics, rect);
     }
 
-    // ------------------------------------------------------------------
-    // 绘制辅助
-    // ------------------------------------------------------------------
 
     private void drawGrid(GuiGraphics graphics)
     {
@@ -267,7 +232,6 @@ public final class HudEditScreen extends Screen
             graphics.fill(0, y, this.width, y + 1, color);
         }
 
-        // 屏幕中线永远淡淡地画一条，方便判断居中
         graphics.fill(this.width / 2, 0, this.width / 2 + 1, this.height, COLOR_CENTER);
         graphics.fill(0, this.height / 2, this.width, this.height / 2 + 1, COLOR_CENTER);
     }
@@ -325,7 +289,6 @@ public final class HudEditScreen extends Screen
 
         for (int i = 0; i < points.length; i++)
         {
-            // 太扁 / 太窄时隐藏边中点手柄，否则会把拖动区域整个盖住
             if ((i == 1 || i == 6) && showVerticalEdges == false)
             {
                 continue;
@@ -468,9 +431,6 @@ public final class HudEditScreen extends Screen
         }
     }
 
-    // ------------------------------------------------------------------
-    // 鼠标
-    // ------------------------------------------------------------------
 
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubleClick)
@@ -501,7 +461,6 @@ public final class HudEditScreen extends Screen
             return true;
         }
 
-        // 点空白：不取消选中（只有一个元素时取消选中反而看不见它在哪）
         return true;
     }
 
@@ -553,16 +512,12 @@ public final class HudEditScreen extends Screen
         return true;
     }
 
-    // ------------------------------------------------------------------
-    // 键盘
-    // ------------------------------------------------------------------
 
     @Override
     public boolean keyPressed(KeyEvent event)
     {
         int key = event.key();
 
-        // ESC 永远是「保存并退出」，不可改键
         if (key == GLFW.GLFW_KEY_ESCAPE)
         {
             this.saveAndClose();
@@ -650,9 +605,6 @@ public final class HudEditScreen extends Screen
         this.saveAndClose();
     }
 
-    // ------------------------------------------------------------------
-    // 拖拽计算
-    // ------------------------------------------------------------------
 
     private void beginDrag(DragMode mode)
     {
@@ -728,7 +680,6 @@ public final class HudEditScreen extends Screen
 
         if (this.dragHandle.horizontal() && this.dragHandle.vertical())
         {
-            // 角手柄：取两个方向里变化更大的一边，保证等比
             delta = Math.abs(scaleDeltaX) >= Math.abs(scaleDeltaY) ? scaleDeltaX : scaleDeltaY;
         }
         else if (this.dragHandle.horizontal())
@@ -773,7 +724,6 @@ public final class HudEditScreen extends Screen
                             : rect.bottom() - (edge + axis.delta());
                     double candidateScale = HudLayout.clampScale(desiredHeight / baseHeight);
 
-                    // 角手柄两个方向都中时，取缩放变化较小的一次，避免跳变
                     if (this.dragHandle.horizontal() == false
                             || Math.abs(candidateScale - newScale) < 0.15)
                     {
@@ -790,12 +740,6 @@ public final class HudEditScreen extends Screen
         this.element.getLayout().setFromRect(rect, this.width, this.height);
     }
 
-    /**
-     * 按当前手柄和起始矩形，算出某个缩放下的新矩形。
-     *
-     * <p>固定规则：拖角固定对角；拖左右边固定对边、纵向<b>中心</b>不动；
-     * 拖上下边固定对边、横向中心不动。这样统一缩放时元素不会莫名其妙往一边偏。</p>
-     */
     private HudRect rectForScale(double scale)
     {
         double baseWidth = Math.max(1.0, this.dragSize.width());
@@ -846,9 +790,6 @@ public final class HudEditScreen extends Screen
         return new HudRect(x, y, rect.width(), rect.height());
     }
 
-    // ------------------------------------------------------------------
-    // 杂项
-    // ------------------------------------------------------------------
 
     private void refreshTargets()
     {
@@ -930,12 +871,6 @@ public final class HudEditScreen extends Screen
         return Handle.NONE;
     }
 
-    /**
-     * 手柄命中半径。
-     *
-     * <p>元素越小，命中范围越窄 —— 保证「正中心」永远是一条能拖动主体的路，
-     * 不会被四角 / 四边的手柄吃掉。最小 2px，避免小元素完全点不中手柄。</p>
-     */
     private double hitRadius(HudRect rect)
     {
         double half = Math.min(rect.width(), rect.height()) / 4.0;

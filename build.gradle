@@ -20,8 +20,6 @@ subprojects {
         maven { url "https://maven.parchmentmc.org" }
         maven { url "https://jitpack.io" }
         maven { url "https://maven.fallenbreath.me/releases" }
-        // Forge 系构建期工具依赖（net.minecraftforge:* / de.oceanlabs.mcp:*）——
-        // architectury-loom 自身需要，该镜像在当前网络下可正常访问。
         maven {
             url "https://maven.minecraftforge.net/"
             content {
@@ -35,5 +33,11 @@ subprojects {
         withSourcesJar()
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        // 不要改成 -g:none：@Unique 字段的初始化器要靠 Mixin 合并进目标类构造器，
+        // -g:none 构建出的 jar 曾导致 imo$identity 为 null 的物品栏 NPE（2026-11-21 04:09 崩溃）。
+        options.compilerArgs += ["-g:source,lines"]
     }
 }

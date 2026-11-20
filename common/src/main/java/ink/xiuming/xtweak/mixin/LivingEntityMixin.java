@@ -13,20 +13,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * 全向移动 —— 速度倍率修正与冲刺起跳方向修正。
- *
- * <p>只在 {@link LocalPlayer} 上生效，服务端与其他实体完全不受影响。</p>
- *
- * <ul>
- *   <li>{@code xtweak$scaleDirectionalAcceleration}：按当前移动方向缩放
- *       {@code handleRelativeFrictionAndCalculateMovement} 传给
- *       {@code moveRelative} 的速度值，实现各方向速度倍率。</li>
- *   <li>{@code xtweak$redirectSprintJumpBoost}：原版冲刺起跳会给一个沿“身体朝向”的
- *       0.2 水平加速，全向冲刺时会出现“侧移起跳却被往前推”的怪异手感，
- *       这里把这份加速重定向到实际的移动输入方向。</li>
- * </ul>
- */
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin
 {

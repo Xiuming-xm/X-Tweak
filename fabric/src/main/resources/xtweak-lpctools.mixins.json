@@ -1,0 +1,17 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "ink.xiuming.xtweak.mixin.compat",
+  "plugin": "ink.xiuming.xtweak.mixin.compat.LpctoolsMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "HandRestockMixin",
+    "FillingAssistantMixin",
+    "PlaceBlockTickMixin",
+    "LiquidCleanerRunnerMixin",
+    "LiquidCleanerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

@@ -4,9 +4,6 @@ import java.util.List;
 
 import net.minecraft.world.item.ItemStack;
 
-/**
- * 一份容器快照：源方块注册名 + 每格物品（副本）+ 合成器每格 disabled 状态。
- */
 public record ContainerFillSnapshot(String blockId, List<ItemStack> slots, boolean[] crafterDisabled)
 {
     public ContainerFillSnapshot

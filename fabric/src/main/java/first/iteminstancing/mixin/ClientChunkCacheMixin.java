@@ -1,0 +1,17 @@
+package first.iteminstancing.mixin;
+
+import first.iteminstancing.ItemInstancing;
+import net.minecraft.client.multiplayer.ClientChunkCache;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(ClientChunkCache.class)
+public abstract class ClientChunkCacheMixin {
+    @Inject(method = "onLightUpdate", at = @At("HEAD"))
+    private void imo$light(CallbackInfo ci) {
+        ItemInstancing.RENDERER.sceneDirty = true;
+        ItemInstancing.RENDERER.blockCacheDirty = true;
+    }
+}

@@ -18,12 +18,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * 「范围填充」（配置 id {@code areaFill}）。
- *
- * <p>两点框选 + 普通/马赛克 + 只填空气/破坏原有方块；材料从背包取，
- * 用完即停；够不到的格子暂停并橙色高亮，玩家走近后继续。</p>
- */
 public final class AreaFill
 {
     public static final String FEATURE_ID = "areaFill";
@@ -44,9 +38,6 @@ public final class AreaFill
     {
     }
 
-    // ==================================================================
-    // 初始化
-    // ==================================================================
 
     public static void installHotkeyCallbacks()
     {
@@ -68,9 +59,6 @@ public final class AreaFill
         }
     }
 
-    // ==================================================================
-    // 热键
-    // ==================================================================
 
     private static boolean selectPoint()
     {
@@ -268,9 +256,6 @@ public final class AreaFill
         return true;
     }
 
-    // ==================================================================
-    // tick
-    // ==================================================================
 
     private static void onClientTick(Minecraft minecraft)
     {
@@ -352,9 +337,6 @@ public final class AreaFill
         }
     }
 
-    // ==================================================================
-    // 任务回调 / 状态
-    // ==================================================================
 
     public static void onTaskFinished(AreaFillTask finishedTask)
     {
@@ -404,9 +386,6 @@ public final class AreaFill
         }
     }
 
-    // ==================================================================
-    // 渲染数据
-    // ==================================================================
 
     public static boolean hasSelection()
     {
@@ -428,7 +407,6 @@ public final class AreaFill
         return task == null ? List.of() : task.renderPositions(player, max);
     }
 
-    /** 当前正在处理的格子（给高亮用，见 AreaFillTask#currentWorkPositions）。 */
     public static List<BlockPos> currentWorkPositions()
     {
         return task == null ? List.of() : task.currentWorkPositions();
@@ -444,9 +422,6 @@ public final class AreaFill
         return task;
     }
 
-    // ==================================================================
-    // 辅助
-    // ==================================================================
 
     private static boolean isFeatureOn()
     {

@@ -3,7 +3,9 @@ package ink.xiuming.xtweak.config;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
@@ -20,37 +22,22 @@ import ink.xiuming.xtweak.feature.XtweakLog;
 import ink.xiuming.xtweak.options.ConfigBooleanHotkeyedRequired;
 import ink.xiuming.xtweak.options.ConfigLiveUpdate;
 import ink.xiuming.xtweak.options.IConfigWithSettings;
+import ink.xiuming.xtweak.plugin.PluginManager;
 
 public class XTweakConfigHandler implements IConfigHandler
 {
-    /** 折叠分组的展开状态单独存一个对象，避免污染配置项本身的 JSON */
     private static final String EXPANDED_KEY = "expandedGroups";
 
-    /**
-     * 当前注册的处理器实例 —— 给「点了就要立刻写盘」的界面动作用
-     * （例如配置项收藏夹的 ★ 按钮）。
-     *
-     * <p>malilib 的 {@code ConfigManager.onConfigsChanged()} 只派发
-     * {@link #onConfigsChanged()}、<b>不会</b>写文件；正常落盘发生在游戏退出时。
-     * 收藏这种「点一下就该记住」的状态不能等退出，所以这里留一个静态入口。</p>
-     */
+    private static final String VERSION_KEY = "_configVersion";
+
     private static volatile XTweakConfigHandler instance;
 
     public XTweakConfigHandler()
     {
         instance = this;
 
-        // 注意：这里**不**做「配置实时生效」的安装。
-        //
-        // 安装会遍历 XTweakConfigs 的四个列表，从而提前初始化 XTweakConfigs$Features
-        // 与一整串 PersonalConfig$* 静态字段（其中 PersonalConfig.ExtraClimbable 的默认值
-        // 会遍历 BuiltInRegistries.BLOCK）。本处理器是在 Fabric 客户端入口点被构造的，
-        // 那个时刻比 malilib 的 loadAllConfigs()（Minecraft 构造期）更早，
-        // 为了不引入新的「启动期类加载顺序」依赖链，安装放到 load() 末尾，
-        // 与改造前 load() 里本来就访问这四个列表的时机相同。
     }
 
-    /** 立即把当前配置写进 {@code config/xtweak.json}（供界面动作调用）。 */
     public static void saveNow()
     {
         XTweakConfigHandler handler = instance;
@@ -61,13 +48,48 @@ public class XTweakConfigHandler implements IConfigHandler
         }
     }
 
+    /** 插件注册配置项后由插件内核调用；实例尚未创建时静默跳过。 */
+    public static void reloadPluginOptionsNow()
+    {
+        XTweakConfigHandler handler = instance;
+
+        if (handler != null)
+        {
+            handler.reloadPluginOptions();
+        }
+    }
+
     /**
-     * malilib 在「配置界面关闭且确实改过东西」时回调这里
-     * （{@code GuiConfigsBase.method_25432() → ConfigManager.onConfigsChanged(modId)}）。
+     * 重新读取 {@code config/xtweak.json} 里 FeatureCategories 功能表的值。
      *
-     * <p>我们用它再补一次「配置变了」广播：界面里那些靠关闭时才落地的输入框，
-     * 也能立刻让正在跑的功能/界面跟着刷新。</p>
+     * <p>malilib 的配置读取可能早于插件加载，插件注册的配置项会错过那一次读取。
+     * 插件配置现在独立存放在 {@code config/xtweak/plugins/<id>/config.json}，本方法会跳过
+     * 插件配置项（由插件内核在加载时负责），只重读普通功能项的旧值，不重跑版本迁移、
+     * 不重打启动横幅。</p>
      */
+    public void reloadPluginOptions()
+    {
+        FeatureGuard.run("插件配置", "重新读取", () ->
+        {
+            Path configDir = FileUtils.getConfigDirectoryAsPath();
+            File configFile = configDir.resolve(Reference.MOD_ID + ".json").toFile();
+
+            if (configFile.exists() == false || configFile.isFile() == false)
+            {
+                return;
+            }
+
+            JsonElement root = JsonUtils.parseJsonFile(configFile);
+
+            if (root == null || root.isJsonObject() == false)
+            {
+                return;
+            }
+
+            this.readOptions(root.getAsJsonObject(), XTweakConfigs.Features.OPTIONS);
+        });
+    }
+
     @Override
     public void onConfigsChanged()
     {
@@ -88,55 +110,48 @@ public class XTweakConfigHandler implements IConfigHandler
             {
                 JsonObject obj = root.getAsJsonObject();
 
-                // 每一组单独守卫：某一组读失败（例如别的模组往配置里塞了脏数据）
-                // 只报一条错、跳过这一组，剩下的照样读 —— 不让整个配置加载崩掉
                 readGroup(obj, XTweakConfigs.Generic.OPTIONS, "通用");
                 readGroup(obj, XTweakConfigs.HudEditing.OPTIONS, "HUD 编辑");
                 readGroup(obj, XTweakConfigs.Features.OPTIONS, "功能开关");
                 readGroup(obj, XTweakConfigs.Features.HIDDEN_OPTIONS, "内部状态");
                 readGroup(obj, XTweakConfigs.Instance.OPTIONS, "示例");
 
+                FeatureGuard.run("配置读取", "版本检查", () -> this.reportConfigVersion(obj));
+
                 FeatureGuard.run("配置读取", "折叠分组状态", () -> this.readExpandedState(obj));
 
-                // 存量配置里「额外攀爬白名单」若还是旧的默认两项，就改写成新默认值 ——
-                // 这样界面上能看到完整的栅栏/栅栏门/墙/锁链列表，也能逐条删除
-                //（功能标识用配置名 extraClimbable，出故障时界面能直接把这一项标黄禁用）
                 FeatureGuard.run("extraClimbable", "配置迁移",
                         () -> PersonalConfig.ExtraClimbable.migrateLegacyDefaultList());
             }
         }
 
-        // 配置已经落地，此时才安装「配置实时生效」（幂等；时机与改造前访问这四个列表相同，
-        // 不引入任何新的启动期类加载顺序）。之后的每一次改动都会在下一个客户端 tick 上派发出去。
         ConfigLiveUpdate.install();
 
-        // 分类表自查：某一项漏登记分类会让它在界面上消失、重复登记会让它显示两遍、
-        // id 写错会让那一行永远不出现。只报错不抛异常 —— 分类表出问题不应该让游戏起不来。
-        // 必须放在配置读取之后：这时 Features.OPTIONS 一定已经初始化完成。
         FeatureGuard.run("配置分类", "自查", FeatureCategories::validate);
 
         logStartupBanner();
 
-        // 「设置功能记忆」的补偿写回：Options.load()（本功能扫描 options.txt 的时机）与
-        // Minecraft 构造器里那次 options.save() 都早于 malilib 的 loadAllConfigs()（即本方法），
-        // 那次保存时开关还是默认值、补写被跳过，文件里的未识别行可能已经被写掉。
-        // 现在配置已经真正读进来，立刻补一次（幂等；异常已在 OptionsKeepUnknown 内部吞掉）。
         OptionsKeepUnknown.repairAfterConfigLoaded();
     }
 
-    /** 一组配置项的读取（带故障隔离：这一组坏了不影响别的组） */
     private void readGroup(JsonObject obj, List<? extends IConfigBase> options, String groupName)
     {
         FeatureGuard.run("配置读取", groupName, () -> this.readOptions(obj, options));
     }
 
-    /**
-     * 启动横幅（需求 #24.4）—— 让用户一眼从 {@code latest.log} 看出本模组的状态：
-     * 版本、功能总数、哪些开着、哪些因为前置缺失不可用、哪些因为故障被自动禁用。
-     *
-     * <p>打印时机是配置读完之后、{@code Minecraft} 构造期间，所以<b>即便后面启动失败</b>，
-     * 这份状态也已经在日志里了。</p>
-     */
+    /** 该配置项是否属于插件（主配置不写、不读；插件自己的 config.json 负责）。 */
+    private static boolean isPluginOption(IConfigBase config)
+    {
+        try
+        {
+            return PluginManager.INSTANCE.isPluginOption(config);
+        }
+        catch (Throwable ignored)
+        {
+            return false;
+        }
+    }
+
     private void logStartupBanner()
     {
         List<XtweakLog.FeatureSummary> enabled = new ArrayList<>();
@@ -175,12 +190,6 @@ public class XTweakConfigHandler implements IConfigHandler
         XtweakLog.startupBanner(XtweakLog.modVersion(), XTweakConfigs.Features.OPTIONS.size(), enabled, blocked, failed);
     }
 
-    /**
-     * 取功能的显示名：优先语言文件里的 prettyName，取不到（语言还没加载好）就退回配置名。
-     *
-     * <p>不看 {@code getPrettyName()} 是不是翻译键，而是看它有没有被解析成中文 ——
-     * 解析失败时 malilib 会把键原样返回，那种情况直接用配置 id 更清楚。</p>
-     */
     private static String displayName(IConfigBase config)
     {
         try
@@ -199,14 +208,113 @@ public class XTweakConfigHandler implements IConfigHandler
         return config.getName();
     }
 
-    /** 递归读取：带子设置的开关，其子设置也要读 */
+    /**
+     * 记录/对比配置版本：模组版本变化或存在未知配置项时输出日志，
+     * 方便升级后确认哪些旧配置已经失效（未知配置项会被忽略，不再生效）。
+     */
+    private void reportConfigVersion(JsonObject obj)
+    {
+        final String current = XtweakLog.modVersion();
+        String stored = null;
+
+        if (obj.has(VERSION_KEY) && obj.get(VERSION_KEY).isJsonPrimitive())
+        {
+            try
+            {
+                stored = obj.get(VERSION_KEY).getAsString();
+            }
+            catch (Throwable ignored)
+            {
+            }
+        }
+
+        final Set<String> known = new HashSet<>();
+        collectKnownNames(XTweakConfigs.Generic.OPTIONS, known);
+        collectKnownNames(XTweakConfigs.HudEditing.OPTIONS, known);
+        collectKnownNames(XTweakConfigs.Features.OPTIONS, known);
+        collectKnownNames(XTweakConfigs.Features.HIDDEN_OPTIONS, known);
+        collectKnownNames(XTweakConfigs.Instance.OPTIONS, known);
+
+        final List<String> unknown = new ArrayList<>();
+
+        for (String key : obj.keySet())
+        {
+            if (VERSION_KEY.equals(key) || EXPANDED_KEY.equals(key) || known.contains(key))
+            {
+                continue;
+            }
+
+            unknown.add(key);
+        }
+
+        unknown.sort(String::compareTo);
+
+        final boolean versionChanged = stored != null && stored.equals(current) == false;
+
+        if (versionChanged || unknown.isEmpty() == false)
+        {
+            final String sample = unknown.isEmpty() ? "无"
+                    : String.join(", ", unknown.subList(0, Math.min(30, unknown.size())))
+                            + (unknown.size() > 30 ? " …共 " + unknown.size() + " 项" : "");
+
+            XtweakLog.warn("配置", "版本迁移",
+                    "配置版本 {} -> {}；未知/失效配置项：{}",
+                    stored == null ? "(无记录)" : stored, current, sample);
+        }
+        else if (stored == null)
+        {
+            XtweakLog.info("配置", "版本迁移", "旧配置没有版本记录，本次按 {} 读取并会在下次保存时写入", current);
+        }
+    }
+
+    private static void collectKnownNames(List<? extends IConfigBase> options, Set<String> out)
+    {
+        for (IConfigBase config : options)
+        {
+            if (config == null)
+            {
+                continue;
+            }
+
+            out.add(config.getName());
+
+            if (config instanceof IConfigWithSettings withSettings)
+            {
+                collectKnownNames(withSettings.getSubSettings(), out);
+            }
+        }
+    }
+
     private void readOptions(JsonObject obj, List<? extends IConfigBase> options)
     {
         for (IConfigBase config : options)
         {
-            if (config instanceof ConfigBase<?> cfg && obj.has(cfg.getName()))
+            // 插件配置项的值由插件加载流程从插件自己的 config.json 读取，这里跳过避免旧值覆盖。
+            if (isPluginOption(config))
             {
-                cfg.setValueFromJsonElement(obj.get(cfg.getName()));
+                continue;
+            }
+
+            if (config instanceof ConfigBase<?> cfg)
+            {
+                String name = cfg.getName();
+                JsonElement value = obj.get(name);
+
+                // 旧版本键名（改名前的 xtweak.json）：新键缺失时读旧键，保存时自然写成新键。
+                if (value == null)
+                {
+                    String legacy = LegacyConfigNames.resolve(name);
+
+                    if (legacy.equals(name) == false)
+                    {
+                        value = obj.get(legacy);
+                    }
+                }
+
+                if (value != null)
+                {
+                    cfg.setValueFromJsonElement(value);
+                }
             }
 
             if (config instanceof IConfigWithSettings withSettings)
@@ -237,9 +345,22 @@ public class XTweakConfigHandler implements IConfigHandler
         {
             if (config instanceof IConfigWithSettings withSettings)
             {
-                if (expanded.has(config.getName()) && expanded.get(config.getName()).isJsonPrimitive())
+                String name = config.getName();
+                JsonElement value = expanded.get(name);
+
+                if (value == null)
                 {
-                    withSettings.setExpanded(expanded.get(config.getName()).getAsBoolean());
+                    String legacy = LegacyConfigNames.resolve(name);
+
+                    if (legacy.equals(name) == false)
+                    {
+                        value = expanded.get(legacy);
+                    }
+                }
+
+                if (value != null && value.isJsonPrimitive())
+                {
+                    withSettings.setExpanded(value.getAsBoolean());
                 }
 
                 this.forEachGroup(withSettings.getSubSettings(), expanded);
@@ -250,7 +371,6 @@ public class XTweakConfigHandler implements IConfigHandler
     @Override
     public void save()
     {
-        // 写盘失败（磁盘满 / 被安全软件锁住 / 编码异常）绝不能顺着 malilib 的存档调用链冒到顶层崩游戏
         FeatureGuard.run("配置保存", "写出 xtweak.json", this::saveInternal);
     }
 
@@ -274,6 +394,7 @@ public class XTweakConfigHandler implements IConfigHandler
 
         File configFile = configDir.resolve(Reference.MOD_ID + ".json").toFile();
         JsonObject root = new JsonObject();
+        root.addProperty(VERSION_KEY, XtweakLog.modVersion());
         writeOptions(root, XTweakConfigs.Generic.OPTIONS);
         writeOptions(root, XTweakConfigs.HudEditing.OPTIONS);
         writeOptions(root, XTweakConfigs.Features.OPTIONS);
@@ -292,13 +413,29 @@ public class XTweakConfigHandler implements IConfigHandler
         }
 
         JsonUtils.writeJsonToFile(root, configFile);
+
+        // 插件配置独立存放：主配置写完后，再按插件把各自的 config.json 写一遍。
+        try
+        {
+            PluginManager.INSTANCE.savePluginConfigs();
+        }
+        catch (Throwable throwable)
+        {
+            XtweakLog.warn("配置保存", "插件配置",
+                    "保存插件独立配置失败（已忽略，不影响主配置）：{}", String.valueOf(throwable));
+        }
     }
 
-    /** 递归写出：带子设置的开关，其子设置也要写 */
     private void writeOptions(JsonObject obj, List<? extends IConfigBase> options)
     {
         for (IConfigBase config : options)
         {
+            // 插件配置不写进主配置（旧版本留下的插件键会在本次保存时自然消失）。
+            if (isPluginOption(config))
+            {
+                continue;
+            }
+
             if (config instanceof ConfigBase<?> cfg)
             {
                 obj.add(cfg.getName(), cfg.getAsJsonElement());
@@ -315,6 +452,11 @@ public class XTweakConfigHandler implements IConfigHandler
     {
         for (IConfigBase config : options)
         {
+            if (isPluginOption(config))
+            {
+                continue;
+            }
+
             if (config instanceof IConfigWithSettings withSettings)
             {
                 out.add(config.getName(), new JsonPrimitive(withSettings.isExpanded()));

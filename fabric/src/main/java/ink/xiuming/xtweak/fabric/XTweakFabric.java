@@ -3,36 +3,70 @@ package ink.xiuming.xtweak.fabric;
 import net.fabricmc.api.ClientModInitializer;
 import ink.xiuming.xtweak.XTweak;
 
-/**
- * Fabric 客户端入口。
- *
- * <p>X-Tweak 是纯客户端模组，因此只声明 {@code client} 入口点。
- * 配置处理器必须在 {@code Minecraft} 实例构造之前注册
- * （malilib 在 {@code Minecraft} 构造函数末尾调用 {@code ConfigManager.loadAllConfigs()}），
- * 而 Fabric 的 client 入口点早于此，所以在 {@link #onInitializeClient()} 里注册即可。</p>
- *
- * <p>注意：本类<b>不引用 Fabric API</b>（工程只把 fabric-api 列为 recommends），
- * 所以选项/功能里需要 Fabric API 事件的地方一律用 malilib 的 tick 回调替代
- * （见 {@code feature/opt/OptRuntimeTicker}）。</p>
- */
 public class XTweakFabric implements ClientModInitializer
 {
     @Override
     public void onInitializeClient()
     {
-        // 注册配置处理器（配置文件的读写）
         XTweak.init();
 
-        // 注册热键提供者 + 打开配置界面的按键回调
         XTweak.initClient();
 
-        // 修复类：OpenGL 错误日志去重（把过滤器挂到 log4j2 root；挂载失败只记一条 WARN）
+        // 插件回调统一入口：common 模块不能依赖 Fabric API 事件，所以在 fabric 侧注册一次。
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
+                client -> ink.xiuming.xtweak.plugin.PluginManager.INSTANCE.onClientTick(client));
+
+        ink.xiuming.xtweak.feature.ThreadTweaks.onClientInit();
+
         ink.xiuming.xtweak.feature.fix.GlErrorLogFilterInstaller.install();
     
-        // 多版本移植（阶段 1）：启动时输出本版本的能力表汇总（不可用时给出原因）。
         ink.xiuming.xtweak.compat.CompatMatrix.logSummary();
 
-        // 前置条件（模组/版本）系统：为带条件的开关接入「不满足则禁用 + 强制关」。
         ink.xiuming.xtweak.requirements.FeatureRequirements.install();
+
+        try
+        {
+            new first.iteminstancing.ItemInstancing().onInitializeClient();
+            // 立即同步一次，避免首帧实例化模块仍用默认 enabled=true 接管掉落物。
+            ink.xiuming.xtweak.fabric.compat.ItemInstancingBridge.onClientTick();
+        }
+        catch (Throwable throwable)
+        {
+            ink.xiuming.xtweak.feature.XtweakLog.warn("物品实例化", "初始化物品实例化", "初始化失败，本次会话跳过: {}", throwable.toString());
+        }
+
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
+                client -> ink.xiuming.xtweak.fabric.compat.ItemInstancingBridge.onClientTick());
+
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
+                client -> ink.xiuming.xtweak.feature.SpecialMovement.onClientTick(client));
+
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
+                client -> ink.xiuming.xtweak.feature.PerformanceStats.onClientTick());
+
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
+                client -> ink.xiuming.xtweak.feature.debug.MixinSelfCheck.clientTick(client));
+
+        try
+        {
+            ink.xiuming.xtweak.feature.litematica.preview.SchematicPreview.init();
+            net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(
+                    client -> ink.xiuming.xtweak.feature.litematica.preview.SchematicPreview.onStopping());
+            net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
+                    client -> ink.xiuming.xtweak.feature.litematica.preview.SchematicPreview.onClientTick());
+        }
+        catch (Throwable throwable)
+        {
+            ink.xiuming.xtweak.feature.XtweakLog.warn("投影预览", "注册", "注册失败，本次会话跳过: {}", throwable.toString());
+        }
+
+        // 冲突模组：存在 EntityCulling / 留白 时，遮挡剔除强制关闭（即使配置里已经启用）。
+        if (ink.xiuming.xtweak.options.ModRequirements.areAnyLoaded("entityculling", "liubai"))
+        {
+            ink.xiuming.xtweak.config.PersonalConfig.EntityRenderOptimization.OCCLUSION.setBooleanValue(false);
+            ink.xiuming.xtweak.feature.XtweakLog.info("兼容", "遮挡剔除冲突",
+                    "检测到 {}，实体遮挡剔除已自动禁用",
+                    ink.xiuming.xtweak.options.ModRequirements.getLoadedMods("entityculling", "liubai"));
+        }
 }
 }

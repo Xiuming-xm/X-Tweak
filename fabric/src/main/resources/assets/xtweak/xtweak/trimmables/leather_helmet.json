@@ -1,0 +1,13 @@
+{
+  "item": "minecraft:leather_helmet",
+  "type": "helmet",
+  "textures": {
+    "layer1": "minecraft:item/leather_helmet_overlay"
+  },
+  "tints": [
+    {
+      "type": "minecraft:dye",
+      "default": -6265536
+    }
+  ]
+}

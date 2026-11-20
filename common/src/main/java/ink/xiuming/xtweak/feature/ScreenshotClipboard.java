@@ -18,33 +18,14 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
-/**
- * 截图复制到剪贴板（参考 half 的 {@code feature/ScreenshotClipboard.java}）。
- *
- * <pre>
- * public static Consumer&lt;NativeImage&gt; wrap(Consumer&lt;NativeImage&gt; original) {
- *     if (!Configs.SCREENSHOT_TO_CLIPBOARD.getBooleanValue()) return original;
- *     return image -&gt; { copy(image); original.accept(image); };
- * }
- *
- * private static void copy(NativeImage nativeImage) {
- *     BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
- *     image.setRGB(0, 0, width, height, nativeImage.getPixels(), 0, width);
- *     EventQueue.invokeLater(() -&gt; Toolkit.getDefaultToolkit().getSystemClipboard()
- *             .setContents(new ImageSelection(image), null));
- * }
- * </pre>
- */
 public final class ScreenshotClipboard
 {
-    /** 日志里的功能名 */
     private static final String FEATURE = "截图到剪贴板";
 
     private ScreenshotClipboard()
     {
     }
 
-    /** 在 mod 初始化时调用：Windows 上必须关掉 headless，否则拿不到剪贴板 */
     public static void initialize()
     {
         if (System.getProperty("os.name", "").toLowerCase().contains("win"))
@@ -53,7 +34,6 @@ public final class ScreenshotClipboard
         }
     }
 
-    /** 包装截图回调：开启时先复制到剪贴板，再执行原本的保存逻辑 */
     public static Consumer<NativeImage> wrap(Consumer<NativeImage> original)
     {
         if (XTweakConfigs.Features.SCREENSHOT_TO_CLIPBOARD.getBooleanValue() == false)

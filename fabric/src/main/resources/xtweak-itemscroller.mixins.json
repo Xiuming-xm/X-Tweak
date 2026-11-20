@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "ink.xiuming.xtweak.mixin.compat",
+  "plugin": "ink.xiuming.xtweak.mixin.compat.ItemScrollerMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ItemScrollerKeybindMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

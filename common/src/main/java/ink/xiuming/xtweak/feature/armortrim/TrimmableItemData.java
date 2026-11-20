@@ -1,0 +1,36 @@
+package ink.xiuming.xtweak.feature.armortrim;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import net.minecraft.client.color.item.ItemTintSource;
+import net.minecraft.client.color.item.ItemTintSources;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+
+public record TrimmableItemData(Item item, EquipmentType type, Optional<Identifier> overrideId,
+        Map<String, Identifier> layers, List<ItemTintSource> tintSources)
+{
+    private static final List<String> VALID_LAYERS = List.of("layer0", "layer1", "layer2", "layer3");
+
+    private static final Codec<Map<String, Identifier>> LAYER_CODEC = Codec.unboundedMap(
+            Codec.STRING.validate(string -> VALID_LAYERS.contains(string)
+                    ? DataResult.success(string)
+                    : DataResult.error(() -> "层名必须是 " + VALID_LAYERS + " 之一")),
+            Identifier.CODEC);
+
+    public static final Codec<TrimmableItemData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            BuiltInRegistries.ITEM.byNameCodec().fieldOf("item").forGetter(TrimmableItemData::item),
+            EquipmentType.CODEC.fieldOf("type").forGetter(TrimmableItemData::type),
+            Identifier.CODEC.optionalFieldOf("override_id").forGetter(TrimmableItemData::overrideId),
+            LAYER_CODEC.optionalFieldOf("textures", Map.of()).forGetter(TrimmableItemData::layers),
+            Codec.list(ItemTintSources.CODEC).optionalFieldOf("tints", List.of())
+                    .forGetter(TrimmableItemData::tintSources)
+    ).apply(instance, TrimmableItemData::new));
+}

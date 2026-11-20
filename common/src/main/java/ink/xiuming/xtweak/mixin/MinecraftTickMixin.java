@@ -16,92 +16,46 @@ import ink.xiuming.xtweak.feature.PiglinGoldArmor;
 import ink.xiuming.xtweak.feature.SelfActionGuard;
 import net.minecraft.client.Minecraft;
 
-/**
- * 客户端 tick 钩子 —— 给「收割自动换种子」做补种的第二刻。
- *
- * <p>流程见 {@link HarvestAutoSeed}：右键的当刻只做 {@code startDestroyBlock}（破坏成熟作物），
- * 补种必须等下一 tick 再调 {@code useItemOn}，否则换槽包来不及发（原版
- * {@code useItemOn} 入口的 {@code ensureHasSentCarriedItem()} 已经执行过了）。</p>
- *
- * <p>用原版 {@code Minecraft.tick()} 而不是 Fabric API 的 {@code ClientTickEvents}：
- * X-Tweak 不把 Fabric API 当依赖（元数据 里只在 recommends）。</p>
- *
- * <p><b>2026-10-17 追加</b>：同一个 {@code TAIL} 钩子顺带驱动几个需要「每 tick 跑一次」的功能
- * （{@link PiglinGoldArmor} 猪灵防仇恨自动换金装 / {@link ElytraSwapState} 鞘翅弹跳的
- * 「弹起后续滑翔」重试）。这么做的原因：本工程「能用现有机制就别新建」——
- * 再建一个 {@code @Mixin(Minecraft.class)} + 一个 {@code @Inject} 只是把同一件事做两遍，
- * 还会让 mixin 数 / 注入点数无意义地涨。这几个功能自己也都是「开关关着时第一行就 return」，
- * 对原版 tick 没有可观测影响。</p>
- *
- * <h2>2026-10-24：鞘翅无限耐久「移除 → 同日重新实现」</h2>
- *
- * <p>上午这一整套功能（周期切甲 + 自动切换鞘翅）曾被整体删除、计划放到独立子项目重做；
- * 同日方案回到本仓库，于是在这里重新接上它的两个每 tick 驱动。
- * <b>「鞘翅弹跳」（{@link ElytraSwapState} + {@link ElytraBounce}）从头到尾没被动过</b> ——
- * 它的语义是「落地不还原、蹲下才还原」，与耐久功能完全无关。</p>
- *
- * <p>重新接上的三个状态机<b>互不共享状态变量</b>（用户明确要求「起飞/落地」与「绕过行为」
- * 不许塞进同一个状态机）：</p>
- *
- * <ul>
- *   <li>{@link ElytraAutoSwitch} —— 起飞（空中再按一次空格时，由 {@code aiStep} 的注入点把鞘翅换上）
- *       + 落地还原；由子开关 {@code PersonalConfig.ElytraDurability.AUTO_SWITCH} 门控；</li>
- *   <li>{@link ElytraDurabilityBypass} —— 2 游戏刻一轮的绕过行为；由一级开关
- *       {@code XTweakConfigs.Features.ELYTRA_DURABILITY} 门控；</li>
- *   <li>{@link ElytraDurabilitySnapshot} —— 胸甲槽快照（纯数据，不是状态机；
- *       只是上面两个功能共用的记录本）。</li>
- * </ul>
- *
- * <p>⚠️ <b>两行的调用顺序有意为之：先绕过、后起飞/落地。</b>
- * 绕过行为「穿快照」的那一格只有 1 刻（那一刻胸甲槽是快照盔甲、鞘翅在暂存格），
- * 落地还原必须等它先把鞘翅换回来再动；反过来的话会出现
- * 「落地还原刚把快照结清、绕过行为紧接着又把鞘翅换回身上」的错配，
- * 结果是玩家穿着鞘翅站在地上、而且再也没人记得还原。
- * 详见 {@code ElytraDurabilityBypass#finishOut} 的落地分支。</p>
- */
 @Mixin(Minecraft.class)
 public abstract class MinecraftTickMixin
 {
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void xtweak$crashTest(CallbackInfo ci)
+    {
+        ink.xiuming.xtweak.feature.debug.CrashTest.tick();
+    }
+
     @Inject(method = "tick", at = @At("TAIL"))
     private void xtweak$harvestAutoSeedTick(CallbackInfo ci)
     {
-        // 加载时可交互：重载完成后替原版调用 onFinish 收尾。
-        // 必须放在「空场景守卫」之前 —— 加载遮罩正是在没有世界的时候存在。
+        if (ink.xiuming.xtweak.DisclaimerGate.isAccepted() == false)
+        {
+            Minecraft minecraft = Minecraft.getInstance();
+
+            if (minecraft != null && minecraft.screen instanceof ink.xiuming.xtweak.gui.FirstRunDisclaimerScreen == false)
+            {
+                minecraft.setScreen(new ink.xiuming.xtweak.gui.FirstRunDisclaimerScreen(minecraft.screen));
+            }
+        }
+
         ink.xiuming.xtweak.feature.ClickableLoading.onClientTick();
 
-        // 放在最前面：这里已经是本刻所有动作（输入、交互、各功能的 tick 回调）都结束之后，
-        // 清一次「本模组自主动作凭证」不会误伤正在执行的动作，又能保证下一刻从干净状态开始。
-        // 正常路径上 runOwned 的 finally 已经清过，这里只是异常 / 手写状态的兜底。
+        ink.xiuming.xtweak.feature.armortrim.ArmorTrimItemFix.onClientTick();
+
         SelfActionGuard.resetForTick();
 
-        // ---- 空场景守卫（经验库 core-03）----
-        //
-        // 标题界面 / 加载中时 player 或 level 为 null。此时<b>不要</b>让各功能继续跑：
-        //   · 它们内部大多会各自判空返回，但每次调用仍有开销与「静默分支」风险；
-        //   · 更糟的是某些功能在 player==null 时会走进"收尾/复位"路径，
-        //     在标题界面每 tick 无意义地执行一次（经验库记录过 1436 条/秒级刷屏的真实案例）。
-        //
-        // 所以在这里统一挡一次，并且<b>只做</b>必要的状态复位（让各功能忘掉上一个世界的状态），
-        // 不执行完整业务逻辑。
         Minecraft minecraft = Minecraft.getInstance();
 
         if (minecraft == null || minecraft.player == null || minecraft.level == null)
         {
-            // 离开世界：让"带跨世界状态"的功能复位，避免把上个世界的记录带进新世界。
             ink.xiuming.xtweak.feature.fix.CrashGuard.onWorldUnavailable();
 
-            // 渲染归因登记簿同理：上一局「谁往哪条管线写过几何」不能带到这一局，
-            // 否则下一次渲染崩溃可能被归因到一个上一局才开过的功能上。
             ink.xiuming.xtweak.feature.fix.GeometrySources.clear();
 
-            // 传送淡入淡出：扣住的位置包绝不能跨世界留着（否则新世界第一步就被人为延迟）
             ink.xiuming.xtweak.feature.display.TeleportFade.onWorldUnavailable();
 
-            // 鞘翅弹跳：跨世界的账要清掉，否则新世界第一步会拿旧下标乱换甲。
             ElytraSwapState.reset();
 
-            // 鞘翅无限耐久：快照 / 2 刻窗口 / 接回滑翔窗口全部作废 ——
-            // 上一局那份「欠玩家一件胸甲」的账绝不能带进新世界（换了维度就再也换不回去了）。
             ElytraAutoSwitch.reset();
             ElytraDurabilityBypass.reset();
             ElytraDurabilitySnapshot.reset();
@@ -109,47 +63,24 @@ public abstract class MinecraftTickMixin
             return;
         }
 
+        ink.xiuming.xtweak.feature.InjectionSelfCheck.runOnce();
+
         HarvestAutoSeed.onClientTick();
 
-        // ==================================================================
-        // 鞘翅弹跳（elytraBounce）
-        // ==================================================================
-        //
-        // 语义（用户口径）：空中下落按空格 → 换鞘翅 → 滑翔；落地不还原；
-        // 蹲下才还原；落地后再落体会自动重新滑翔。
-        // 用户实测该模式正常，除必要修复外不要动。
         ElytraSwapState.onClientTick(XTweakConfigs.Features.ELYTRA_BOUNCE.getBooleanValue(), false);
 
         PiglinGoldArmor.onClientTick();
         ElytraBounce.onClientTick();
 
-        // ==================================================================
-        // 鞘翅无限耐久（elytraDurability）—— 2026-10-24 重新实现
-        // ==================================================================
-        //
-        // ⚠️ 顺序有意为之：【先绕过，后起飞/落地】。
-        //
-        //   绕过行为（ElytraDurabilityBypass）会用 2 刻把胸甲槽临时换成快照再换回来；
-        //   「穿快照」那一格里胸甲槽不是鞘翅。落地还原（ElytraAutoSwitch）必须等它
-        //   先把鞘翅换回来再判断，否则会在同一 tick 里把胸甲槽的账算重：
-        //   落地还原刚结清快照、绕过行为紧接着又把鞘翅换回身上 ⇒
-        //   玩家穿着鞘翅站在地上，而且再也没人记得还原。
-        //
-        //   两个功能各自的开关是分开的（一级开关 / AUTO_SWITCH 子开关），
-        //   这里不做任何合并判断，各自在自己的方法第一行 return。
         ElytraDurabilityBypass.onClientTick();
         ElytraAutoSwitch.onClientTick();
 
-        // 调试类：挖掘耗时统计（纯观测，不改任何游戏行为）
         ink.xiuming.xtweak.feature.debug.MiningTimeDisplay.onClientTick();
 
-        // 特殊类：阈值挖掘（把客户端进度提前推到阈值，让原版提前发 STOP）
         ink.xiuming.xtweak.feature.ThresholdMining.onClientTick();
 
-        // 修复类：常见崩溃拦截 —— 清理「玩家已走远」的提示记录（离开再回来会重新提示）
         ink.xiuming.xtweak.feature.fix.CrashGuard.onClientTick();
 
-        // 显示类：传送淡入淡出 —— 推进「淡入 → 转移 → 淡出」阶段
         ink.xiuming.xtweak.feature.display.TeleportFade.onClientTick(minecraft);
     }
 }

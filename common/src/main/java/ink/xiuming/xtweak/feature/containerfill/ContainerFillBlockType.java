@@ -17,19 +17,12 @@ import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.SmokerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * 容器方块的类型判断 / 白名单。
- *
- * <p>白名单是 LPC 式方块列表（注册名），复制与粘贴两侧都会检查；同时限制槽数必须与
- * 快照一致（避免「记录是 5 槽漏斗、实际打开的是 9 槽发射器」这种错位）。</p>
- */
 public final class ContainerFillBlockType
 {
     private ContainerFillBlockType()
     {
     }
 
-    /** 方块注册名。 */
     public static String blockId(BlockState state)
     {
         if (state == null)
@@ -42,7 +35,6 @@ public final class ContainerFillBlockType
         return BuiltInRegistries.BLOCK.getKey(block).toString();
     }
 
-    /** 该方块对应几种容器槽；0 = 不是支持的容器。 */
     public static int containerSlots(BlockState state)
     {
         if (state == null)
@@ -80,7 +72,6 @@ public final class ContainerFillBlockType
         return 0;
     }
 
-    /** 方块打开后对应的原版菜单类型；未知返回 null。 */
     public static MenuType<?> menuType(BlockState state)
     {
         if (state == null)
@@ -113,7 +104,6 @@ public final class ContainerFillBlockType
         return null;
     }
 
-    /** 是否在配置白名单里。 */
     public static boolean isWhitelisted(BlockState state)
     {
         if (state == null)
@@ -134,7 +124,6 @@ public final class ContainerFillBlockType
         return false;
     }
 
-    /** 复制/粘贴只允许白名单里的原版 4 类。 */
     public static boolean isSupportedContainer(BlockState state)
     {
         int slots = containerSlots(state);

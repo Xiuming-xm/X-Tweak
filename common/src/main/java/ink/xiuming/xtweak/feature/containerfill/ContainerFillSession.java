@@ -27,37 +27,16 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * 「静默容器会话」—— 真实右键开容器菜单，但不渲染界面。
- *
- * <p>做法与 UniTerm 的隐形菜单同源：</p>
- * <ol>
- *   <li>对目标方块发一次 {@code useItemOn}，让服务端正常创建容器菜单；</li>
- *   <li>{@code ClientPacketListener.handleOpenScreen} 里的 {@code MenuScreens.create(...)} 被
- *       {@link ink.xiuming.xtweak.mixin.ClientPacketListenerMixin} 拦掉 —— 不建界面；</li>
- *   <li>用服务端下发的菜单类型 + containerId 手动 {@code type.create(id, inventory)} 建一份
- *       客户端菜单镜像，并赋给 {@code player.containerMenu}，这样后续
- *       {@code handleInventoryMouseClick} 的 containerId / 槽位号才有效；</li>
- *   <li>等 {@code handleContainerContent}（全量槽位）到达后再读/点；</li>
- *   <li>收尾发 {@code ServerboundContainerClosePacket} 并把 {@code containerMenu} 复位。</li>
- * </ol>
- *
- * <p>整个过程不设置 {@code Minecraft.screen}，所以玩家看不到任何容器界面。玩家一旦自己打开
- * 界面（例如背包），由 {@link ContainerFill} 检测到并中止。</p>
- */
 public final class ContainerFillSession
 {
     private static final String LOG_TAG = "容器填充";
 
-    /** 等 OpenScreen + 内容包的超时（tick）。 */
     private static final int OPEN_TIMEOUT_TICKS = 50;
 
-    /** 内容包到达后再等几个 tick 才算「稳定」（防止半同步）。 */
     private static final int SETTLE_TICKS = 2;
 
     private static ContainerFillSession active;
 
-    /** 正在由本模组内部发起开箱交互（MinecraftSetScreen/交互守卫要放过）。 */
     private static boolean internalOpen;
 
     private final Minecraft minecraft;
@@ -66,7 +45,6 @@ public final class ContainerFillSession
     private final String blockId;
     private final int expectedContainerSlots;
     private final boolean strictSlots;
-    /** 探测会话（读下游容器内容）：没有期望菜单类型，需要按“任意容器界面”抑制 GUI。 */
     private final boolean probe;
     private final MenuType<?> expectedMenuType;
 
@@ -94,19 +72,11 @@ public final class ContainerFillSession
         this.expectedMenuType = strictSlots ? ContainerFillBlockType.menuType(this.originalState) : null;
     }
 
-    /**
-     * 打开一个静默容器会话。
-     *
-     * @return 会话对象；启动失败返回 {@code null}（调用方负责提示）
-     */
     public static ContainerFillSession open(Minecraft minecraft, BlockPos pos)
     {
         return open(minecraft, pos, true);
     }
 
-    /**
-     * 打开一个「探测」会话：不要求槽数等于方块类型的标准槽数（下游可能是大箱子等）。
-     */
     public static ContainerFillSession openProbe(Minecraft minecraft, BlockPos pos)
     {
         return open(minecraft, pos, false);
@@ -133,8 +103,6 @@ public final class ContainerFillSession
             return null;
         }
 
-        // 原版“潜行 + 手持物品”不会把右键交给方块。这里只让**服务端**临时以为玩家站起来了
-        // （发一帧 Input.shift=false），客户端仍保持潜行视角/模型；开箱包发完后立刻恢复。
         boolean sneaking = minecraft.player.isSecondaryUseActive();
         Input previousInput = null;
         boolean releasedServerSneak = false;
@@ -196,27 +164,17 @@ public final class ContainerFillSession
 
             if (releasedServerSneak && previousInput != null && minecraft.getConnection() != null)
             {
-                // 恢复服务端的潜行输入；客户端从未真的站起来。
                 minecraft.getConnection().send(new ServerboundPlayerInputPacket(previousInput));
             }
         }
 
-        // 每次「静默开箱」都会调到这里（一次粘贴可能开很多个容器）：只留 DEBUG，不写 INFO。
-        // 原来这里有一条 INFO + 紧随其后一条内容几乎相同的 DEBUG，合并成下面这一条。
         XtweakLog.debug(LOG_TAG, "静默会话", "发起静默开箱：{} @ {}（probe={}，服务端临时松开潜行={}）",
                 session.blockId, pos.toShortString(), session.probe, releasedServerSneak);
 
         return session;
     }
 
-    // ==================================================================
-    // mixin 回调
-    // ==================================================================
 
-    /**
-     * 由 {@code handleOpenScreen} 的 TAIL 调用：原版已经完成 {@code MenuScreens.create}
-     * （创建了菜单并赋给 {@code player.containerMenu}），这里只记录下来。
-     */
     public static void onOpenScreenPacket(int containerId, MenuType<?> type)
     {
         ContainerFillSession session = active;
@@ -254,7 +212,6 @@ public final class ContainerFillSession
         XtweakLog.debug(LOG_TAG, "静默会话", "菜单已建立：type={} containerId={}", type, containerId);
     }
 
-    /** 全量槽位包到达。 */
     public static void onContentPacket(int containerId)
     {
         ContainerFillSession session = active;
@@ -266,7 +223,6 @@ public final class ContainerFillSession
         }
     }
 
-    /** 服务端主动关闭菜单。 */
     public static void onClosePacket(int containerId)
     {
         ContainerFillSession session = active;
@@ -289,15 +245,11 @@ public final class ContainerFillSession
         }
     }
 
-    /** 是否正在由本模组内部发起开箱（交互守卫要放过）。 */
     public static boolean isOpeningInternally()
     {
         return internalOpen;
     }
 
-    /**
-     * 开启「仅潜行时使用」+ 容器填充时，潜行右击白名单容器应被屏蔽（避免弹出原版 GUI）。
-     */
     public static boolean shouldBlockSneakInteraction(LocalPlayer player,
             net.minecraft.world.phys.BlockHitResult hitResult)
     {
@@ -337,7 +289,6 @@ public final class ContainerFillSession
         return minecraft == null ? null : minecraft.level;
     }
 
-    /** {@code Minecraft.setScreen} 兜底：只拦「我方正在等待的静默菜单」界面。 */
     public static boolean shouldSuppressScreen(Screen screen)
     {
         ContainerFillSession session = active;
@@ -352,22 +303,17 @@ public final class ContainerFillSession
             return false;
         }
 
-        // 已建立：按 containerId 精确匹配。
         if (session.opened && session.menu != null)
         {
             return containerScreen.getMenu() != null
                     && containerScreen.getMenu().containerId == session.containerId;
         }
 
-        // 探测会话：读下游容器内容期间绝不能把任何容器界面弹出来（包括大箱子等
-        // expectedMenuType 为 null 的情况）。
         if (session.probe)
         {
             return true;
         }
 
-        // 等开箱阶段：setScreen 发生在原版建菜单过程中，此时 menu/containerId 还没记录，
-        // 用「菜单类型」判断，避免误拦玩家自己打开的背包/其它界面。
         if (session.expectedMenuType == null)
         {
             return false;
@@ -377,11 +323,7 @@ public final class ContainerFillSession
                 && containerScreen.getMenu().getType() == session.expectedMenuType;
     }
 
-    // ==================================================================
-    // 状态
-    // ==================================================================
 
-    /** 每客户端 tick 推进一次；返回 true = 菜单 + 内容已稳定，可以读写。 */
     public boolean tick()
     {
         if (closed)
@@ -434,7 +376,6 @@ public final class ContainerFillSession
         close();
     }
 
-    /** 关闭会话：发关闭包 + 复位菜单。可重复调用。 */
     public void close()
     {
         if (closed)
@@ -454,7 +395,6 @@ public final class ContainerFillSession
             }
             catch (RuntimeException ignored)
             {
-                // 连接已断时关闭包发不出去；本地复位仍然要做。
             }
         }
 
@@ -472,9 +412,6 @@ public final class ContainerFillSession
         }
     }
 
-    // ==================================================================
-    // 读写
-    // ==================================================================
 
     public boolean isReady()
     {
@@ -506,25 +443,21 @@ public final class ContainerFillSession
         return containerSlotIds.size();
     }
 
-    /** 容器槽在菜单里的列表下标（复制用；只读）。 */
     public List<Integer> containerSlotIds()
     {
         return this.containerSlotIds;
     }
 
-    /** 服务端下发的菜单标题（可能为 null）。 */
     public Component title()
     {
         return this.title;
     }
 
-    /** 容器槽（不含玩家背包槽）在 {@code menu.slots} 列表里的下标。 */
     public int menuSlotIndex(int containerIndex)
     {
         return containerIndex >= 0 && containerIndex < containerSlotIds.size() ? containerSlotIds.get(containerIndex) : -1;
     }
 
-    /** 读取容器槽内容（副本；槽位无效时返回空）。 */
     public ItemStack getItem(int containerIndex)
     {
         int menuSlot = menuSlotIndex(containerIndex);
@@ -534,7 +467,6 @@ public final class ContainerFillSession
         return stack.isEmpty() ? ItemStack.EMPTY : stack.copy();
     }
 
-    /** 读取全部容器槽（副本）。 */
     public List<ItemStack> snapshotSlots()
     {
         List<ItemStack> stacks = new ArrayList<>(containerSlotIds.size());
@@ -547,7 +479,6 @@ public final class ContainerFillSession
         return stacks;
     }
 
-    /** 合成器每格是否 disabled（非合成器容器返回全 false）。 */
     public boolean[] crafterDisabled()
     {
         boolean[] disabled = new boolean[containerSlotIds.size()];
@@ -563,7 +494,6 @@ public final class ContainerFillSession
         return disabled;
     }
 
-    /** 设置合成器槽位启用/禁用（会同时更新本地菜单并上报服务端）。 */
     public boolean setCrafterEnabled(int containerIndex, boolean enabled)
     {
         if (!(menu instanceof CrafterMenu crafterMenu))
@@ -593,13 +523,11 @@ public final class ContainerFillSession
         }
     }
 
-    /** 会话是否已被关闭/服务端关闭。 */
     public boolean isClosed()
     {
         return closed;
     }
 
-    /** 对菜单槽列表下标发一次点击（供点击计划使用）。 */
     public void clickMenuSlot(int menuSlot, int button, ClickType clickType)
     {
         if (menu == null || (menuSlot < 0 && menuSlot != -999) || menuSlot >= menu.slots.size())
@@ -611,7 +539,6 @@ public final class ContainerFillSession
                 minecraft.player);
     }
 
-    /** 对某个容器槽发一次点击（PICKUP 等）。 */
     public void clickContainer(int containerIndex, int button, ClickType clickType)
     {
         int menuSlot = menuSlotIndex(containerIndex);
@@ -625,7 +552,6 @@ public final class ContainerFillSession
                 minecraft.player);
     }
 
-    /** 对某个玩家背包索引发一次点击（用于放回/取出）。 */
     public void clickPlayerInventory(int inventoryIndex, int button, ClickType clickType)
     {
         int menuSlot = findPlayerMenuSlot(inventoryIndex);
@@ -639,7 +565,6 @@ public final class ContainerFillSession
                 minecraft.player);
     }
 
-    /** 玩家背包索引 0..35 对应的菜单槽列表下标；没有返回 -1。 */
     public int findPlayerMenuSlot(int inventoryIndex)
     {
         if (menu == null)
@@ -661,7 +586,6 @@ public final class ContainerFillSession
         return -1;
     }
 
-    /** 光标是否为空（新一轮规划的硬前提）。 */
     public boolean isCursorEmpty()
     {
         return menu == null || menu.getCarried().isEmpty();

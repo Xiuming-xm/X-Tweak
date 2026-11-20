@@ -1,0 +1,20 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "ink.xiuming.xtweak.mixin.compat",
+  "plugin": "ink.xiuming.xtweak.feature.litematica.LitematicaPreviewMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "preview.MaterialListPlacementAccessor",
+    "preview.MaterialListSchematicAccessor",
+    "preview.WidgetContainerInvoker"
+  ],
+  "client": [
+    "preview.GuiSchematicBrowserBaseMixin",
+    "preview.WidgetListMaterialListMixin",
+    "preview.WidgetSchematicBrowserMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

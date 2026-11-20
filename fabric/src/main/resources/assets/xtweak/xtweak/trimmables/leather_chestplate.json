@@ -1,0 +1,13 @@
+{
+  "item": "minecraft:leather_chestplate",
+  "type": "chestplate",
+  "textures": {
+    "layer1": "minecraft:item/leather_chestplate_overlay"
+  },
+  "tints": [
+    {
+      "type": "minecraft:dye",
+      "default": -6265536
+    }
+  ]
+}

@@ -20,42 +20,17 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 
-/**
- * 「物品表」选择器 —— 列表配置的添加入口：搜索 + 滚动 + 点选即添加。
- *
- * <h2>为什么单独一个界面</h2>
- * <p>方块 / 物品有上千个，光靠手输注册名既难记又容易打错。这里给出一张可搜索的表：
- * 每条显示<b>物品图标 + 游戏内名字 + 注册名</b>，顶部搜索框同时匹配<b>中文名</b>与
- * <b>注册名</b>（都按子串、不区分大小写），滚动翻页，点一条就加入列表并返回。</p>
- *
- * <h2>为什么不用 malilib 的列表控件</h2>
- * <p>这个界面只需要「一列固定高度的行 + 滚轮 + 搜索」，用 malilib 的
- * {@code WidgetListConfigOptions} 反而要绕开「配置项行」的假设。这里直接继承
- * {@code GuiBase}：{@link #drawContents} 自己画可见行，鼠标点击按坐标算行号，
- * 滚轮调整偏移量；搜索框仍然走 GuiBase 的文本框机制（键盘焦点、光标都由它管）。</p>
- *
- * <h2>行内容与状态</h2>
- * <ul>
- *   <li>图标 16×16 在行首（行高 20，上下各留 2px）；</li>
- *   <li>名字用普通文字色；注册名用灰色跟在名字后面（空间不够就截断）；</li>
- *   <li>已经在列表里的条目整体变灰，右侧显示「已有」——点了不会重复添加；</li>
- *   <li>悬停行有半透明白色高亮；右侧有细滚动条（列表比可视区长时）。</li>
- * </ul>
- *
- * <h2>标签条目（{@code #minecraft:doors}）怎么加</h2>
- * <p>方块表里只有方块，没有标签。黑名单这类允许标签的列表，在选择器顶部会提示
- * 「标签条目请在列表输入框里输入」，标签仍走标题行输入框的回车路径。</p>
- */
 public class ListPickerScreen extends GuiBase
 {
     private static final int ROW_HEIGHT = 20;
     private static final int ICON_SIZE = 16;
-    /** 列表区域顶端（搜索框下面留一行提示的位置）。 */
     private static final int LIST_TOP = 58;
     private static final int LIST_BOTTOM_MARGIN = 28;
     private static final int LIST_MAX_WIDTH = 420;
     private static final int LIST_MIN_WIDTH = 200;
     private static final int SCROLLBAR_WIDTH = 4;
+    private static final int SCROLLBAR_MIN_THUMB = 16;
+    private static final int SCROLLBAR_HIT_PAD = 3;
 
     private static final int COLOR_TEXT = 0xFFFFFFFF;
     private static final int COLOR_DIM = 0xFFA0A0A0;
@@ -64,7 +39,6 @@ public class ListPickerScreen extends GuiBase
     private static final int ROW_HOVER = 0x40FFFFFF;
     private static final int SCROLLBAR_TRACK = 0x40000000;
 
-    /** 表里的一行：id、游戏内名字、图标、预先拼好的小写搜索串。 */
     private record Entry(String id, String name, ItemStack icon, Identifier texture, String search)
     {
     }
@@ -82,6 +56,9 @@ public class ListPickerScreen extends GuiBase
     private String status = "";
     private boolean statusError;
 
+    private boolean draggingScrollbar;
+    private int scrollbarGrabOffset;
+
     public ListPickerScreen(Screen parent, ListConfigBase config)
     {
         this.config = config;
@@ -92,13 +69,18 @@ public class ListPickerScreen extends GuiBase
         this.filtered.addAll(this.all);
     }
 
-    // ==================================================================
-    // 数据
-    // ==================================================================
 
     private void buildEntries()
     {
-        if (this.config.getKind() == ListEntryKind.ITEM)
+        if (this.config.getKind().isCatalog())
+        {
+            for (String key : this.config.getKind().allIds())
+            {
+                this.addEntry(key, this.config.getKind().displayName(key),
+                        this.config.getKind().icon(key), this.config.getKind().iconTexture(key));
+            }
+        }
+        else if (this.config.getKind() == ListEntryKind.ITEM)
         {
             for (Item item : BuiltInRegistries.ITEM)
             {
@@ -112,7 +94,6 @@ public class ListPickerScreen extends GuiBase
         }
         else if (this.config.getKind() == ListEntryKind.ENTITY)
         {
-            // 实体：图标用刷怪蛋，没有刷怪蛋的退回屏障
             for (Identifier id : BuiltInRegistries.ENTITY_TYPE.keySet())
             {
                 String key = id.toString();
@@ -122,7 +103,6 @@ public class ListPickerScreen extends GuiBase
         }
         else if (this.config.getKind() == ListEntryKind.PARTICLE)
         {
-            // 粒子：贴图在 textures/particle/<名字>.png
             for (Identifier id : BuiltInRegistries.PARTICLE_TYPE.keySet())
             {
                 String key = id.toString();
@@ -141,7 +121,6 @@ public class ListPickerScreen extends GuiBase
                     continue;
                 }
 
-                // 没有物品形态的方块（水、火…）用屏障当占位图标，保证每行都有图标
                 Item item = block.asItem();
                 ItemStack icon = item == Items.AIR
                         ? Items.BARRIER.getDefaultInstance()
@@ -151,7 +130,6 @@ public class ListPickerScreen extends GuiBase
             }
         }
 
-        // 按注册名排序：跨版本、跨语言都稳定，搜索是主要定位手段
         this.all.sort((a, b) -> a.id.compareTo(b.id));
     }
 
@@ -160,11 +138,6 @@ public class ListPickerScreen extends GuiBase
         this.addEntry(id, name, icon, null);
     }
 
-    /**
-     * 加一行。
-     *
-     * @param texture 原始贴图（粒子用；{@code null} = 用物品图标）
-     */
     private void addEntry(String id, String name, ItemStack icon, Identifier texture)
     {
         String search = (id + " " + name).toLowerCase(Locale.ROOT);
@@ -201,9 +174,94 @@ public class ListPickerScreen extends GuiBase
         return Math.max(0, this.filtered.size() - this.visibleRows);
     }
 
-    // ==================================================================
-    // 生命周期 / 布局
-    // ==================================================================
+
+    private int scrollbarBarX()
+    {
+        return this.listX + this.listWidth - SCROLLBAR_WIDTH;
+    }
+
+    private int scrollbarThumbHeight()
+    {
+        int total = Math.max(1, this.filtered.size());
+        int rows = Math.min(this.visibleRows, total);
+
+        return Math.max(SCROLLBAR_MIN_THUMB,
+                (int) ((long) this.listHeight * rows / total));
+    }
+
+    private int scrollbarThumbY()
+    {
+        int maxScroll = this.maxScroll();
+
+        if (maxScroll <= 0)
+        {
+            return LIST_TOP;
+        }
+
+        int thumbHeight = this.scrollbarThumbHeight();
+        int travel = Math.max(0, this.listHeight - thumbHeight);
+
+        return LIST_TOP + (int) ((long) travel * this.scroll / maxScroll);
+    }
+
+    private boolean isOverScrollbar(int mouseX, int mouseY)
+    {
+        if (this.maxScroll() <= 0)
+        {
+            return false;
+        }
+
+        int barX = this.scrollbarBarX();
+
+        return mouseX >= barX - SCROLLBAR_HIT_PAD && mouseX < barX + SCROLLBAR_WIDTH + SCROLLBAR_HIT_PAD
+                && mouseY >= LIST_TOP && mouseY < LIST_TOP + this.listHeight;
+    }
+
+    private void beginScrollbarDrag(int mouseX, int mouseY)
+    {
+        int thumbTop = this.scrollbarThumbY();
+        int thumbHeight = this.scrollbarThumbHeight();
+
+        if (mouseY >= thumbTop && mouseY < thumbTop + thumbHeight)
+        {
+            this.scrollbarGrabOffset = mouseY - thumbTop;
+        }
+        else
+        {
+            this.scrollbarGrabOffset = thumbHeight / 2;
+            this.dragScrollbarTo(mouseY);
+        }
+
+        this.draggingScrollbar = true;
+    }
+
+    private void dragScrollbarTo(int mouseY)
+    {
+        int maxScroll = this.maxScroll();
+
+        if (maxScroll <= 0)
+        {
+            this.scroll = 0;
+
+            return;
+        }
+
+        int thumbHeight = this.scrollbarThumbHeight();
+        int travel = this.listHeight - thumbHeight;
+
+        if (travel <= 0)
+        {
+            this.scroll = 0;
+
+            return;
+        }
+
+        int thumbTop = Math.max(0, Math.min(travel, mouseY - LIST_TOP - this.scrollbarGrabOffset));
+
+        this.scroll = Math.max(0, Math.min(maxScroll,
+                (int) Math.round((double) maxScroll * thumbTop / travel)));
+    }
+
 
     @Override
     public void initGui()
@@ -226,13 +284,10 @@ public class ListPickerScreen extends GuiBase
         }
         else
         {
-            this.searchField.setX(this.listX);
-            this.searchField.setY(fieldY);
+            ListConfigBase.moveField(this.searchField, this.listX, fieldY);
         }
 
-        // GuiBase.initGui() 会清空文本框注册列表，所以每次初始化都要重新登记同一个输入框
         this.addTextField(this.searchField, new SearchListener(this));
-        // 打开即可直接打字搜索（不用先点一下输入框）
         this.searchField.setFocused(true);
 
         this.applyFilter(this.searchField.getValue());
@@ -246,9 +301,6 @@ public class ListPickerScreen extends GuiBase
         return parent != null ? parent.isPauseScreen() : super.isPauseScreen();
     }
 
-    // ==================================================================
-    // 绘制
-    // ==================================================================
 
     @Override
     protected void drawContents(GuiContext ctx, int mouseX, int mouseY, float partialTicks)
@@ -277,7 +329,6 @@ public class ListPickerScreen extends GuiBase
 
             if (entry.texture != null)
             {
-                // 粒子：画原始贴图（textures/particle/<名字>.png）
                 ctx.getGuiGraphics().blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
                         entry.texture, this.listX + 2, rowY + 2, 0.0F, 0.0F,
                         ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE, 0xFFFFFFFF);
@@ -291,7 +342,6 @@ public class ListPickerScreen extends GuiBase
             int textX = this.listX + 22;
             int textColor = already ? COLOR_DIM : COLOR_TEXT;
 
-            // 名字先按「可用宽度 - 已有标记 - 注册名最小空间」截断，避免长名字压到右侧标记
             String alreadyText = already ? ListTexts.pickerAlready() : "";
             int alreadyWidth = already ? this.getStringWidth(alreadyText) + 6 : 0;
             int nameMax = Math.max(20, contentRight - 4 - textX - alreadyWidth - 24);
@@ -324,21 +374,16 @@ public class ListPickerScreen extends GuiBase
                     LIST_TOP + 8, COLOR_DIM);
         }
 
-        // 右侧细滚动条：列表比可视区长时才画
-        int maxScroll = this.maxScroll();
-
-        if (maxScroll > 0)
+        if (this.maxScroll() > 0)
         {
-            int barX = this.listX + this.listWidth - SCROLLBAR_WIDTH;
-            int thumbHeight = Math.max(16,
-                    (int) ((long) this.listHeight * this.visibleRows / this.filtered.size()));
-            int thumbY = LIST_TOP + (int) ((long) (this.listHeight - thumbHeight) * this.scroll / maxScroll);
+            int barX = this.scrollbarBarX();
+            int thumbY = this.scrollbarThumbY();
+            int thumbHeight = this.scrollbarThumbHeight();
 
             ctx.fill(barX, LIST_TOP, barX + SCROLLBAR_WIDTH, LIST_TOP + this.listHeight, SCROLLBAR_TRACK);
             ctx.fill(barX, thumbY, barX + SCROLLBAR_WIDTH, thumbY + thumbHeight, 0xFFFFFFFF);
         }
 
-        // 底部：左侧是条数 / 状态，右侧是操作提示
         String info;
         int infoColor;
 
@@ -364,21 +409,30 @@ public class ListPickerScreen extends GuiBase
         this.drawString(ctx, hint,
                 this.listX + this.listWidth - this.getStringWidth(hint), bottomY, COLOR_DIM);
 
-        // 标签提示：只对允许标签的列表显示（标签只能从列表输入框里写）
         if (this.config.getKind() == ListEntryKind.BLOCK_OR_TAG)
         {
             this.drawString(ctx, ListTexts.pickerTagHint(), this.listX, LIST_TOP - 12, COLOR_DIM);
         }
     }
 
-    // ==================================================================
-    // 输入
-    // ==================================================================
 
     @Override
     public boolean onMouseClicked(MouseButtonEvent click, boolean doubleClick)
     {
-        int index = this.rowIndexAt((int) click.x(), (int) click.y());
+        int mouseX = (int) click.x();
+        int mouseY = (int) click.y();
+
+        if (this.isOverScrollbar(mouseX, mouseY))
+        {
+            if (click.input() == 0)
+            {
+                this.beginScrollbarDrag(mouseX, mouseY);
+            }
+
+            return true;
+        }
+
+        int index = this.rowIndexAt(mouseX, mouseY);
 
         if (index >= 0 && click.input() == 0)
         {
@@ -391,9 +445,35 @@ public class ListPickerScreen extends GuiBase
     }
 
     @Override
+    public boolean onMouseDragged(MouseButtonEvent click, double offsetX, double offsetY)
+    {
+        if (this.draggingScrollbar)
+        {
+            this.dragScrollbarTo((int) click.y());
+
+            return true;
+        }
+
+        return super.onMouseDragged(click, offsetX, offsetY);
+    }
+
+    @Override
+    public boolean onMouseReleased(MouseButtonEvent click)
+    {
+        if (this.draggingScrollbar)
+        {
+            this.draggingScrollbar = false;
+
+            return true;
+        }
+
+        return super.onMouseReleased(click);
+    }
+
+    @Override
     public boolean onMouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount)
     {
-        if (mouseX >= this.listX && mouseX < this.listX + this.contentWidth()
+        if (mouseX >= this.listX && mouseX < this.listX + this.listWidth
                 && mouseY >= LIST_TOP && mouseY < LIST_TOP + this.listHeight)
         {
             int delta = verticalAmount < 0 ? 1 : -1;
@@ -438,20 +518,15 @@ public class ListPickerScreen extends GuiBase
     {
         if (this.config.addFromPicker(entry.id))
         {
-            // 与方块表选择器的惯例一致：选完立刻回到列表
             this.closeGui(true);
         }
         else
         {
-            // 重复 / 非法：留在原地并显示原因，方便继续挑别的
             this.status = this.config.getFeedback();
             this.statusError = this.config.isFeedbackError();
         }
     }
 
-    // ==================================================================
-    // 搜索
-    // ==================================================================
 
     private static final class SearchListener implements ITextFieldListener<GuiTextFieldGeneric>
     {

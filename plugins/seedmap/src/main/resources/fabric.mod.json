@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "xtweak_seedmap",
+  "version": "${version}",
+  "name": "X-Tweak 种子地图",
+  "description": "X-Tweak 插件：在 Xaero 世界地图上按种子推算群系与结构（前置：Xaero's World Map）",
+  "authors": [
+    "Xiuming_xm"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "xtweak:plugin": [
+      "ink.xiuming.xtweak.feature.seedmap.SeedMapPlugin"
+    ]
+  },
+  "depends": {
+    "xtweak": ">=1.0.6-beta.1",
+    "malilib": ">=0.27.20",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabricloader": ">=0.16.0"
+  },
+  "suggests": {
+    "xaeroworldmap": "*"
+  }
+}

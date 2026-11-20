@@ -1,5 +1,6 @@
 package ink.xiuming.xtweak.feature.fix;
 
+import ink.xiuming.xtweak.config.XTweakConfigs;
 import fi.dy.masa.malilib.config.options.ConfigBoolean;
 import fi.dy.masa.malilib.config.options.ConfigInteger;
 
@@ -21,80 +22,27 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * <b>常见崩溃拦截</b>（修复）—— 把「渲染失败 / 取值失败」这类可安全跳过的异常挡在客户端，
- * 让玩家能继续玩，同时<b>清楚地告诉玩家是哪个方块 / 实体出的问题</b>。
- *
- * <h2>它拦什么、绝不拦什么</h2>
- *
- * <p><b>只拦渲染层</b>（实体渲染、方块实体渲染）。理由是渲染是
- * <b>幂等、可重试、无副作用</b>的：这帧不画，下一帧再试，世界状态一点没变。</p>
- *
- * <p><b>绝不拦</b>：</p>
- * <ul>
- *   <li>世界逻辑 / 方块更新 / 实体 tick / 网络包 —— 吞掉会造成客户端与服务端不同步，
- *       比崩溃更难排查；</li>
- *   <li>{@link VirtualMachineError}（{@code OutOfMemoryError} / {@code StackOverflowError}）——
- *       JVM 已不可信，继续跑只会产生更诡异的状态，必须让它崩；</li>
- *   <li>{@code InterruptedException}。</li>
- * </ul>
- *
- * <h2>提示策略（不刷屏，但要能定位）</h2>
- *
- * <ul>
- *   <li><b>只在真的渲染到出错对象时提示</b>，不是每 tick 提示；</li>
- *   <li><b>同一个对象只提示一次</b>：第一次渲染到它出错 → 提示；之后继续出错 → 不再提示；</li>
- *   <li><b>玩家离开后再次渲染到它 → 会再提示一次</b>：靠 {@link #onClientTick()} 把
- *       「玩家已经离该对象超过 {@code crashGuardRepriseDistance} 格」的记录清掉。</li>
- * </ul>
- *
- * <h2>日志策略</h2>
- *
- * <p>聊天栏给玩家看「人能读懂的一行」；日志里给 AI / 开发者看「完整可诊断的一段」：
- * 异常类型、完整消息、关键栈帧、对象坐标。同一个对象**只写一次详细日志**，不刷屏。</p>
- */
 public final class CrashGuard
 {
     private static final String LOG_TAG = "常见崩溃拦截";
 
-    /**
-     * 已提示过的对象记录：key = 对象唯一键，value = 该对象的世界坐标。
-     *
-     * <p>存在这里 = 「已经提示过，不再提示」；玩家走远后由
-     * {@link #onClientTick()} 删除 ⇒ 再回来会重新提示。</p>
-     */
     private static final Map<String, double[]> notified = new LinkedHashMap<>();
 
-    /** 总拦截次数（诊断用）。 */
     private static int total;
 
-    /** 上次清理记录的 tick。 */
     private static long lastPruneTick;
 
-    // ------------------------------------------------------------------
-    // 配置
-    // ------------------------------------------------------------------
 
-    /** 功能开关（一级开关 {@code crashGuard}）。 */
     public static final ConfigBoolean ENABLED = new ConfigBoolean(
             "crashGuard", false,
-            "常见崩溃拦截 —— 拦截「渲染失败 / 模型贴图取值失败 / 数值为 null」这类可安全跳过的异常，"
-                    + "跳过这一次绘制并在聊天栏告诉你是哪个方块/实体出的问题"
-                    + "[默认关；只拦渲染层，绝不吞世界逻辑或内存溢出]")
+            "")
             .apply("xtweak.config");
 
-    /**
-     * 重新提示距离（格）：玩家离开出错对象超过这个距离后，再次接近会重新提示。
-     *
-     * <p>这就是「离开再回来就再提示」的判据。</p>
-     */
     public static final ConfigInteger REPRISE_DISTANCE = new ConfigInteger(
             "crashGuardRepriseDistance", 32, 8, 256,
-            "重新提示距离[格] —— 玩家离开出错对象超过这个距离，之后再接近会重新提示一次"
-                    + "[默认 32，范围 8~256]")
+            "")
             .apply("xtweak.config");
 
-    /** 当前是否启用。 */
     public static boolean isEnabled()
     {
         try
@@ -107,7 +55,6 @@ public final class CrashGuard
         }
     }
 
-    /** 重新提示距离。 */
     public static int repriseDistance()
     {
         try
@@ -120,18 +67,7 @@ public final class CrashGuard
         }
     }
 
-    // ------------------------------------------------------------------
-    // 核心入口（两个重载：实体 / 方块实体）
-    // ------------------------------------------------------------------
 
-    /**
-     * <b>实体渲染</b>失败时调用。
-     *
-     * @param where  发生位置（日志用，如 "实体渲染"）
-     * @param entity 出错的实体（定位用；可为 null）
-     * @param error  捕获到的异常
-     * @return {@code true} = 拦下（调用方返回 null 跳过该实体）
-     */
     public static boolean shouldCatch(String where, Entity entity, Throwable error)
     {
         if (error == null || isEnabled() == false || isFatal(error))
@@ -147,7 +83,6 @@ public final class CrashGuard
         double[] at = entity == null ? null
                 : new double[] { entity.getX(), entity.getY(), entity.getZ() };
 
-        // 第一次渲染到这个对象出错 ⇒ 提示；已经提示过就静默。
         if (notified.putIfAbsent(key, at == null ? new double[] { 0, 0, 0 } : at) == null)
         {
             report(where, entityDesc(entity), error);
@@ -156,14 +91,6 @@ public final class CrashGuard
         return true;
     }
 
-    /**
-     * <b>方块实体渲染</b>失败时调用。
-     *
-     * @param where       发生位置（如 "方块实体渲染"）
-     * @param blockEntity 出错的方块实体（定位用；可为 null）
-     * @param error       捕获到的异常
-     * @return {@code true} = 拦下（调用方返回 null 跳过该方块实体）
-     */
     public static boolean shouldCatch(String where, BlockEntity blockEntity, Throwable error)
     {
         if (error == null || isEnabled() == false || isFatal(error))
@@ -188,24 +115,6 @@ public final class CrashGuard
         return true;
     }
 
-    /**
-     * <b>没有「具体对象」可归因的渲染失败</b>（粒子、贴图集、模型表、渲染器表……）。
-     *
-     * <p>2026-10-23 补充：用户实测过两条不是「某个实体渲染坏了」的崩溃 ——
-     * 资源重载还没跑完时世界就开始渲染：</p>
-     * <ul>
-     *   <li>{@code EntityRenderDispatcher.shouldRender} 里渲染器表还没建好 ⇒ 拿到的渲染器是 null；</li>
-     *   <li>{@code ParticleEngine.createParticle} 里贴图集 {@code sprites} 还是 null。</li>
-     * </ul>
-     *
-     * <p>这类失败<b>没有实体/方块实体可以归因</b>，所以单独给一个「用字符串当去重键」的重载：
-     * 同一个位置只提示一次，之后静默跳过。</p>
-     *
-     * @param where 发生位置（如 "粒子生成"）
-     * @param key   去重键（同一个 key 只提示一次）
-     * @param error 捕获到的异常
-     * @return {@code true} = 拦下（调用方丢弃这一次绘制 / 创建）
-     */
     public static boolean shouldCatch(String where, String key, Throwable error)
     {
         if (error == null || isEnabled() == false || isFatal(error))
@@ -225,19 +134,12 @@ public final class CrashGuard
         return true;
     }
 
-    /** JVM 级错误 / 线程中断：不可拦。 */
     private static boolean isFatal(Throwable error)
     {
         return error instanceof VirtualMachineError || error instanceof InterruptedException;
     }
 
-    // ------------------------------------------------------------------
-    // 提示与日志
-    // ------------------------------------------------------------------
 
-    /**
-     * 报告一次拦截：聊天栏一行「人看得懂」，日志一段「可诊断」。
-     */
     private static void report(String where, String location, Throwable error)
     {
         String kind = error.getClass().getSimpleName();
@@ -257,12 +159,10 @@ public final class CrashGuard
 
             try
             {
-                // 第二参 false = 进聊天栏（用户要求「聊天栏提示」）
                 player.displayClientMessage(line, false);
             }
             catch (RuntimeException | LinkageError ignored)
             {
-                // 提示失败不影响拦截。
             }
         }
 
@@ -271,12 +171,6 @@ public final class CrashGuard
                 location, error.getClass().getName(), message, keyFrames(error));
     }
 
-    /**
-     * 提取关键栈帧：只保留前 6 个「非框架内部」的帧。
-     *
-     * <p>目的：让把日志贴给 AI 时，AI 能直接看到「是哪个模组的哪个类哪一行」，
-     * 又不会因为整段栈帧把日志写爆。</p>
-     */
     private static String keyFrames(Throwable error)
     {
         StackTraceElement[] frames = error.getStackTrace();
@@ -293,7 +187,6 @@ public final class CrashGuard
         {
             String className = frame.getClassName();
 
-            // 跳过这些噪音帧：JDK 反射/集合、mixin 框架内部。
             if (className.startsWith("java.")
                     || className.startsWith("jdk.")
                     || className.startsWith("sun.")
@@ -320,7 +213,6 @@ public final class CrashGuard
         return taken == 0 ? "无有效栈帧" : builder.toString();
     }
 
-    /** 异常消息压成单行、限长（避免超长消息塞满聊天栏）。 */
     private static String readableMessage(Throwable error)
     {
         String message = error.getMessage();
@@ -335,11 +227,7 @@ public final class CrashGuard
         return message.length() > 90 ? message.substring(0, 90) + "…" : message;
     }
 
-    // ------------------------------------------------------------------
-    // 定位描述（让玩家看得懂）
-    // ------------------------------------------------------------------
 
-    /** 实体描述：类型 + 名字 + 坐标。 */
     private static String entityDesc(Entity entity)
     {
         if (entity == null)
@@ -367,7 +255,6 @@ public final class CrashGuard
         return builder.toString();
     }
 
-    /** 方块实体描述：方块名 + 坐标。 */
     private static String blockEntityDesc(BlockEntity blockEntity)
     {
         if (blockEntity == null)
@@ -399,7 +286,6 @@ public final class CrashGuard
         return builder.toString();
     }
 
-    /** 实体唯一键：维度 + 类型 + 实体 id。 */
     private static String entityKey(ResourceKey<Level> dimension, Entity entity)
     {
         String dim = dimension == null ? "?" : dimension.identifier().toString();
@@ -412,7 +298,6 @@ public final class CrashGuard
         return dim + "|entity|" + entity.getType() + '#' + entity.getId();
     }
 
-    /** 方块实体唯一键：维度 + 坐标。 */
     private static String blockKey(ResourceKey<Level> dimension, BlockPos pos)
     {
         String dim = dimension == null ? "?" : dimension.identifier().toString();
@@ -420,18 +305,7 @@ public final class CrashGuard
         return dim + "|block|" + (pos == null ? "?" : pos.toShortString());
     }
 
-    // ------------------------------------------------------------------
-    // 「离开再回来要重新提示」
-    // ------------------------------------------------------------------
 
-    /**
-     * 每 tick 调用（由模组 tick 回调驱动）：把「玩家已经走远」的记录清掉。
-     *
-     * <p>清掉后，玩家再接近该对象会重新收到一次提示 —— 正好对上
-     * 「离开再回来就再提示，没离开就不提示」的要求。</p>
-     *
-     * <p>每 20 tick 才扫一次，且 {@code notified} 通常只有个位数条目，开销可忽略。</p>
-     */
     public static void onClientTick()
     {
         if (notified.isEmpty() || isEnabled() == false)
@@ -444,7 +318,6 @@ public final class CrashGuard
 
         if (player == null || player.level() == null)
         {
-            // 不在世界里（退回标题等）：清空记录，下次进世界重新提示。
             notified.clear();
 
             return;
@@ -479,13 +352,6 @@ public final class CrashGuard
         });
     }
 
-    /**
-     * <b>离开世界时复位</b>（由主循环的空场景守卫调用，见经验库 {@code core-03}）。
-     *
-     * <p>清空「已提示」记录：换世界 / 退回标题后再进来，同一对象应该能重新提示一次。
-     * 这个方法只清内存里的表，<b>不做任何</b>需要玩家 / 世界对象的事情，
-     * 所以可以在 {@code player == null} 时安全调用。</p>
-     */
     public static void onWorldUnavailable()
     {
         if (notified.isEmpty() == false)
@@ -494,7 +360,6 @@ public final class CrashGuard
         }
     }
 
-    /** 诊断：本次游戏一共拦了多少次、涉及多少对象。 */
     public static String summary()
     {
         return "已拦截 " + total + " 次，涉及 " + notified.size() + " 个对象";

@@ -5,9 +5,6 @@ import com.google.common.collect.ImmutableList;
 import fi.dy.masa.malilib.config.IConfigBase;
 import fi.dy.masa.malilib.config.options.ConfigBooleanHotkeyed;
 
-/**
- * 开关 + 热键 + 子设置。默认收起，界面上只占一行。
- */
 public class ConfigBooleanHotkeyedWithSettings extends ConfigBooleanHotkeyed implements IConfigWithSettings
 {
     private final ImmutableList<IConfigBase> subSettings;

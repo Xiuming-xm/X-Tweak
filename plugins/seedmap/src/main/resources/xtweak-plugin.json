@@ -1,0 +1,15 @@
+{
+  "id": "xtweak_seedmap",
+  "name": "X-Tweak 种子地图",
+  "version": "${version}",
+  "description": "在 Xaero 世界地图上按种子推算群系与结构（前置：Xaero's World Map）",
+  "authors": [
+    "Xiuming_xm"
+  ],
+  "apiVersion": 3,
+  "main": "ink.xiuming.xtweak.feature.seedmap.SeedMapPlugin",
+  "minXtweakVersion": "1.0.6-beta.1",
+  "requires": [
+    "xaeroworldmap"
+  ]
+}

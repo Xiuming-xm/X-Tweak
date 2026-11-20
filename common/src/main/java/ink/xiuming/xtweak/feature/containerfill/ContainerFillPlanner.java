@@ -9,28 +9,12 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * 把「目标容器 → 快照」翻译成一份可执行的点击计划。
- *
- * <p><b>先模拟、后执行</b>：</p>
- * <ol>
- *   <li>先检查目标容器里现有物品全部搬回玩家背包是否装得下；装不下直接拒绝，不动任何东西；</li>
- *   <li>再模拟「清空目标 → 从背包精确补料」，材料不足同样直接拒绝；</li>
- *   <li>两项都通过才生成点击序列；执行阶段只按计划点击，每一步都回读菜单校验。</li>
- * </ol>
- *
- * <p>精确数量移动采用 AB 分组策略：把源堆拆成「要搬走的」与「留下的」两组，
- * 永远只分离较少的那一组；例如 64 里搬 61，只分离补集 3 个，再把剩下的整堆放下。
- * 单格最坏约 32 次分离点击（当需求数为源堆的一半时），常见整堆/半堆只需 2~4 次。</p>
- */
 public final class ContainerFillPlanner
 {
-    /** 一次点击。 */
     public record ClickOp(int menuSlot, int button, ClickType clickType, String why)
     {
     }
 
-    /** 计划：点击序列 + 完成后目标每格应有的内容（副本）+ 错误原因（非 null 表示规划失败）。 */
     public record Plan(List<ClickOp> clicks, List<ItemStack> expected, String error)
     {
         public boolean failed()
@@ -63,7 +47,6 @@ public final class ContainerFillPlanner
         }
     }
 
-    /** 规划一次粘贴。 */
     public static Plan plan(AbstractContainerMenu menu, LocalPlayer player, List<Integer> containerSlotIds,
             ContainerFillSnapshot snapshot)
     {
@@ -92,7 +75,6 @@ public final class ContainerFillPlanner
         List<ItemStack> expected = new ArrayList<>(snapshot.slotCount());
         boolean[] needsFill = new boolean[snapshot.slotCount()];
 
-        // ---- 1) 逐格修复：已经与快照一致的格子完全不动 ----
         for (int i = 0; i < snapshot.slotCount(); i++)
         {
             ItemStack current = this.getItem(this.containerSlotIds.get(i));
@@ -123,7 +105,6 @@ public final class ContainerFillPlanner
             expected.add(want == null || want.isEmpty() ? ItemStack.EMPTY : want.copy());
         }
 
-        // ---- 2) 只给「需要改动」的格子精确补料；已正确的格子不消耗材料 ----
         List<ItemStack> missingItems = new ArrayList<>();
         List<Integer> missingCounts = new ArrayList<>();
 
@@ -219,11 +200,6 @@ public final class ContainerFillPlanner
         return a.getCount() == b.getCount() && ItemStack.isSameItemSameComponents(a, b);
     }
 
-    /**
-     * 从背包槽 {@code source} 精确搬 {@code need} 个到目标槽；返回还没搬完的数量。
-     *
-     * <p>调用前模拟背包里 source 的数量一定 &gt; 0；目标槽此时一定为空。</p>
-     */
     private int moveExact(int source, int targetMenuSlot, ItemStack want, int need)
     {
         ItemStack sourceStack = this.inventory[source];
@@ -240,10 +216,8 @@ public final class ContainerFillPlanner
             return need - have;
         }
 
-        // have > need：AB 分组 —— 只分离较少的那一组。
         int kept = have - need;
 
-        // 整半：右键源槽取 ceil(have/2) 到光标，再整堆放到目标（2 次点击）。
         if (need == (have + 1) / 2)
         {
             this.clicks.add(new ClickOp(this.menuSlotOfInventory(source), 1, ClickType.PICKUP,
@@ -257,7 +231,6 @@ public final class ContainerFillPlanner
 
         if (need <= kept)
         {
-            // 「要搬的」更少：整堆举到光标 → 右键目标 need 次（每次放 1 个）→ 余量放回源槽。
             this.clicks.add(new ClickOp(this.menuSlotOfInventory(source), 0, ClickType.PICKUP,
                     "取整堆准备分离 " + need + " 个"));
 
@@ -274,7 +247,6 @@ public final class ContainerFillPlanner
             return 0;
         }
 
-        // 「留下的」更少：整堆放目标 → 取回整堆 → 右键源槽 kept 次（分离补集）→ 余量放目标。
         this.clicks.add(new ClickOp(this.menuSlotOfInventory(source), 0, ClickType.PICKUP,
                 "取整堆准备分离补集 " + kept + " 个"));
         this.clicks.add(new ClickOp(targetMenuSlot, 0, ClickType.PICKUP,
@@ -353,7 +325,6 @@ public final class ContainerFillPlanner
         return copy;
     }
 
-    /** 模拟把整堆放进背包：先合并同类未满堆，再找空槽；返回放不下的数量。 */
     private static int addToInventory(ItemStack[] inventory, ItemStack stack)
     {
         int remaining = stack.getCount();

@@ -1,0 +1,29 @@
+plugins {
+    id "dev.architectury.loom"
+}
+
+base {
+    archivesName = "xtweak-particlenetwork"
+}
+
+version = mod_version
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings loom.officialMojangMappings()
+
+    // 运行期由 mods/ 里的 X-Tweak 提供这些类，不打进插件 jar
+    compileOnly project(path: ":common", configuration: "namedElements")
+
+    compileOnly "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    modCompileOnly "maven.modrinth:malilib:${malilib_version}"
+    modCompileOnly "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+}
+
+processResources {
+    inputs.property "version", mod_version
+
+    filesMatching(["xtweak-plugin.json"]) {
+        expand "version": mod_version
+    }
+}

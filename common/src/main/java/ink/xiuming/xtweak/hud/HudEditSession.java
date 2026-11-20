@@ -3,11 +3,6 @@ package ink.xiuming.xtweak.hud;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
-/**
- * 一次编辑会话的状态：撤销栈、初始快照、显示开关。
- *
- * <p>只活在 {@code HudEditScreen} 打开期间；关闭界面即丢弃，不写配置。</p>
- */
 public final class HudEditSession
 {
     private static final int MAX_UNDO = 64;
@@ -42,7 +37,6 @@ public final class HudEditSession
         }
     }
 
-    /** 撤销一步；没有历史时返回 false。 */
     public boolean undo()
     {
         if (this.undo.isEmpty())
@@ -63,7 +57,6 @@ public final class HudEditSession
         this.dirty = true;
     }
 
-    /** 恢复打开编辑界面时的布局。 */
     public void restoreOriginal()
     {
         this.element.setLayout(this.original.copy());

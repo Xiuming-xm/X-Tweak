@@ -16,18 +16,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * 范围填充的选框/目标格高亮。
- *
- * <p>三种语义对应「高亮方式」里的三组设置：</p>
- * <ul>
- *   <li><b>框选范围</b>（白框）—— 玩家框出来的那一大块；</li>
- *   <li><b>正在工作</b>（蓝框）—— 够得着的目标格；</li>
- *   <li><b>错误</b>（橙框）—— 够不着的目标格。</li>
- * </ul>
- *
- * <p>「高亮方式」总开关关闭时，这里的常量就是最终外观（与本功能改造前完全一致）。</p>
- */
 public final class AreaFillRenderer
 {
     private static final int SELECTION_COLOR = 0xFFFFFFFF;
@@ -61,8 +49,6 @@ public final class AreaFillRenderer
             return;
         }
 
-        // 蓝色 = 正在工作的格子（破坏/放置进行中），橙色 = 正在工作但够不到的那一格；
-        // 不再把「全部待处理格」都画成蓝色（用户口径：那样看不出进度）。
         List<BlockPos> targets = AreaFill.currentWorkPositions();
         boolean hasSelection = AreaFill.hasSelection();
 
@@ -107,14 +93,6 @@ public final class AreaFillRenderer
         }
     }
 
-    /**
-     * 画一个方框：边框 + （可选的）面。
-     *
-     * @param kind      高亮语义（决定用哪一组外观设置）
-     * @param fallback  统一开关关闭时使用的兜底颜色
-     * @param fallbackWidth 统一开关关闭时使用的兜底粗细
-     * @param fallbackFace   统一开关关闭时是否渲染面（本功能原本不画面）
-     */
     private static void emitBox(PoseStack poseStack, SubmitNodeCollector collector, Vec3 camera,
             AABB box, HighlightStyles.Kind kind, int fallback, float fallbackWidth, boolean fallbackFace)
     {
@@ -135,7 +113,6 @@ public final class AreaFillRenderer
         int lineMask = HighlightStyles.maskOf(lineType);
         int fillMask = HighlightStyles.maskOf(fillType);
 
-        // 登记「这条管线刚刚是本功能在用」——渲染崩溃时用它做归因
         GeometrySources.markAt("范围填充", lineType,
                 box.minX + 0.5D, box.minY + 0.5D, box.minZ + 0.5D);
 

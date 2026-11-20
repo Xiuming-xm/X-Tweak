@@ -14,14 +14,6 @@ import net.minecraft.gizmos.Gizmos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * 实体碰撞箱调试渲染器的两处改动：
- *
- * <ol>
- *   
- *   <li><b>堆叠实体渲染</b>：被堆叠掉的实体连碰撞箱都不画（在 {@code showHitboxes} 头部取消）。</li>
- * </ol>
- */
 @Mixin(EntityHitboxDebugRenderer.class)
 public abstract class EntityHitboxDebugRendererMixin
 {
@@ -35,6 +27,7 @@ public abstract class EntityHitboxDebugRendererMixin
     }
 
     @Redirect(
+            require = 0,
             method = "showHitboxes",
             at = @At(value = "INVOKE",
                     target = "Lnet/minecraft/gizmos/Gizmos;arrow(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;I)Lnet/minecraft/gizmos/GizmoProperties;",
@@ -51,6 +44,7 @@ public abstract class EntityHitboxDebugRendererMixin
     }
 
     @Redirect(
+            require = 0,
             method = "showHitboxes",
             at = @At(value = "INVOKE",
                     target = "Lnet/minecraft/gizmos/Gizmos;arrow(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;I)Lnet/minecraft/gizmos/GizmoProperties;",

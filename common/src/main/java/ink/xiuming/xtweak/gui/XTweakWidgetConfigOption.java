@@ -5,86 +5,65 @@ import fi.dy.masa.malilib.config.IConfigBoolean;
 import fi.dy.masa.malilib.config.options.ConfigBooleanHotkeyed;
 import fi.dy.masa.malilib.gui.button.ConfigButtonBoolean;
 import fi.dy.masa.malilib.gui.GuiConfigsBase;
+import fi.dy.masa.malilib.gui.GuiTextFieldGeneric;
 import fi.dy.masa.malilib.gui.LeftRight;
 import fi.dy.masa.malilib.gui.MaLiLibIcons;
 import fi.dy.masa.malilib.gui.button.ButtonBase;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
 import fi.dy.masa.malilib.gui.widgets.WidgetBase;
+import fi.dy.masa.malilib.render.GuiContext;
 import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.malilib.gui.widgets.WidgetConfigOption;
 import ink.xiuming.xtweak.feature.FeatureGuard;
 import ink.xiuming.xtweak.options.ConfigActionButton;
+import ink.xiuming.xtweak.options.ConfigCurve;
+import ink.xiuming.xtweak.gui.curve.CurveInlineWidget;
 import ink.xiuming.xtweak.options.ConfigAvailability;
+import ink.xiuming.xtweak.options.ConfigUiLayout;
 import ink.xiuming.xtweak.options.ConfigGroup;
 import ink.xiuming.xtweak.options.IConfigWithSettings;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 
-/**
- * 配置行控件 —— 在 "开关 + 热键" 左侧加一个折叠/展开按钮。
- *
- * <p><b>参数全部对按同类逻辑 1.21.11 分支（分支 refs/heads/1.21.11，提交 efca74f，
- * malilib 0.27.16）</b>，而不是它的 master（那是 MC 26.3 / malilib 0.30.1）：</p>
- *
- * <pre>
- * // IExpandableThirdList.java
- * static ButtonOption thirdListIconPreset(...){
- *     return new ButtonOption(-1, (button, mouseButton)->..., null,
- *         ILPCUniqueConfigBase.iconButtonAllocator(icon, LeftRight.CENTER));   // 注意是 2 参重载
- * }
- * // widthWeight = -1 -> ButtonWeightType.HEIGHT, 权重 |−1| = 1
- * // addButtons(): case HEIGHT -> shift += (int)(h * weight)，h = 20  => 按钮宽 20
- *
- * // ILPCUniqueConfigBase.java
- * static IButtonAllocator iconButtonAllocator(MaLiLibIcons icon, LeftRight iconAlignment){
- *     return (x, y, w, h, ...) -> consumer.addButton(
- *         new ButtonGeneric(x, y, w, h, key, icon).setIconAlignment(iconAlignment), listener);
- * }
- * // 即 new ButtonGeneric(x, y, 20, 20, "", icon)：不关背景（默认按钮贴图），图标居中
- *
- * // ILPCUniqueConfigBase.java  addButtons()
- * option.allocator.create(lastX, y, currentX - lastX - 2, 20, ...);   // 宽度 = 20
- * float weightSum...; shift += 2;                                    // 按钮后留 2px
- *
- * // generic/GenericConfigs.java
- * labelButtonDistance = addIntegerConfig("labelButtonDistance", 10, 0, 100);
- * </pre>
- *
- * <p>即最终布局：{@code [标签] 10px [20x20 按钮] 2px [开关+热键+重置]}，
- * 且重置按钮仍固定在 {@code x + configWidth + 2}，所以<b>整页各行的右边缘完全对应</b>。</p>
- *
- * <p>malilib 把控件固定在 {@code x + labelWidth + 10}，因此这里把 {@code labelWidth}
- * 加宽 {@link #RESERVE}、{@code configWidth} 收窄同样的值 —— 不直接改 malilib 里的常量，
- * 而是在本工程的布局控件里调整这两个宽度。</p>
- */
 public class XTweakWidgetConfigOption extends WidgetConfigOption
 {
-    /** 标签与控件之间的基础间距（malilib 的 {@code x += labelWidth + 10}；这里的 labelButtonDistance 默认 10） */
     public static final int LABEL_GAP = 10;
-    /** 折叠按钮：整行高 20、宽 20 */
     public static final int BUTTON_SIZE = 20;
-    /** 按钮与配置控件之间的间隔（本工程布局里 shift += 2） */
     public static final int BUTTON_SPACING = 2;
-    /** 需要额外预留的总宽度 */
     public static final int RESERVE = BUTTON_SIZE + BUTTON_SPACING;
-    /** 行高（malilib 固定 20） */
     private static final int ROW_HEIGHT = 20;
 
-    /**
-     * 这一行的控件是否已被禁用（故障功能 或 {@link ConfigAvailability} 判定为「当前不可用」）。
-     *
-     * <p>刻意<b>不</b>写初始值：{@code addConfigOption()} 是在父类构造器里被调用的，
-     * 那时本类的字段初始化还没跑；写了 {@code = false} 反而会在父类构造器返回后
-     * 把这个标记覆盖掉。</p>
-     */
     private boolean controlsDisabled;
+
+    private final XTweakWidgetListConfigOptions listWidget;
+
 
     public XTweakWidgetConfigOption(int x, int y, int width, int height, int labelWidth, int configWidth,
             GuiConfigsBase.ConfigOptionWrapper wrapper, int listIndex, GuiConfigsBase parent,
             XTweakWidgetListConfigOptions listWidget)
     {
         super(x, y, width, height, labelWidth, configWidth, wrapper, listIndex, parent, listWidget);
+        this.listWidget = listWidget;
+    }
+
+    /**
+     * 本行是否压着可交互控件（按钮/输入框/曲线图等），用于拖动滚动避开可交互区域。
+     * 纯文本 label 不算，否则整行都没法拖了。
+     */
+    public boolean isMouseOverInteractive(int mouseX, int mouseY)
+    {
+        for (WidgetBase widget : this.subWidgets)
+        {
+            if (widget.isMouseOver(mouseX, mouseY)
+                    && !(widget instanceof fi.dy.masa.malilib.gui.widgets.WidgetLabel))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     @Override
@@ -92,9 +71,21 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
     {
         ink.xiuming.xtweak.requirements.FeatureRequirements.refresh(config);
 
-        // 故障功能（FeatureGuard 判定为「首次执行就抛异常」并被跳过）：
-        // 先把说明追加进 tooltip（malilib 的 addConfigOption 内部会读 config.getComment()，
-        // 所以必须赶在 super 之前改），再在下面把这一行的控件全部禁用。
+        String safetyName = config.getConfigGuiDisplayName();
+
+        // 兜底：如果标题仍为空/原始配置名（热加载插件配置最容易被 malilib 回退成英文名），
+        // 这里直接用对象自带的中文 prettyName 修一次，保证界面不会显示 particleNetwork 这类内部名。
+        if (safetyName == null || safetyName.isBlank() || safetyName.equals(config.getName()))
+        {
+            config.setTranslatedName(ink.xiuming.xtweak.options.ConfigNames.resolve(config));
+        }
+
+        if (config.getName().startsWith("particle") || config.getName().equals("shulkerExtract"))
+        {
+            ink.xiuming.xtweak.feature.XtweakLog.info("缩进调试", config.getName(),
+                    "widget display=[{}]", config.getConfigGuiDisplayName());
+        }
+
         boolean failed = FeatureGuard.isConfigFailed(config);
 
         if (failed)
@@ -103,10 +94,6 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
             forceDisabledValue(config);
         }
 
-        // 条件不可用（需求 #5：例如不做弊时的「步高」）：
-        // 与故障行一样禁用控件，但<b>不</b>标黄、也<b>不</b>写 tooltip —— 那只是「当前这档用不到」，
-        // 不是功能坏了。若该项登记了锁定动作，先在这里把值收敛回锁定值，
-        // 这样这一行显示出来的就是真正生效的值。
         boolean unavailable = ConfigAvailability.isDisabled(config);
 
         if (unavailable)
@@ -116,7 +103,20 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
 
         this.controlsDisabled = failed || unavailable;
 
-        // 「纯分组」只画标签 + 折叠箭头，不提供开关。
+        IConfigBase companion = ink.xiuming.xtweak.options.ConfigCompanion.valueOf(config);
+
+        if (companion != null)
+        {
+            this.addModeAndValueRow(x, y, labelWidth, configWidth, config, companion);
+
+            if (this.controlsDisabled)
+            {
+                this.disableRowControls();
+            }
+
+            return;
+        }
+
         if (config instanceof ConfigGroup group)
         {
             this.addGroupRow(x, y, labelWidth, group);
@@ -124,8 +124,13 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
             return;
         }
 
-        // 「按钮 + 可折叠子设置」是自定义配置类型，malilib 没有对应的按值分派
-        //（0.27.20 根本没有 ConfigButton），所以这里单独画一行：标签 + 按钮 + 折叠箭头。
+        if (config instanceof ConfigCurve curve)
+        {
+            this.addCurveRow(x, y, labelWidth, configWidth, curve);
+
+            return;
+        }
+
         if (config instanceof ConfigActionButton button)
         {
             this.addActionRow(x, y, labelWidth, configWidth, button);
@@ -133,16 +138,18 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
             return;
         }
 
-        // 有折叠按钮的行需要缩短配置控件（给箭头让位）；没有折叠按钮的「开关+热键」行
-        // 也预留同样宽度，保证热键/重置按钮与折叠行在同一位置；再把最左边的开关按钮
-        // 向左延长 RESERVE，让它左边缘对齐折叠箭头的左边缘，右边缘不变。
         boolean collapsible = isCollapsible(config);
         boolean keybindRow = config instanceof ConfigBooleanHotkeyed;
         boolean reserve = collapsible || keybindRow;
         int space = reserve ? RESERVE : 0;
 
-        // 先让父类完成布局：控件整体右移 space，同时收窄 space，右侧（重置按钮）位置不变
         super.addConfigOption(x, y, labelWidth + space, Math.max(40, configWidth - space), config);
+
+        // 炫彩标题：父类已经建好普通标签，这里把它换成逐帧变色的版本（找不到就叠一层）。
+        if (isRainbowRow(config))
+        {
+            this.replaceLabelWithRainbow(x, y, labelWidth + space, config.getConfigGuiDisplayName());
+        }
 
         if (collapsible)
         {
@@ -153,9 +160,6 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
             this.extendLeftmostBooleanButton();
         }
 
-        // ★ 收藏按钮不在这里加：它由 ConfigFavoritesOptionMixin 在 malilib 的
-        // WidgetConfigOption#addConfigOption HEAD 统一创建，因此对「所有 malilib 配置页面」
-        // 都生效（含其它模组），而且只有顶层配置行才会拿到 ★。
 
         if (this.controlsDisabled)
         {
@@ -163,29 +167,82 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
         }
     }
 
-    /**
-     * 禁用行时的输入拦截（需求 #5 的「不可编辑」）。
-     *
-     * <p>malilib 只有 {@code ButtonBase} 有 {@code setEnabled}，滑块（{@code WidgetSlider}）
-     * 与文本框（{@code GuiTextFieldGeneric}）都没有「禁用」这个概念，
-     * 所以光靠 {@link #disableRowControls()} 只能挡住按钮 ——
-     * 数值项仍然可以被点开、拖动或输入。这里在行这一层把输入吞掉：
-     * 只放行左侧的折叠箭头（{@link XTweakIconButton}）与右侧的 ★ 收藏按钮，
-     * 其余（滑块 / 文本框 / 重置 / 开关 / 切换按钮）一律不响应。</p>
-     */
     @Override
     public boolean onMouseClicked(MouseButtonEvent click, boolean doubleClick)
     {
+        IConfigBase config = this.wrapper.getConfig();
+
+        if (ConfigUiLayout.isEditMode())
+        {
+            if (config != null)
+            {
+                if (click.button() == 1 && this.isLabelHit(click))
+                {
+                    if (this.listWidget != null && this.listWidget.getGuiParent() instanceof XTweakConfigGui gui)
+                    {
+                        gui.openContextMenu(config, (int) click.x(), (int) click.y());
+                    }
+                }
+                else if (click.button() == 0)
+                {
+                    ConfigUiLayout.beginDrag(config);
+                }
+            }
+
+            return true;
+        }
+
         if (this.controlsDisabled)
         {
-            // 收藏是「界面元数据」而不是功能控件：行被置灰时仍然允许点亮 / 取消 ★
             return this.clickFavoritesButton(click, doubleClick) || this.clickExpansionArrow(click, doubleClick);
+        }
+
+        // 展开箭头也在行内，必须优先处理：否则点箭头会被下面的"整行触发"特判吃掉，
+        // 直接执行 action（触发崩溃测试的箭头点了就崩溃就是这样来的）。
+        if (click.button() == 0 && this.clickExpansionArrow(click, doubleClick))
+        {
+            return true;
+        }
+
+        // 调试项：整行左键都能触发，避免按钮被列表的点击处理吃掉
+        if (this.wrapper.getConfig() instanceof ConfigActionButton actionButton
+                && "crashTest".equals(actionButton.getName())
+                && click.button() == 0)
+        {
+            actionButton.runAction();
+            return true;
         }
 
         return super.onMouseClicked(click, doubleClick);
     }
 
-    /** 只把点击转给 ★ 收藏按钮；没点中它时返回 false。 */
+    /** 右键落在本行控件最右侧之外的整段空白时，用于打开全局移动菜单。 */
+    public boolean isBlankRightOfControls(double mouseX, double mouseY)
+    {
+        if (mouseX < this.getX() || mouseX >= this.getX() + this.getWidth()
+                || mouseY < this.getY() || mouseY >= this.getY() + this.getHeight())
+        {
+            return false;
+        }
+
+        int right = this.getX();
+
+        for (WidgetBase widget : this.subWidgets)
+        {
+            right = Math.max(right, widget.getX() + widget.getWidth());
+        }
+
+        return mouseX > right + 2;
+    }
+
+    private boolean isLabelHit(MouseButtonEvent click)
+    {
+        return click.x() >= this.getX()
+                && click.x() < this.getX() + Math.max(80, this.getWidth() * 0.62)
+                && click.y() >= this.getY()
+                && click.y() < this.getY() + this.getHeight();
+    }
+
     private boolean clickFavoritesButton(MouseButtonEvent click, boolean doubleClick)
     {
         for (WidgetBase widget : this.subWidgets)
@@ -201,7 +258,6 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
         return false;
     }
 
-    /** 只把点击转给折叠箭头；没有箭头、或没点中它时返回 false。 */
     private boolean clickExpansionArrow(MouseButtonEvent click, boolean doubleClick)
     {
         for (WidgetBase widget : this.subWidgets)
@@ -239,13 +295,6 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
         return super.onCharTypedImpl(input);
     }
 
-    /**
-     * 故障功能「禁止使用」的第一层：把开关本身压回 false。
-     *
-     * <p>界面按钮还会被 {@link #disableRowControls()} 禁用，但配置文件里可能残留一个
-     * {@code true}（功能是在开启状态下才出错的），所以这里一并纠正，
-     * 免得用户看到「开着却不动」还以为是 bug。</p>
-     */
     private static void forceDisabledValue(IConfigBase config)
     {
         try
@@ -257,19 +306,9 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
         }
         catch (Throwable ignored)
         {
-            // 压值失败也不影响界面标黄
         }
     }
 
-    /**
-     * 禁用行时的第一层：禁用这一行的所有按钮
-     * （开关 / 热键 / 重置 / 设置…），只保留左侧的折叠箭头与右侧的 ★ 收藏按钮，
-     * 这样用户还能展开看到子设置的黄色状态与 tooltip 里的原因（或「当前档位用不到这一项」）。
-     *
-     * <p>第二层是 {@link #onMouseClicked} / {@link #onKeyTypedImpl} / {@link #onCharTypedImpl}
-     * 里的输入拦截 —— {@code ButtonBase} 之外的控件（滑块 / 文本框）没有
-     * {@code setEnabled}，只靠这里挡不住。</p>
-     */
     private void disableRowControls()
     {
         try
@@ -289,18 +328,265 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
         }
         catch (Throwable ignored)
         {
-            // 禁用失败只是「还能点」，不影响游戏
         }
     }
 
-    /**
-     * 画一行「纯分组」：标签 + 折叠箭头，没有开关。
-     */
+    private void addModeAndValueRow(int x, int y, int labelWidth, int configWidth,
+            IConfigBase mode, IConfigBase value)
+    {
+        this.addLabel(x, y + 7, labelWidth, 8, -1, mode.getConfigGuiDisplayName());
+
+        String comment = ink.xiuming.xtweak.requirements.FeatureRequirements.hoverInfo(this.host, mode);
+
+        if (comment != null && comment.isEmpty() == false)
+        {
+            this.addConfigComment(x, y + 5, labelWidth, 12, comment);
+        }
+
+        int controlsX = x + labelWidth + LABEL_GAP;
+        int gap = 6;
+        boolean valueDisabled = ink.xiuming.xtweak.options.ConfigAvailability.isDisabled(value);
+        // 预填充阈值只需要一个纯数字输入框：不要滑块/文本框切换按钮，
+        // 数值框直接占满到控件区右边缘，和高级快捷键行的右边缘对齐。
+        boolean plainValue = value == ink.xiuming.xtweak.config.XTweakConfigs.Features.SHULKER_PRE_SUPPLY_THRESHOLD;
+        int toggleWidth = valueDisabled || plainValue ? 0 : 22;
+        int modeWidth = this.modeWidthOf(mode, configWidth);
+        int valueWidth = Math.max(50, configWidth - modeWidth - gap - toggleWidth);
+        int valueX = controlsX + modeWidth + gap;
+        int toggleX = valueX + valueWidth + 2;
+        int resetX = controlsX + configWidth + 2;
+
+        fi.dy.masa.malilib.gui.button.ConfigButtonOptionList optionButton = null;
+
+        if (mode instanceof fi.dy.masa.malilib.config.IConfigOptionList optionList)
+        {
+            optionButton = new fi.dy.masa.malilib.gui.button.ConfigButtonOptionList(
+                    controlsX, y, modeWidth, ROW_HEIGHT, optionList);
+        }
+
+        ButtonGeneric reset = this.addModeValueReset(resetX, y, mode, value);
+
+        if (valueDisabled)
+        {
+            ink.xiuming.xtweak.options.ConfigAvailability.enforceLock(value);
+
+            if (optionButton != null)
+            {
+                this.addButton(optionButton,
+                        (btn, mouseButton) -> reset.setEnabled(isModified(mode) || isModified(value)));
+            }
+
+            String shown = value instanceof fi.dy.masa.malilib.config.IStringRepresentable representable
+                    ? representable.getStringValue()
+                    : value.getName();
+
+            if (value == ink.xiuming.xtweak.config.XTweakConfigs.Features.SHULKER_PRE_SUPPLY_THRESHOLD
+                    && mode == ink.xiuming.xtweak.config.XTweakConfigs.Features.SHULKER_PRE_SUPPLY_MODE)
+            {
+                shown = String.valueOf(ink.xiuming.xtweak.feature.PreSupplyDynamics.currentThreshold());
+            }
+
+            ButtonGeneric gray = new ButtonGeneric(valueX, y, valueWidth, ROW_HEIGHT, shown);
+            gray.setEnabled(false);
+            this.addButton(gray, (btn, mouseButton) ->
+            {
+            });
+
+            return;
+        }
+
+        fi.dy.masa.malilib.config.IConfigSlider slider =
+                value instanceof fi.dy.masa.malilib.config.IConfigSlider candidate ? candidate : null;
+        boolean useSlider = slider != null;
+
+        if (plainValue && value instanceof fi.dy.masa.malilib.config.IConfigValue configValue)
+        {
+            if (optionButton != null)
+            {
+                this.addButton(optionButton,
+                        (btn, mouseButton) -> reset.setEnabled(isModified(mode) || isModified(value)));
+            }
+
+            GuiTextFieldGeneric field = this.createTextField(valueX, y + 1, valueWidth, ROW_HEIGHT - 3);
+            field.setMaxLength(this.maxTextfieldTextLength);
+            field.setValue(configValue.getStringValue());
+
+            this.addTextField(field,
+                    new fi.dy.masa.malilib.config.gui.ConfigOptionChangeListenerTextField(
+                            configValue, field, reset));
+        }
+        else if (useSlider)
+        {
+            if (optionButton != null)
+            {
+                this.addButton(optionButton,
+                        (btn, mouseButton) -> reset.setEnabled(isModified(mode) || isModified(value)));
+            }
+
+            fi.dy.masa.malilib.gui.interfaces.ISliderCallback callback = sliderCallbackOf(value, reset);
+
+            if (callback != null)
+            {
+                this.addWidget(new fi.dy.masa.malilib.gui.widgets.WidgetSlider(
+                        valueX, y, valueWidth, ROW_HEIGHT, callback));
+            }
+        }
+        else if (value instanceof fi.dy.masa.malilib.config.IConfigValue configValue)
+        {
+            if (optionButton != null)
+            {
+                this.addButton(optionButton,
+                        (btn, mouseButton) -> reset.setEnabled(isModified(mode) || isModified(value)));
+            }
+
+            GuiTextFieldGeneric field = this.createTextField(valueX, y + 1,
+                    Math.max(20, valueWidth - 4), ROW_HEIGHT - 3);
+            field.setMaxLength(this.maxTextfieldTextLength);
+            field.setValue(configValue.getStringValue());
+
+            this.addTextField(field,
+                    new fi.dy.masa.malilib.config.gui.ConfigOptionChangeListenerTextField(
+                            configValue, field, reset));
+        }
+
+        if (slider != null && plainValue == false)
+        {
+            fi.dy.masa.malilib.gui.interfaces.IGuiIcon icon = useSlider
+                    ? fi.dy.masa.malilib.gui.MaLiLibIcons.BTN_TXTFIELD
+                    : fi.dy.masa.malilib.gui.MaLiLibIcons.BTN_SLIDER;
+            ButtonGeneric toggle = new ButtonGeneric(toggleX, y + 2, icon);
+
+            this.addButton(toggle, (btn, mouseButton) ->
+            {
+                slider.toggleUseSlider();
+
+                if (this.parent != null)
+                {
+                    this.parent.refreshEntries();
+                }
+            });
+        }
+    }
+
+    private ButtonGeneric addModeValueReset(int resetX, int y, IConfigBase mode, IConfigBase value)
+    {
+        ModeValueResetButton reset = new ModeValueResetButton(resetX, y, mode, value);
+        reset.setEnabled(false);
+
+        this.addButton(reset, (btn, mouseButton) ->
+        {
+            resetToDefault(mode);
+            resetToDefault(value);
+            reset.setEnabled(false);
+
+            if (this.parent != null)
+            {
+                this.parent.refreshEntries();
+            }
+        });
+
+        return reset;
+    }
+
+    private static final class ModeValueResetButton extends ButtonGeneric
+    {
+        private final IConfigBase mode;
+        private final IConfigBase value;
+
+        ModeValueResetButton(int x, int y, IConfigBase mode, IConfigBase value)
+        {
+            super(x, y, -1, ROW_HEIGHT, StringUtils.translate("malilib.gui.button.reset.caps"));
+
+            this.mode = mode;
+            this.value = value;
+        }
+
+        @Override
+        public void setEnabled(boolean enabled)
+        {
+            super.setEnabled(enabled || isModified(this.mode) || isModified(this.value));
+        }
+    }
+
+    private static boolean isModified(IConfigBase config)
+    {
+        return config instanceof fi.dy.masa.malilib.config.IConfigResettable resettable
+                && resettable.isModified();
+    }
+
+    private static void resetToDefault(IConfigBase config)
+    {
+        if (config instanceof fi.dy.masa.malilib.config.IConfigResettable resettable)
+        {
+            resettable.resetToDefault();
+        }
+    }
+
+    private int modeWidthOf(IConfigBase mode, int configWidth)
+    {
+        int text = 0;
+
+        if (mode instanceof fi.dy.masa.malilib.config.IConfigOptionList optionList)
+        {
+            try
+            {
+                text = this.getStringWidth(optionList.getOptionListValue().getDisplayName());
+            }
+            catch (Throwable ignored)
+            {
+            }
+        }
+
+        int wanted = Math.max(56, text + 24);
+
+        return Math.min(wanted, Math.max(56, configWidth / 2));
+    }
+
+    private static fi.dy.masa.malilib.gui.interfaces.ISliderCallback sliderCallbackOf(IConfigBase value,
+            ButtonBase reset)
+    {
+        return switch (value)
+        {
+            case fi.dy.masa.malilib.config.IConfigDouble config ->
+                    new fi.dy.masa.malilib.config.gui.SliderCallbackDouble(config, reset);
+            case fi.dy.masa.malilib.config.IConfigFloat config ->
+                    new fi.dy.masa.malilib.config.gui.SliderCallbackFloat(config, reset);
+            case fi.dy.masa.malilib.config.IConfigInteger config ->
+                    new fi.dy.masa.malilib.config.gui.SliderCallbackInteger(config, reset);
+            default -> null;
+        };
+    }
+
+    private void addCurveRow(int x, int y, int labelWidth, int configWidth, ConfigCurve curve)
+    {
+        this.addLabel(x, y + 7, labelWidth + RESERVE, 8, -1, curve.getConfigGuiDisplayName());
+
+        String comment = ink.xiuming.xtweak.requirements.FeatureRequirements.hoverInfo(this.host, curve);
+
+        if (comment != null && comment.isEmpty() == false)
+        {
+            this.addConfigComment(x, y + 5, labelWidth, 12, comment);
+        }
+
+        this.addExpansionButton(x, y, labelWidth, curve);
+
+        if (curve.isExpanded())
+        {
+            int graphX = x + 16;
+            int graphY = y + 22;
+            int graphWidth = Math.min(260, Math.max(40, this.width - 16));
+            int graphHeight = Math.max(30, this.height - 22);
+
+            this.addWidget(new CurveInlineWidget(graphX, graphY, graphWidth, graphHeight, curve));
+        }
+    }
+
     private void addGroupRow(int x, int y, int labelWidth, ConfigGroup group)
     {
+
         this.addLabel(x, y + 7, labelWidth + RESERVE, 8, -1, group.getConfigGuiDisplayName());
 
-        String comment = group.getComment();
+        String comment = ink.xiuming.xtweak.requirements.FeatureRequirements.hoverInfo(this.host, group);
 
         if (comment != null && comment.isEmpty() == false)
         {
@@ -310,35 +596,116 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
         this.addExpansionButton(x, y, labelWidth, group);
     }
 
-    /**
-     * 画一行「按钮 + 可折叠子设置」。
-     *
-     * <p>布局刻意与 malilib 原生行保持一致：</p>
-     * <ul>
-     *   <li>标签：{@code x, y+7}、宽 {@code labelWidth + 折叠按钮预留}、高 8；</li>
-     *   <li>说明：{@code x, y+5}，交给 {@code addConfigComment} 变成悬停提示；</li>
-     *   <li>动作按钮：从 {@code x + labelWidth + 预留} 开始，高 20，右侧与其它行的重置按钮对齐；</li>
-     *   <li>折叠箭头：复用 {@link #addExpansionButton}（与普通分组行同一套外观与行为）。</li>
-     * </ul>
-     *
-     * <p>这样即使这一行是自定义类型，它的左标签、右按钮也仍在同一条基线上，不会和上下行错位。</p>
-     */
+    /** 每帧重算颜色的标签：用于调试项的炫彩标题。 */
+    private static final class RainbowLabel extends fi.dy.masa.malilib.gui.widgets.WidgetLabel
+    {
+        RainbowLabel(int x, int y, int width, int height, String text)
+        {
+            super(x, y, width, height, -1, text);
+        }
+
+        @Override
+        protected void drawText(fi.dy.masa.malilib.render.GuiContext context)
+        {
+            final float baseHue = (System.currentTimeMillis() % 4000L) / 4000.0F;
+            final net.minecraft.client.gui.Font font = context.fontRenderer();
+            int index = 0;
+
+            for (int i = 0; i < this.labels.size(); i++)
+            {
+                final String line = this.labels.get(i);
+                int cursorX = this.getX();
+
+                if (this.centered)
+                {
+                    cursorX = this.getX() + (this.getWidth() - font.width(line)) / 2;
+                }
+
+                final int lineY = this.getY() + i * 9;
+
+                for (int j = 0; j < line.length(); )
+                {
+                    final int codePoint = line.codePointAt(j);
+                    final String glyph = new String(Character.toChars(codePoint));
+                    // 每个字错开一点色相，形成横向渐变；色相本身随时间流动
+                    final float hue = (baseHue + index * 0.035F) % 1.0F;
+                    final int color = 0xFF000000
+                            | net.minecraft.util.Mth.hsvToRgb(hue, 0.85F, 1.0F);
+
+                    context.drawString(font, glyph, cursorX, lineY, color, false);
+                    cursorX += font.width(glyph);
+                    ++index;
+                    j += Character.charCount(codePoint);
+                }
+            }
+        }
+    }
+
+    /** 需要炫彩标题的调试项：崩溃测试与污染，以及它们展开后的子项。 */
+    private static boolean isRainbowRow(IConfigBase config)
+    {
+        if (config == null)
+        {
+            return false;
+        }
+
+        String name = config.getName();
+
+        return name.startsWith("crashTest")
+                || name.startsWith("glitchEasterEgg");
+    }
+
+    /** 把父类刚加的行标题换成炫彩标签；位置/宽度沿用原标签，找不到就按行坐标叠加。 */
+    private void replaceLabelWithRainbow(int x, int y, int width, String text)
+    {
+        int labelX = x;
+        int labelY = y + 7;
+        int labelWidth = width;
+
+        for (int i = this.subWidgets.size() - 1; i >= 0; --i)
+        {
+            WidgetBase widget = this.subWidgets.get(i);
+
+            if (widget.getClass() == fi.dy.masa.malilib.gui.widgets.WidgetLabel.class
+                    && widget.getX() == x
+                    && widget.getY() >= y && widget.getY() <= y + 12)
+            {
+                labelX = widget.getX();
+                labelY = widget.getY();
+                labelWidth = widget.getWidth();
+                this.subWidgets.remove(i);
+                break;
+            }
+        }
+
+        this.addWidget(new RainbowLabel(labelX, labelY, labelWidth, 8, text));
+    }
+
     private void addActionRow(int x, int y, int labelWidth, int configWidth, ConfigActionButton button)
     {
         boolean reserve = isCollapsible(button);
         int space = reserve ? RESERVE : 0;
 
-        this.addLabel(x, y + 7, labelWidth + space, 8, -1, button.getConfigGuiDisplayName());
+        if (isRainbowRow(button))
+        {
+            this.addWidget(new RainbowLabel(x, y + 7, labelWidth + space, 8, button.getConfigGuiDisplayName()));
+        }
+        else
+        {
+            this.addLabel(x, y + 7, labelWidth + space, 8, -1, button.getConfigGuiDisplayName());
+        }
 
-        String comment = button.getComment();
+        String comment = ink.xiuming.xtweak.requirements.FeatureRequirements.hoverInfo(this.host, button);
 
         if (comment != null && comment.isEmpty() == false)
         {
             this.addConfigComment(x, y + 5, labelWidth, 12, comment);
         }
 
+        int resetWidth = this.getStringWidth(StringUtils.translate("malilib.gui.button.reset.caps"));
         int buttonX = x + labelWidth + space + LABEL_GAP;
-        int buttonWidth = Math.max(40, configWidth - space - LABEL_GAP);
+        int resetButtonWidth = resetWidth + 10;
+        int buttonWidth = Math.max(40, configWidth + 2 + resetButtonWidth - space);
         ButtonGeneric actionButton = new ButtonGeneric(buttonX, y + 1, buttonWidth, Math.min(ROW_HEIGHT, 20),
                 StringUtils.translate(button.getButtonLabelKey()));
 
@@ -346,9 +713,6 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
         {
             button.runAction();
 
-            // 按钮动作通常是在改别的配置项的值（例如「设为玩家位置」写 X/Y/Z），
-            // 当前这一行是构建时的快照，不重建列表就看不到新值。
-            // 用与共享白名单「值变化」同一套重建路径；展开状态存在配置对象上，重建不会丢。
             if (this.parent != null)
             {
                 this.parent.refreshEntries();
@@ -360,16 +724,22 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
             this.addExpansionButton(x, y, labelWidth, button);
         }
 
+        // 动作按钮行不经过父类 addConfigOption，收藏夹的 ★ 按钮要自己补上，位置与普通行一致。
+        if (ink.xiuming.xtweak.options.ConfigFavorites.isEnabled()
+                && Minecraft.getInstance().screen instanceof GuiConfigsBase gui
+                && gui instanceof ink.xiuming.xtweak.gui.IFavoritesScreen favoritesScreen
+                && favoritesScreen.xtweak$isChildConfig(button.getName()) == false)
+        {
+            int favoriteX = x + labelWidth + configWidth + 25 + resetWidth;
+            this.addWidget(new XTweakFavoritesButton(favoriteX, y + 3, gui.getModId(), button));
+        }
+
         if (this.controlsDisabled)
         {
             this.disableRowControls();
         }
     }
 
-    /**
-     * 把「开关+热键」行最左边的开关按钮向左延长 {@link #RESERVE}（20px 按钮 + 2px 间距）：
-     * 左边缘对齐折叠箭头的左边缘，右边缘保持不变；热键/重置按钮仍在与折叠行相同的位置。
-     */
     private void extendLeftmostBooleanButton()
     {
         for (WidgetBase widget : this.subWidgets)
@@ -386,7 +756,8 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
 
     private static boolean isCollapsible(IConfigBase config)
     {
-        return config instanceof IConfigWithSettings group && group.getSubSettings().isEmpty() == false;
+        return config instanceof ConfigCurve
+                || (config instanceof IConfigWithSettings group && group.getSubSettings().isEmpty() == false);
     }
 
     private void addExpansionButton(int x, int y, int labelWidth, IConfigWithSettings group)
@@ -396,24 +767,105 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
         String hover = StringUtils.translate(expanded ? "xtweak.gui.button.collapse" : "xtweak.gui.button.expand");
 
         int buttonX = x + labelWidth + LABEL_GAP;
-        // malilib 在 addConfigOption 内部先做了 y += 1，配置控件占 [y+1, y+21]；
-        // 常见实现注入在 TAIL，拿到的 y 同样是 +1 后的值，所以按钮顶端对应到 y + 1。
         int buttonY = y + 1;
 
-        // 6 参构造函数：保留 malilib 默认按钮背景；
-        // 用 XTweakIconButton 覆盖掉“悬停时那圈白框”（widget/button_highlighted）
         ButtonGeneric button = new XTweakIconButton(buttonX, buttonY, BUTTON_SIZE, Math.min(ROW_HEIGHT, BUTTON_SIZE), icon, hover);
         button.setIconAlignment(LeftRight.CENTER);
 
         this.addButton(button, (btn, mouseButton) ->
         {
+            // 展开：立刻改布局，新行由"揭示"长出来。
+            // 折叠：先播折叠动画（子项还在列表里，从下往上被裁掉、下方行同步上移），结束后再真正收起。
+            if (group.isExpanded() && this.listWidget != null && this.listWidget.beginCollapse(group))
+            {
+                return;
+            }
+
             group.toggleExpanded();
 
-            // 收起/展开会改变列表内容，需要重建列表控件
+            // 可见行集合变了：允许这次刷新补行位移动画
+            SmoothMotion.markStructureChange(SmoothMotion.CHANGE_EXPAND);
+
             if (this.parent != null)
             {
                 this.parent.refreshEntries();
             }
         });
+    }
+
+    @Override
+    public void render(GuiContext context, int mouseX, int mouseY, boolean selected)
+    {
+        if (ConfigUiLayout.isDragging() && ConfigUiLayout.dragging() == this.wrapper.getConfig())
+        {
+            return;
+        }
+
+        final IConfigBase config = this.wrapper == null ? null : this.wrapper.getConfig();
+        final String name = config == null ? null : config.getName();
+
+        int clipHeight = -1;
+        double offsetX = 0.0D;
+        double offsetY = 0.0D;
+
+        // 动画查询整体兜底：动画状态出任何问题都退回"正常绘制"，绝不让界面因为动画崩掉。
+        try
+        {
+            if (name != null && SmoothMotion.enabled())
+            {
+                // -1 = 不裁剪；0 = 还没轮到出场（整行不画）；>0 = 只露出这么多像素（逐渐长出来）
+                clipHeight = SmoothMotion.rowClip(name);
+
+                if (clipHeight != 0)
+                {
+                    offsetX = SmoothMotion.rowOffsetX(name);
+                    offsetY = SmoothMotion.rowOffsetY(name, this.getY());
+                }
+            }
+        }
+        catch (Throwable ignored)
+        {
+            clipHeight = -1;
+            offsetX = 0.0D;
+            offsetY = 0.0D;
+        }
+
+        if (clipHeight == 0)
+        {
+            return;
+        }
+
+        if (clipHeight > 0)
+        {
+            // 裁剪到"行顶往下 clipHeight 像素"：内容随着扫掠线一点点露出来，不会先整块出现再平移
+            context.enableScissor(this.getX(), this.getY(),
+                    this.getX() + this.getWidth(), this.getY() + clipHeight);
+        }
+
+        // 裁剪必须配对关掉：一旦 super.render 抛异常而没有 disableScissor，
+        // 后面所有绘制都会被裁到这一行里，界面看起来就是"卡死"。
+        try
+        {
+            if (offsetX == 0.0D && offsetY == 0.0D)
+            {
+                super.render(context, mouseX, mouseY, selected);
+            }
+            else
+            {
+                // 位移只改渲染位置，布局与命中判定仍是新位置。
+                final org.joml.Matrix3x2fStack pose = context.pose();
+                pose.pushMatrix();
+                pose.translate((float) offsetX, (float) offsetY);
+                super.render(context, mouseX, mouseY, selected);
+                pose.popMatrix();
+            }
+        }
+        finally
+        {
+            if (clipHeight > 0)
+            {
+                context.disableScissor();
+            }
+        }
     }
 }

@@ -4,7 +4,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
-/** 范围填充的两个角点选区（不写配置，换维度/重连时由功能清空）。 */
 public final class AreaFillSelection
 {
     private BlockPos point1;
@@ -28,7 +27,6 @@ public final class AreaFillSelection
 
         if (this.point2 != null)
         {
-            // 第三按：重新从第一点开始；维度变化时也重开。
             this.point1 = pos.immutable();
             this.point2 = null;
             this.dimension = dim;
@@ -71,7 +69,6 @@ public final class AreaFillSelection
                 Math.max(this.point1.getZ(), this.point2.getZ()));
     }
 
-    /** 体积（格数）；两点未设齐返回 0。 */
     public long volume()
     {
         if (this.hasTwoPoints() == false)

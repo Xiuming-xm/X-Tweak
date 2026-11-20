@@ -1,0 +1,10 @@
+{
+  "id": "xtweak_particle_network",
+  "name": "粒子网络背景",
+  "version": "${version}",
+  "description": "在 Malilib 配置界面绘制粒子连线 / 粒子网络背景：粒子缓慢漂移、按距离淡入淡出连线，鼠标靠近时局部点亮。",
+  "authors": ["X-Tweak"],
+  "apiVersion": 4,
+  "main": "ink.xiuming.xtweak.feature.particlenetwork.ParticleNetworkPlugin",
+  "minXtweakVersion": "1.0.6-beta.1"
+}

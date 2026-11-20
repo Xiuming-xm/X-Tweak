@@ -17,7 +17,7 @@ remapJar {
 }
 
 loom {
-    accessWidenerPath = project(":common").loom.accessWidenerPath
+    accessWidenerPath = file("src/main/resources/iteminstancing.accesswidener")
 }
 
 dependencies {
@@ -30,27 +30,36 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
     modImplementation "maven.modrinth:malilib:${malilib_version}"
-    // ModMenu 17.0.x 是 1.21.11 对应的分支（13.x 属于 1.21.4 时代，
-    // 那版 ModListEntry 还没有 mouseClicked(MouseButtonEvent, boolean) 覆写，
-    // 会导致 @Inject 找不到目标方法）。
     modImplementation "com.terraformersmc:modmenu:17.0.1"
+    compileOnly "io.github.llamalad7:mixinextras-fabric:0.4.3"
+
 }
+
+def agentJarTask = project(":agent").tasks.named("jar")
 
 processResources {
     inputs.property "version", mod_version
 
-    filesMatching("fabric.mod.json") {
+    filesMatching(["fabric.mod.json", "xtweak-plugin.json"]) {
         expand "version": mod_version
+    }
+
+    // 运行期注入器（javaagent）打进主 jar 资源，运行时释放到 config/xtweak/agent/ 再 attach。
+    dependsOn agentJarTask
+    from(agentJarTask.flatMap { it.archiveFile }) {
+        into "xtweak/agent"
+        rename { "xtweak-agent.jar" }
     }
 }
 
-// ============================================================
-//  构建完成后自动部署到整合包的 mods 目录
-//  目录在 gradle.properties 的 deploy_mods_dir 里配置（留空则跳过）。
-//  目标文件固定为 "[1.21.11][Malilib] X-Tweak.jar"，每次构建直接覆盖。
-// ============================================================
 def deployModsDir = providers.gradleProperty("deploy_mods_dir").getOrElse("").trim()
-def deployFileName = "[1.21.11][Malilib] X-Tweak.jar"
+def deployFileName = "[1.21.11][Malilib] X-Tweak-${mod_version}.jar"
+def pluginProject = project(":plugins:seedmap")
+def pluginDeployFileName = "[1.21.11][Malilib] X-Tweak-SeedMap-${mod_version}.jar"
+def pluginJarFile = new File(pluginProject.buildDir, "libs/xtweak-seedmap-${mod_version}.jar")
+def particleProject = project(":plugins:particlenetwork")
+def particleDeployFileName = "[1.21.11][Malilib] X-Tweak-ParticleNetwork-${mod_version}.jar"
+def particleJarFile = new File(particleProject.buildDir, "libs/xtweak-particlenetwork-${mod_version}.jar")
 def remapJarTask = tasks.named("remapJar")
 def remapJarFile = remapJarTask.flatMap { it.archiveFile }
 
@@ -59,6 +68,8 @@ tasks.register("deployToMods") {
     description = "把构建好的 Fabric jar 复制（覆盖）到整合包 mods 目录"
 
     dependsOn remapJarTask
+    dependsOn ":plugins:seedmap:remapJar"
+    dependsOn ":plugins:particlenetwork:remapJar"
 
     onlyIf {
         if (deployModsDir.isEmpty()) {
@@ -77,9 +88,37 @@ tasks.register("deployToMods") {
         def source = remapJarFile.get().asFile
         def target = new File(targetDir, deployFileName)
 
-        // 清掉本模组此前的其它命名，避免游戏里同时加载两份
+        def jarVersion = null
+
+        try {
+            def zip = new java.util.zip.ZipFile(source)
+            try {
+                def entry = zip.getEntry("fabric.mod.json")
+
+                if (entry != null) {
+                    def text = zip.getInputStream(entry).getText("UTF-8")
+                    def matcher = text =~ /"version"\s*:\s*"([^"]+)"/
+
+                    if (matcher.find()) {
+                        jarVersion = matcher.group(1)
+                    }
+                }
+            } finally {
+                zip.close()
+            }
+        } catch (Exception ignored) {
+        }
+
+        if (jarVersion == null) {
+            logger.lifecycle("[部署] 版本: 读不到 jar 内的 fabric.mod.json，跳过对账")
+        } else if (jarVersion != mod_version) {
+            logger.lifecycle("[部署] ⚠ jar 内版本 ${jarVersion} ≠ mod_version ${mod_version}（这个 jar 被手工改过？）")
+        } else {
+            logger.lifecycle("[部署] 版本: ${jarVersion}")
+        }
+
         targetDir.listFiles()?.each { f ->
-            if (f.isFile() && f.name != deployFileName &&
+            if (f.isFile() && f.name != deployFileName && f.name != pluginDeployFileName &&
                     (f.name.toLowerCase().startsWith("xtweak") ||
                      (f.name.contains("X-Tweak") && f.name.endsWith(".jar")))) {
                 if (f.delete()) {
@@ -88,15 +127,9 @@ tasks.register("deployToMods") {
             }
         }
 
-        // Minecraft 运行中会占着 mods 里的 jar。Windows 的坑在于：
-        //   - “删除/改名”需要占用方允许 FILE_SHARE_DELETE，游戏里通常不给；
-        //   - 但“原地写入（不删文件，直接截断重写）”往往是可以的。
-        // 而 java.nio 的 Files.copy(REPLACE_EXISTING) 内部是先 delete 再复制，
-        // 所以它在游戏运行时必然失败。这里按“最可能成功且最安全”的顺序逐个尝试。
         def tmp = new File(targetDir, deployFileName + ".tmp")
         def backup = new File(targetDir, deployFileName + ".bak")
 
-        // 先备份现有的 jar，万一原地覆盖写到一半失败还能还原
         if (target.exists()) {
             try {
                 java.nio.file.Files.copy(target.toPath(), backup.toPath(),
@@ -107,7 +140,6 @@ tasks.register("deployToMods") {
 
         def strategies = [
                 ["原地覆盖写入", {
-                    // File.setBytes -> Files.write(CREATE, TRUNCATE_EXISTING)：不删文件
                     target.bytes = source.bytes
                 }],
                 ["临时文件 + 原子替换", {
@@ -143,7 +175,6 @@ tasks.register("deployToMods") {
         }
 
         if (used == null) {
-            // 全部失败：尝试用备份还原，避免留下半截文件
             if (backup.exists()) {
                 try {
                     java.nio.file.Files.copy(backup.toPath(), target.toPath(),
@@ -162,25 +193,87 @@ tasks.register("deployToMods") {
             backup.delete()
         }
 
-        // 替换后把时间戳改成当前时间，方便在整合包里一眼看出“这是刚部署的”
         target.setLastModified(System.currentTimeMillis())
+
+        try
+        {
+            def pluginSource = pluginJarFile
+            // 插件以热加载形式部署到实例的 config/xtweak/plugins/，不再放进 mods/；
+            // 这样同一个 jar 不会同时被 Fabric Loader 和插件内核加载两次。
+            def pluginTargetDir = new File(targetDir.parentFile, "config/xtweak/plugins")
+            def pluginTarget = new File(pluginTargetDir, pluginDeployFileName)
+
+            if (pluginSource.isFile())
+            {
+                pluginTargetDir.mkdirs()
+                // 清掉旧版本的插件 jar：插件内核按目录扫描，同一 id 的旧 jar 会让新 jar 被忽略。
+                pluginTargetDir.listFiles()?.each { f ->
+                    if (f.isFile() && f.name.endsWith(".jar") &&
+                            f.name.contains("X-Tweak") &&
+                            f.name != pluginDeployFileName && f.name != particleDeployFileName)
+                    {
+                        if (f.delete())
+                        {
+                            logger.lifecycle("[部署] 删除旧插件 jar: ${f.name}")
+                        }
+                    }
+                }
+                java.nio.file.Files.copy(pluginSource.toPath(), pluginTarget.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                pluginTarget.setLastModified(System.currentTimeMillis())
+                logger.lifecycle("[部署] 插件已部署到插件目录: ${pluginDeployFileName} (${String.format('%.1f', pluginTarget.length() / 1024.0)} KB)")
+            }
+
+            def legacyPluginJar = new File(targetDir, pluginDeployFileName)
+
+            if (legacyPluginJar.isFile() && legacyPluginJar.delete())
+            {
+                logger.lifecycle("[部署] 已从 mods/ 移除旧的插件 jar（避免重复加载）: ${pluginDeployFileName}")
+            }
+
+            // 粒子网络背景插件（纯热加载，无 mixin）
+            if (particleJarFile.isFile())
+            {
+                def particleTarget = new File(pluginTargetDir, particleDeployFileName)
+                pluginTargetDir.mkdirs()
+                java.nio.file.Files.copy(particleJarFile.toPath(), particleTarget.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                particleTarget.setLastModified(System.currentTimeMillis())
+                logger.lifecycle("[部署] 插件已部署到插件目录: ${particleDeployFileName} (${String.format('%.1f', particleTarget.length() / 1024.0)} KB)")
+            }
+        }
+        catch (Exception pluginFailure)
+        {
+            logger.lifecycle("[部署] 插件部署失败: ${pluginFailure.message}")
+        }
 
         logger.lifecycle("[部署] 已部署（方式: ${used}）: ${target}")
         logger.lifecycle("[部署] 大小: ${String.format('%.1f', target.length() / 1024.0)} KB")
 
-        // ⚠ 重要：本工程为了「游戏运行中也能更新」采用**原地覆盖**写入。
-        // 代价是——正在运行的客户端缓存的 zip 条目偏移会失效，之后任何
-        // 「本次会话尚未加载过的类」在被首次使用时都会抛：
-        //   java.lang.RuntimeException: Failed to load class file for '...'
-        // 本工程已经踩过一次：表现为攀爬时崩在 ClimbableNoSlowdown 的懒加载上
-        // （只有真的爬上去、第一次执行到那个 mixin 才会去读那个类，所以看起来像攀爬的锅）。
-        // 结论：部署完请重启游戏再进世界。
-        logger.lifecycle("[部署] ⚠ 注意：jar 是**原地覆盖**的；若游戏此刻正在运行，请重启后再进入世界，")
-        logger.lifecycle("[部署]    否则本次会话中尚未加载的类可能读取失败（Failed to load class file）")
+        def gameRunning = false
+
+        try {
+            def marker = targetDir.parentFile.name.toLowerCase(java.util.Locale.ROOT)
+
+            gameRunning = ProcessHandle.allProcesses().anyMatch { p ->
+                p.info().commandLine().map { line -> line.toLowerCase(java.util.Locale.ROOT).contains(marker) }
+                        .orElse(false)
+            }
+        } catch (Exception ignored) {
+        }
+
+        if (gameRunning) {
+            logger.lifecycle("")
+            logger.lifecycle("[部署] ⚠⚠ 检测到【游戏正在运行】，jar 已被原地覆盖。")
+            logger.lifecycle("[部署] ⚠⚠ 必须【重启游戏】再进世界：本次会话中尚未加载过的类会抛")
+            logger.lifecycle("[部署] ⚠⚠   ZipException: invalid LOC header（症状是某个按钮点了没反应）")
+            logger.lifecycle("")
+        } else {
+            logger.lifecycle("[部署] 游戏未在运行，可直接启动")
+        }
     }
 }
 
-// 让 `gradlew build` 之后自动部署
 tasks.named("build") {
     finalizedBy tasks.named("deployToMods")
 }

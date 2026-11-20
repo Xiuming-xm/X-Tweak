@@ -20,47 +20,18 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * <b>「容器填充」</b>（配置 id {@code containerFill}）。
- *
- * <h2>做什么</h2>
- * <ul>
- *   <li>复制模式：对准星指向的白名单容器做一次静默开箱，把内容存成快照（物品组件/NBT 全保留，
- *       合成器还会记录每格锁定状态）；</li>
- *   <li>粘贴模式：对目标同类容器静默开箱，先做容量/材料模拟，再按「逐格修复」执行点击；</li>
- *   <li>单类 / AB 片两种填充类型：AB 片保存 A、B 两份快照，粘贴按 A→B→A→B 轮换。</li>
- * </ul>
- *
- * <h2>为什么「静默开箱」</h2>
- * <p>容器内容只有服务端开菜单后才会下发；为了不在玩家面前弹出 GUI（也为了满足「粘贴过程中禁止
- * 打开 UI」），本功能拦掉 {@code MenuScreens.create}，自己维护客户端菜单镜像，见
- * {@link ContainerFillSession}。</p>
- *
- * <h2>安全规则</h2>
- * <ul>
- *   <li>粘贴前先模拟：目标容器现有物品必须能全部搬回玩家背包、快照材料必须够，否则一个点击都不发；</li>
- *   <li>粘贴过程中如果玩家打开任何界面 → 立即中止，并把目标方块橙色高亮到下一次粘贴；</li>
- *   <li>材料不足 / 类型不匹配 / 漏斗不安全等失败同样保留橙色高亮；</li>
- *   <li>重连（连接对象变化）清空快照并切回复制模式；切维度 / 死亡不清空。</li>
- * </ul>
- */
 public final class ContainerFill
 {
-    /** 功能标识 —— 必须等于总开关配置名。 */
     public static final String FEATURE_ID = "containerFill";
 
     private static final String LOG_TAG = "容器填充";
 
-    /** 每个游戏刻最多发几次点击（服务端 revision 敏感，过多会触发全量重发）。 */
     private static final int MAX_CLICKS_PER_TICK = 4;
 
-    /** 点击队列发完后等几个 tick 再做最终校验。 */
     private static final int VERIFY_WAIT_TICKS = 3;
 
-    /** 等静默菜单期间动作栏提示间隔。 */
     private static final int BUSY_MESSAGE_INTERVAL = 20;
 
-    /** 复制模式 / 粘贴模式。 */
     public enum Mode
     {
         COPY,
@@ -83,9 +54,7 @@ public final class ContainerFill
     private static ContainerFillSnapshot singleSnapshot;
     private static ContainerFillSnapshot snapshotA;
     private static ContainerFillSnapshot snapshotB;
-    /** AB 复制时下一次覆盖哪一份（0=A，1=B）。 */
     private static int abCopyTarget;
-    /** AB 粘贴时下一次用哪一份（0=A，1=B）。 */
     private static int abPasteIndex;
 
     private static BlockPos targetPos;
@@ -95,7 +64,6 @@ public final class ContainerFill
     private static boolean pasteOperation;
     private static boolean pseudoSingle;
     private static ContainerFillSnapshot probeSnapshot;
-    /** 当前粘贴的是哪一片（"A"/"B"/空 = 单类）。 */
     private static String pastingSliceLabel = "";
 
     private static List<ContainerFillPlanner.ClickOp> pendingClicks = List.of();
@@ -113,11 +81,7 @@ public final class ContainerFill
     {
     }
 
-    // ==================================================================
-    // 初始化
-    // ==================================================================
 
-    /** 挂热键回调（由 {@code XTweakConfigs.Features} 静态初始化调用）。 */
     public static void installHotkeyCallbacks()
     {
         ContainerFillConfig.MODE_TOGGLE_HOTKEY.getKeybind().setCallback(
@@ -130,7 +94,6 @@ public final class ContainerFill
                 (action, key) -> clearSnapshotsFromHotkey());
     }
 
-    /** 注册客户端 tick 回调。 */
     public static void registerTickHandler()
     {
         try
@@ -143,9 +106,6 @@ public final class ContainerFill
         }
     }
 
-    // ==================================================================
-    // 热键
-    // ==================================================================
 
     private static boolean toggleMode()
     {
@@ -167,13 +127,11 @@ public final class ContainerFill
         return true;
     }
 
-    /** 热键入口：读当前准星目标。 */
     private static boolean tryAction()
     {
         return tryAction(Minecraft.getInstance().hitResult);
     }
 
-    /** 潜行右击容器入口：由交互守卫直接调用，使用它拿到的 hitResult。 */
     public static void handleSneakInteraction(LocalPlayer player, BlockHitResult hitResult)
     {
         if (player != null && ContainerFillConfig.ONLY_WHEN_SNEAKING.getBooleanValue()
@@ -216,7 +174,6 @@ public final class ContainerFill
 
         if (sneakOnly && sneaking == false)
         {
-            // 「仅潜行」开启时，普通状态右击/热键都不打扰玩家；只保留正常容器交互。
             return false;
         }
 
@@ -274,9 +231,6 @@ public final class ContainerFill
         return true;
     }
 
-    // ==================================================================
-    // 复制
-    // ==================================================================
 
     private static boolean startCopy(BlockPos pos, BlockState state)
     {
@@ -290,9 +244,6 @@ public final class ContainerFill
         return true;
     }
 
-    // ==================================================================
-    // 粘贴
-    // ==================================================================
 
     private static boolean startPaste(BlockPos pos, BlockState state)
     {
@@ -313,7 +264,6 @@ public final class ContainerFill
         pastingSliceLabel = currentPasteSliceLabel();
         openRetries = 0;
 
-        // 新一次粘贴开始：上一次的橙色失败高亮先清掉。
         ContainerFillHighlight.clearFailed();
 
         if (snapshot.blockId().equals(targetBlockId) == false)
@@ -393,11 +343,7 @@ public final class ContainerFill
         return null;
     }
 
-    // ==================================================================
-    // tick 驱动
-    // ==================================================================
 
-    /** 客户端 tick 回调。 */
     public static void onClientTick(Minecraft minecraft)
     {
         if (minecraft == null)
@@ -405,7 +351,6 @@ public final class ContainerFill
             return;
         }
 
-        // 连接对象变化 = 重连 / 换存档：快照清空、模式复位（切维度不会换连接对象）。
         ClientPacketListener connection = minecraft.getConnection();
 
         if (connection == null)
@@ -443,7 +388,6 @@ public final class ContainerFill
             return;
         }
 
-        // 操作过程中玩家自己打开了任何界面 → 失败。
         if (minecraft.screen != null)
         {
             fail("操作过程中打开了界面，已中止", pasteOperation);
@@ -473,13 +417,6 @@ public final class ContainerFill
             return;
         }
 
-        // TARGET_RESUME 是「刚关掉下游探测、等 1 tick 再开目标」的过渡态，此刻 session 本来就是
-        // null —— 不能当成菜单失效。之前这里漏了这个状态，导致所有需要探测下游的粘贴都在
-        // 这一 tick 直接失败，日志就是“容器菜单已失效（可能被服务端关闭）”。
-        // 「会话还在建立中」或「过渡态」不能按“菜单失效”判死：
-        // OPENING / SAFETY_PROBE 的 session 尚未 ready 是正常的；
-        // TARGET_RESUME 是关闭探测后、等 1 tick 再开目标的过渡态，session 本来就是 null。
-        // 新增状态时务必同步维护 isSessionEstablishing()，否则会重现“探测第一 tick 必失败”。
         if (isSessionEstablishing(state) == false
                 && (session == null || session.isReady() == false))
         {
@@ -557,7 +494,6 @@ public final class ContainerFill
             return;
         }
 
-        // 等 1 tick，避免「关闭下游菜单」与「打开目标菜单」两个包挤在同一 tick。
         state = State.TARGET_RESUME;
         stateTicks = 0;
     }
@@ -615,9 +551,6 @@ public final class ContainerFill
         }
     }
 
-    // ==================================================================
-    // 复制完成
-    // ==================================================================
 
     private static void finishCopy(Minecraft minecraft)
     {
@@ -677,9 +610,6 @@ public final class ContainerFill
         }
     }
 
-    // ==================================================================
-    // 粘贴计划 / 执行
-    // ==================================================================
 
     private static void beginPastePlan(Minecraft minecraft)
     {
@@ -707,7 +637,6 @@ public final class ContainerFill
             return;
         }
 
-        // 合成器：先把所有槽位临时解锁，否则 disabled 槽拒绝放物品；最终锁定状态在校验后还原。
         enableCrafterSlotsForFill();
 
         pendingClicks = plan.clicks();
@@ -766,11 +695,6 @@ public final class ContainerFill
         }
     }
 
-    /**
-     * 收尾保险：计划执行完后光标必须为空。
-     * 创造模式直接点界面外丢弃（不写回背包）；生存模式优先放回空背包格，找不到就保留给 close 处理，
-     * 绝不把服务端光标物品静默吞掉。
-     */
     private static void clearCursorFallback(Minecraft minecraft)
     {
         if (session == null || session.isReady() == false || session.isCursorEmpty())
@@ -838,7 +762,6 @@ public final class ContainerFill
             }
         }
 
-        // 合成器锁定状态最后还原（先放物品、后上锁）。
         applyCrafterLockStates();
 
         ContainerFillSnapshot completedSnapshot = selectPasteSnapshot();
@@ -889,11 +812,7 @@ public final class ContainerFill
         }
     }
 
-    // ==================================================================
-    // 失败 / 收尾
-    // ==================================================================
 
-    /** 开箱中途被服务端关闭时，最多重试两次（其它模组/服务端修正可能会顶掉菜单）。 */
     private static void retryOrFail(String reason)
     {
         Minecraft minecraft = Minecraft.getInstance();
@@ -913,8 +832,6 @@ public final class ContainerFill
 
             if (wasProbe)
             {
-                // 探测失败时不能“降级成不探测直接开目标”，否则会在没确认下游是否满的情况下
-                // 粘贴，可能漏物品。这里重试探测；仍失败就明确中止。
                 if (probePos == null)
                 {
                     fail("下游探测状态丢失，已中止", true);
@@ -962,8 +879,6 @@ public final class ContainerFill
             ContainerFillHighlight.setFailed(targetPos, targetDimension);
         }
 
-        // 无论界面是探测泄漏还是操作过程中被打开，失败后都关掉容器界面，避免“卡在下方容器 UI”。
-        // （玩家背包界面也在这里关掉：本次操作已经中止，界面不该继续吞输入。）
         try
         {
             Minecraft minecraft = Minecraft.getInstance();
@@ -1020,9 +935,6 @@ public final class ContainerFill
         }
     }
 
-    // ==================================================================
-    // 工具
-    // ==================================================================
 
     private static String currentPasteSliceLabel()
     {
@@ -1067,7 +979,6 @@ public final class ContainerFill
         return label == null || label.isEmpty() ? "" : "（" + label + "片）";
     }
 
-    /** 这些状态下 session 尚未 ready 或本来为 null，是正常过渡，不应判“菜单失效”。 */
     private static boolean isSessionEstablishing(State value)
     {
         return value == State.OPENING

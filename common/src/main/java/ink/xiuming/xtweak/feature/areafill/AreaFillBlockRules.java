@@ -27,13 +27,6 @@ import net.minecraft.world.level.block.TripWireHookBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.BushBlock;
 
-/**
- * 范围填充的「可作为目标方块」规则。
- *
- * <p>只允许能独立放在空气里的方块。门、床、梯子、火把、按钮、拉杆、铁轨、
- * 红石线、告示牌、旗帜、头颅等需要附着/特殊放置的方块一律拒绝；箱子允许，
- * 但只记录朝向，不记录单箱/双箱连接状态。</p>
- */
 public final class AreaFillBlockRules
 {
     private AreaFillBlockRules()

@@ -1,0 +1,30 @@
+plugins {
+    id "java"
+}
+
+base {
+    archivesName = "xtweak-agent"
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+}
+
+tasks.named("jar") {
+    manifest {
+        attributes(
+                "Agent-Class"              : "ink.xiuming.xtweak.agent.XTweakAgent",
+                "Premain-Class"            : "ink.xiuming.xtweak.agent.XTweakAgent",
+                "Main-Class"               : "ink.xiuming.xtweak.agent.AttachHelper",
+                "Can-Redefine-Classes"     : "true",
+                "Can-Retransform-Classes"  : "true",
+                "Can-Set-Native-Method-Prefix": "false",
+                "Implementation-Title"     : "X-Tweak Hot Mixin Agent"
+        )
+    }
+}

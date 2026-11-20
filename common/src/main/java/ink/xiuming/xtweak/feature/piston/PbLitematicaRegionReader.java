@@ -12,56 +12,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * <b>Litematica 当前选区（木棍圈出来的区域）读取器</b>（软依赖，只有装了 Litematica 才会被加载）。
- *
- * <h2>读的是什么</h2>
- *
- * <p>读的是 Litematica 的<b>区域选区（Area Selection）</b> —— 用「选区工具（木棍）」点出来的那个
- * 盒子，<b>不是</b>投影放置（schematic placement）。投影放置是「已经放下的投影」，
- * 而木棍圈的是「准备拿来做投影 / 复制的区域」，两者是不同的东西。</p>
- *
- * <p>选区里的方块位置全部算候选，但只用<b>世界里当前是白名单方块</b>的格子
- * （{@code PbBlockFinder.isWhitelisted(level.getBlockState(pos))}）。多个盒子取<b>并集</b>。</p>
- *
- * <h2>javap 确认过的调用链（Litematica 0.26.16）</h2>
- *
- * <pre>
- * DataManager.getSelectionManager(): SelectionManager
- * SelectionManager.getCurrentSelection(): AreaSelection
- *     // 内部：打开投影工程时返回工程选区；否则按当前 SelectionMode 返回
- *     //       NORMAL → 木棍编辑的普通选区；SIMPLE → DataManager.getSimpleArea()
- * AreaSelection.getAllSubRegionBoxes(): List&lt;Box&gt;
- * Box.getPos1() / getPos2(): BlockPos（只点了一个角时可能为 null）
- * Box.getName(): String（子区域名，提示里点名用）
- * </pre>
- *
- * <h2>为什么不做缓存</h2>
- *
- * <p>选区的角随时可能被玩家用木棍改，而批量队列会「每次开始 / 批量中每个目标」都来求一次区域。
- * 读取本身只是拿一个已经存在于内存里的 {@link AreaSelection} 再遍历几个 {@link Box}，开销极小，
- * 所以这里<b>完全不缓存</b>：每次调用都读当前选区，永远不会读到过期区域，也不需要 TTL 兜底。</p>
- *
- * <h2>失败要看得懂</h2>
- *
- * <ul>
- *   <li>没有选区 → {@code 投影选区为空：先用木棍圈一个区域}；</li>
- *   <li>有盒子但某个角没设 → 点名盒子并要求「位置 1 / 位置 2 都点一下」；</li>
- *   <li>选区太大 → 提示体积超过上限、请缩小选区（逐格扫描会把客户端卡住）；</li>
- *   <li>这些都不是硬错误：返回 {@code null} 并写 {@link #reason()}，由 {@link PbRegions} 统一 WARN + 动作栏。</li>
- * </ul>
- */
 public final class PbLitematicaRegionReader implements PbRegionSource
 {
-    /**
-     * 一次最多扫描的选区格数（各盒子体积之和；多个盒子重叠时按上限估）。
-     *
-     * <p>批量队列会在选区包围盒里逐格问谓词，选区太大不只是「慢」，还会让「点开始」看起来卡死；
-     * 超过就明确拒绝并提示缩小。</p>
-     */
     private static final long MAX_SCAN_CELLS = 8_000_000L;
 
-    /** 给玩家看的失败原因；成功时为 null。 */
     private String reason;
 
     @Override
@@ -78,8 +32,6 @@ public final class PbLitematicaRegionReader implements PbRegionSource
             return null;
         }
 
-        // getCurrentSelection() 已经处理了两种模式：NORMAL → 木棍编辑的普通选区；
-        // SIMPLE → DataManager.getSimpleArea()。打开投影工程时返回工程选区。
         AreaSelection selection = selectionManager.getCurrentSelection();
 
         if (selection == null)
@@ -124,8 +76,6 @@ public final class PbLitematicaRegionReader implements PbRegionSource
 
             if (pos1 == null || pos2 == null)
             {
-                // 木棍只点了一个角就退出选区编辑，会留下这种「半个盒子」。
-                // 不拿它当 (0,0,0) 之类的默认值猜，直接点名让玩家补齐。
                 unsetBoxes.add(box == null || box.getName() == null ? "未命名盒子" : box.getName());
                 continue;
             }
@@ -172,10 +122,6 @@ public final class PbLitematicaRegionReader implements PbRegionSource
             return null;
         }
 
-        // 谓词：在任一盒子内（含边界）且世界里这一格是白名单方块。
-        // 这个白名单判断与批量队列建队时用的是同一个方法；这里先做一遍，
-        // 让「选区里没有白名单方块」在真正扫描之前就从区域层可见，
-        // 下游还会再判一次（同一个判据，结果一致）。
         PbRegions.Region region = PbRegions.createRegion(
                 "投影选区（木棍）" + ranges.size() + " 个盒子 (" + minX + "," + minY + "," + minZ
                         + ")..(" + maxX + "," + maxY + "," + maxZ + ")",
@@ -205,11 +151,7 @@ public final class PbLitematicaRegionReader implements PbRegionSource
         return this.reason;
     }
 
-    // ------------------------------------------------------------------
-    // 小工具
-    // ------------------------------------------------------------------
 
-    /** 位置是否落在任一盒子内（含边界）。 */
     private static boolean insideAny(List<BoxRange> ranges, BlockPos pos)
     {
         for (BoxRange range : ranges)
@@ -223,7 +165,6 @@ public final class PbLitematicaRegionReader implements PbRegionSource
         return false;
     }
 
-    /** 盒子体积（含端点）；用 long 相乘防溢出。 */
     private static long cellsOf(int loX, int loY, int loZ, int hiX, int hiY, int hiZ)
     {
         long dx = (long) hiX - loX + 1L;
@@ -233,7 +174,6 @@ public final class PbLitematicaRegionReader implements PbRegionSource
         return dx * dy * dz;
     }
 
-    /** 一个归一化后的盒子（含端点）。 */
     private record BoxRange(int loX, int loY, int loZ, int hiX, int hiY, int hiZ)
     {
         boolean contains(BlockPos pos)

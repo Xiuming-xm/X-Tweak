@@ -1,80 +1,173 @@
 package ink.xiuming.xtweak.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import fi.dy.masa.malilib.gui.GuiScrollBar;
 import fi.dy.masa.malilib.gui.widgets.WidgetListBase;
+import fi.dy.masa.malilib.gui.widgets.WidgetSearchBar;
+import fi.dy.masa.malilib.render.GuiContext;
 import ink.xiuming.xtweak.feature.FasterGuiScrolling;
+import ink.xiuming.xtweak.feature.MalilibDragScroll;
+import ink.xiuming.xtweak.feature.MalilibSmoothScroll;
+import ink.xiuming.xtweak.options.CrossModEdit;
+import ink.xiuming.xtweak.util.MouseButtons;
 
 /**
- * 快速界面滚动 —— <b>malilib 列表层</b>（malilib 模组的配置界面 / X-Tweak 等配置页）。
+ * malilib 列表的滚轮增强。
  *
- * <p>直接沿用 half 的 {@code WidgetListBaseMixin}：</p>
- *
- * <pre>
- * &#64;Mixin(value = WidgetListBase.class, remap = false)
- * public abstract class WidgetListBaseMixin {
- *     &#64;ModifyArg(method = "onMouseScrolled",
- *         at = &#64;At(value = "INVOKE",
- *             target = "Lfi/dy//malilib/gui/widgets/WidgetListBase;offsetSelectionOrScrollbar(IZ)V"),
- *         index = 0, remap = false)
- *     private int half$accelerateMaLiLibScrolling(int amount) {
- *         return amount * .getMultiplier();
- *     }
- * }
- * </pre>
- *
- * <h2>javap 核对（malilib 0.27.20，{@code javap -p -c WidgetListBase}）</h2>
- *
- * <p>{@code public boolean onMouseScrolled(double,double,double,double)}（偏移 260 起）
- * 里 {@code offsetSelectionOrScrollbar(IZ)V} 的 {@code invokevirtual}
- * <b>只出现 1 次</b>（偏移 80），所以不写 {@code ordinal} 也是唯一命中
- * （{@code defaultRequire: 1} 下不会撞多候选）。而且它的入参是<b>写死的常量</b>：</p>
- *
- * <pre>
- * 65: aload_0
- * 66: dload         7          // 滚轮纵向增量，只是拿来判方向
- * 68: dconst_0
- * 69: dcmpg
- * 70: ifge          77
- * 73: iconst_3                  // 往下滚 → +3
- * 74: goto          79
- * 77: bipush        -3         // 往上滚 → -3
- * 79: iconst_0                  // bl = false → 走 scrollBar.offsetValue(amount)
- * 80: invokevirtual offsetSelectionOrScrollbar:(IZ)V
- * </pre>
- *
- * <p>即 malilib <b>丢弃滚轮增量、写死每次 ±3 行</b>。所以这一层放大那个常量是有效的；
- * 但正因为增量被丢弃，这一层<b>只对 malilib 列表控件有效</b>，
- * 想加速原版 / 其它模组的界面必须另外放大滚轮增量本身，
- * 见 {@link MouseHandlerScrollMixin}（本次新增的第二层）。两层不会叠乘：
- * 增量在 malilib 侧被丢掉，而 ±3 在非 malilib 侧不存在。</p>
- *
- * <p><b>关于「按了没感觉」</b>：产物里本注解完好，且 {@code defaultRequire: 1}
- * 没有在启动期报错，可以确认这一层<b>确实注入成功了</b> ——
- * 旧版本的问题不在这一处，而在它<b>只覆盖了 malilib 列表</b>。
- * 现已由 {@link MouseHandlerScrollMixin} 补齐通用层。</p>
- *
- * <p>{@code @ModifyArg(index = 0)} 的 {@code index} 不含接收者（本方法是实例方法，
- * 参数表为 {@code (int, boolean)}，index 0 就是那个 int）。目标在 malilib 里
- * （非重映射目标），所以 {@code remap = false}。</p>
+ * <p>拖动滚动不在这里做：列表控件的鼠标事件在 1.21.11 下不一定派发到 onMouseDragged，
+ * 现在由 {@code XTweakConfigGui} 在界面层按帧处理（见 beginDragScroll/updateDragScroll）。</p>
  */
 @Mixin(value = WidgetListBase.class, remap = false)
 public abstract class WidgetListBaseMixin
 {
-    @ModifyArg(
+    @Shadow
+    public abstract GuiScrollBar getScrollbar();
+
+    @Shadow
+    public abstract WidgetSearchBar getSearchBarWidget();
+
+    @Shadow
+    protected abstract void offsetSelectionOrScrollbar(int amount, boolean select);
+
+    @Shadow
+    protected abstract void reCreateListEntryWidgets();
+
+    @Shadow
+    protected int browserEntriesStartX;
+
+    @Shadow
+    protected int browserEntriesStartY;
+
+    @Shadow
+    protected int browserEntryWidth;
+
+    @Shadow
+    protected int browserHeight;
+
+    @Shadow
+    protected int entryHeight;
+
+    @Unique
+    private boolean xtweak$dragPending;
+
+    @Unique
+    private boolean xtweak$dragActive;
+
+    @Unique
+    private double xtweak$dragStartY;
+
+    @Unique
+    private int xtweak$dragStartValue;
+
+    /** 记录按下位置；真正开始拖动要等鼠标移动超过阈值，避免吃掉普通点击。 */
+    @Inject(method = "onMouseClicked", at = @At("HEAD"), require = 0)
+    private void xtweak$beginDragScroll(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick,
+            org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir)
+    {
+        this.xtweak$dragPending = false;
+        this.xtweak$dragActive = false;
+
+        if (event.button() != 0 || MalilibDragScroll.isEnabled() == false
+                || CrossModEdit.isEditing() || this.getScrollbar().getMaxValue() <= 0)
+        {
+            return;
+        }
+
+        double mouseX = event.x();
+        double mouseY = event.y();
+        GuiScrollBar scrollbar = this.getScrollbar();
+
+        if (this.getSearchBarWidget() != null
+                && this.getSearchBarWidget().isMouseOver((int) mouseX, (int) mouseY))
+        {
+            return;
+        }
+
+        if (MalilibDragScroll.isDragArea(mouseX, mouseY, this.browserEntriesStartX, this.browserEntriesStartY,
+                this.browserEntryWidth, this.browserHeight, false))
+        {
+            this.xtweak$dragPending = true;
+            this.xtweak$dragStartY = mouseY;
+            this.xtweak$dragStartValue = scrollbar.getValue();
+        }
+    }
+
+    /**
+     * malilib 的滚轮最终都会走到 offsetSelectionOrScrollbar(amount, false)。
+     * 这里先保留原来的“快速滚动倍率”，再决定是否交给平滑滚动接管。
+     */
+    @Redirect(
             method = "onMouseScrolled",
             at = @At(value = "INVOKE",
-                    target = "Lfi/dy/masa/malilib/gui/widgets/WidgetListBase;offsetSelectionOrScrollbar(IZ)V"),
-            index = 0,
-            remap = false)
-    private int xtweak$fasterGuiScroll(int amount)
+                    target = "Lfi/dy/masa/malilib/gui/widgets/WidgetListBase;offsetSelectionOrScrollbar(IZ)V",
+                    remap = false),
+            require = 0)
+    private void xtweak$smoothScroll(WidgetListBase self, int amount, boolean select)
     {
-        // 用 getMalilibMultiplier()（真实倍率）而不是 getMultiplier()：
-        // malilib 把滚轮增量丢掉了、只用写死的 ±3，所以它必须自己乘倍率；
-        // 而 getMultiplier() 会在「本次滚轮事件已被 MouseHandlerScrollMixin 放大过」时返回 1
-        // （那是给会消费同一份增量的列表层用的去重语义）。
-        return amount * FasterGuiScrolling.getMalilibMultiplier();
+        final int scaled = amount * FasterGuiScrolling.getMalilibMultiplier();
+
+        if (select == false && MalilibSmoothScroll.onWheel(self.getScrollbar(), scaled))
+        {
+            return;
+        }
+
+        this.offsetSelectionOrScrollbar(scaled, select);
+    }
+
+    /** 在绘制前推进一帧平滑动画；同时通知 malilib 重建可见条目。 */
+    @Inject(method = "drawContents(Lfi/dy/masa/malilib/render/GuiContext;IIF)V", at = @At("HEAD"), require = 0)
+    private void xtweak$drawSmoothScroll(GuiContext context, int mouseX, int mouseY,
+            float partialTicks, CallbackInfo ci)
+    {
+        final WidgetListBase<?, ?> self = (WidgetListBase<?, ?>) (Object) this;
+        this.xtweak$pollDragScroll(self, mouseY);
+        final int next = MalilibSmoothScroll.nextValue(self.getScrollbar());
+
+        if (next != MalilibSmoothScroll.NO_UPDATE)
+        {
+            self.getScrollbar().setValue(next);
+            this.reCreateListEntryWidgets();
+        }
+    }
+
+    /** 按住左键上下拖动换算成滚动条数值；丢开或切出列表立即结束。 */
+    @Unique
+    private void xtweak$pollDragScroll(WidgetListBase<?, ?> self, int mouseY)
+    {
+        if (this.xtweak$dragPending == false && this.xtweak$dragActive == false)
+        {
+            return;
+        }
+
+        if (MouseButtons.isLeftDown() == false || CrossModEdit.isEditing())
+        {
+            this.xtweak$dragPending = false;
+            this.xtweak$dragActive = false;
+            return;
+        }
+
+        if (this.xtweak$dragPending)
+        {
+            if (Math.abs(mouseY - this.xtweak$dragStartY) < 3.0D)
+            {
+                return;
+            }
+
+            this.xtweak$dragPending = false;
+            this.xtweak$dragActive = true;
+        }
+
+        int next = MalilibDragScroll.dragValue(self.getScrollbar(), this.xtweak$dragStartValue,
+                this.xtweak$dragStartY, mouseY, this.entryHeight);
+
+        self.getScrollbar().setValue(next);
+        this.reCreateListEntryWidgets();
     }
 }

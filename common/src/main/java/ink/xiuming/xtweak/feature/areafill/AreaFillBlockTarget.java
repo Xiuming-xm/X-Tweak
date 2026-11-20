@@ -13,12 +13,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.SlabType;
 
-/**
- * 玩家通过准星选中的「方块目标」。
- *
- * <p>普通方块只记录类型；楼梯额外记录朝向与上半/下半；半砖额外记录上/下。
- * 含水等特殊状态不记录。匹配时只比较这些记录项，其它状态（水路、楼梯形状等）忽略。</p>
- */
 public final class AreaFillBlockTarget
 {
     private final boolean air;
@@ -93,7 +87,6 @@ public final class AreaFillBlockTarget
         return this.block;
     }
 
-    /** 该目标需要的物品；空气返回空栈。 */
     public ItemStack itemStack()
     {
         if (this.air)
@@ -105,7 +98,6 @@ public final class AreaFillBlockTarget
         return item == net.minecraft.world.item.Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
     }
 
-    /** 放置时期望的默认状态（楼梯/半砖带上记录的朝向/上下）。 */
     public BlockState desiredState()
     {
         if (this.air)
@@ -136,7 +128,6 @@ public final class AreaFillBlockTarget
         return state;
     }
 
-    /** 现有方块是否已经满足目标（只比较记录项）。 */
     public boolean matches(BlockState existing)
     {
         if (existing == null)

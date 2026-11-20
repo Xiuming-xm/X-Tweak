@@ -11,16 +11,6 @@ import ink.xiuming.xtweak.feature.opt.PacketKickGuard;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.IdDispatchCodec;
 
-/**
- * <b>禁用数据包踢出</b>（解码失败不踢人）第一层：包 ID 分发解码。
- *
- * <p>靶子：{@code IdDispatchCodec.decode(ByteBuf)}（javap 实测；泛型擦除后描述符为
- * {@code (Lio/netty/buffer/ByteBuf;)Ljava/lang/Object;}）。</p>
- *
- * <p>原版遇到未知包 ID / 解不出的 payload 会抛异常，一路冒到
- * {@code Connection.exceptionCaught} → 断开。这里把异常接管：丢弃这一包的剩余字节，
- * 返回 {@link EmptyPacket} 让链路继续。开关关闭时原样重抛，行为与原版一致。</p>
- */
 @Mixin(IdDispatchCodec.class)
 public abstract class PacketKickCodecMixin
 {

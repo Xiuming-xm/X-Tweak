@@ -5,9 +5,6 @@ import com.google.common.collect.ImmutableList;
 import fi.dy.masa.malilib.config.IConfigLockedListEntry;
 import fi.dy.masa.malilib.config.IConfigLockedListType;
 
-/**
- * 简单的物品锁定列表类型实现 —— 默认空列表，支持字符串输入
- */
 public class ItemLockedListType implements IConfigLockedListType
 {
     public static final ItemLockedListType INSTANCE = new ItemLockedListType();

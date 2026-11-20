@@ -1,0 +1,13 @@
+{
+  "item": "minecraft:leather_boots",
+  "type": "boots",
+  "textures": {
+    "layer1": "minecraft:item/leather_boots_overlay"
+  },
+  "tints": [
+    {
+      "type": "minecraft:dye",
+      "default": -6265536
+    }
+  ]
+}

@@ -9,7 +9,9 @@ classes/
 # ===== Architectury 中间产物 =====
 .fabric/
 architectury-transformer/
+.architectury-transformer/
 remappedSrc/
+_dist/
 
 # ===== 开发运行目录（本地游戏实例、运行时日志）=====
 run/

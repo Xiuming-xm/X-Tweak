@@ -15,31 +15,74 @@ public class XTweak
     {
         ConfigManager.getInstance().registerConfigHandler(Reference.MOD_ID, new XTweakConfigHandler());
 
-        // 截图到剪贴板要用 AWT，Windows 上必须先关掉 headless
         ink.xiuming.xtweak.feature.ScreenshotClipboard.initialize();
     }
 
     public static void initClient()
     {
-        // 主动注册配置界面工厂：
-        // 1) 提供的是 "new XTweakConfigGui()" 而不是先前那种 "() -> 最早那个实例"，
-        //    避免 malilib 右上角模组切换器跳到本模组时复用到一个状态过期的旧界面实例；
-        // 2) 顺带让切换器里显示的名字是 "X-Tweak" 而不是 "xtweak"。
         Registry.CONFIG_SCREEN.registerConfigScreenFactory(
                 new ModInfo(Reference.MOD_ID, Reference.MOD_NAME, XTweakConfigGui::new)
         );
 
         InputEventHandler.getKeybindManager().registerKeybindProvider(new XTweakKeybindProvider());
 
-        // HUD 布局注册表：编辑界面按 id 找元素，配置行只负责打开界面
         ink.xiuming.xtweak.hud.HudElementRegistry.register(
                 ink.xiuming.xtweak.feature.EyeStrongholdHudElement.INSTANCE);
         ink.xiuming.xtweak.hud.HudElementRegistry.register(
                 ink.xiuming.xtweak.feature.EntityCountHudElement.INSTANCE);
+        ink.xiuming.xtweak.hud.HudElementRegistry.register(
+                ink.xiuming.xtweak.feature.BookshelfPreviewHudElement.INSTANCE);
+        ink.xiuming.xtweak.hud.HudElementRegistry.register(
+                ink.xiuming.xtweak.feature.PerformanceHudElement.INSTANCE);
 
         XTweakConfigs.Generic.OPEN_CONFIG_GUI.getKeybind().setCallback((action, key) ->
         {
+            if (ink.xiuming.xtweak.DisclaimerGate.isAccepted() == false)
+            {
+                Minecraft minecraft = Minecraft.getInstance();
+                minecraft.setScreen(new ink.xiuming.xtweak.gui.FirstRunDisclaimerScreen(minecraft.screen));
+                return true;
+            }
+
             Minecraft.getInstance().setScreen(new XTweakConfigGui());
+            return true;
+        });
+
+        XTweakConfigs.Features.EDIT_MODE.getKeybind().setCallback((action, key) ->
+        {
+            final Minecraft minecraft = Minecraft.getInstance();
+
+            if (minecraft.screen instanceof XTweakConfigGui gui)
+            {
+                if (gui.isCapturingHotkey())
+                {
+                    return false;
+                }
+
+                gui.toggleEditMode();
+            }
+            else if (minecraft.screen == null)
+            {
+                ink.xiuming.xtweak.options.ConfigUiLayout.startEditMode();
+                minecraft.setScreen(new XTweakConfigGui());
+            }
+
+            return true;
+        });
+
+        // 插件内核：扫描 / 加载插件、绑定插件配置项。必须在配置界面创建与热键回调之前完成。
+        ink.xiuming.xtweak.plugin.PluginManager.initialize();
+
+        XTweakConfigs.Generic.OPEN_PLUGIN_MANAGER.getKeybind().setCallback((action, key) ->
+        {
+            if (ink.xiuming.xtweak.DisclaimerGate.isAccepted() == false)
+            {
+                Minecraft minecraft = Minecraft.getInstance();
+                minecraft.setScreen(new ink.xiuming.xtweak.gui.FirstRunDisclaimerScreen(minecraft.screen));
+                return true;
+            }
+
+            Minecraft.getInstance().setScreen(new ink.xiuming.xtweak.gui.PluginManagerScreen(null));
             return true;
         });
     }

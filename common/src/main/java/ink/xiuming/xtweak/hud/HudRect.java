@@ -1,11 +1,5 @@
 package ink.xiuming.xtweak.hud;
 
-/**
- * HUD 元素在屏幕上的矩形（GUI 坐标，double 精度）。
- *
- * <p>用 double 而不是 int，是为了让缩放和吸附计算不产生累计误差；
- * 真正画到屏幕上时再取整。</p>
- */
 public record HudRect(double x, double y, double width, double height)
 {
     public double right()

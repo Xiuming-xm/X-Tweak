@@ -1,0 +1,32 @@
+plugins {
+    id "dev.architectury.loom"
+}
+
+base {
+    archivesName = "xtweak-seedmap"
+}
+
+// 插件版本跟随主模组（gradle.properties 的 mod_version）；fabric.mod.json 里用 ${version} 展开
+version = mod_version
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings loom.officialMojangMappings()
+
+    // 只编译主模组的 named jar，不打进插件 jar：运行期由 mods/ 里的 X-Tweak 提供这些类
+    compileOnly project(path: ":common", configuration: "namedElements")
+
+    compileOnly "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    modCompileOnly "maven.modrinth:malilib:${malilib_version}"
+
+    // 覆盖层 / 命令拦截改用 Fabric API 事件，不再需要 mixin
+    modCompileOnly "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+}
+
+processResources {
+    inputs.property "version", mod_version
+
+    filesMatching(["fabric.mod.json", "xtweak-plugin.json"]) {
+        expand "version": mod_version
+    }
+}

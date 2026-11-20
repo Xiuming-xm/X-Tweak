@@ -1,0 +1,13 @@
+{
+  "item": "minecraft:leather_leggings",
+  "type": "leggings",
+  "textures": {
+    "layer1": "minecraft:item/leather_leggings_overlay"
+  },
+  "tints": [
+    {
+      "type": "minecraft:dye",
+      "default": -6265536
+    }
+  ]
+}

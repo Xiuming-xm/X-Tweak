@@ -10,15 +10,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
-/**
- * 「要塞定位」HUD 面板接入布局系统的适配器。
- *
- * <p>真正画什么仍然由 {@link EyeStrongholdTracker#hudLines()} 决定；本类只负责
- * <b>量尺寸</b>和<b>在本地坐标画</b>，位置 / 缩放交给 {@link HudLayout}。</p>
- *
- * <p>没有解算结果时也会返回一个「占位尺寸」：这样编辑界面里面板不会缩成
- * 0×0，玩家在还没投过末影之眼时也能先把位置摆好。</p>
- */
 public final class EyeStrongholdHudElement implements HudElement
 {
     public static final String ID = "eyeStronghold";

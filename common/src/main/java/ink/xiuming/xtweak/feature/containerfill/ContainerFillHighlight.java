@@ -14,15 +14,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * 「容器填充」的世界内高亮：
- * <ul>
- *   <li><b>青色</b> —— 正在粘贴的目标方块；</li>
- *   <li><b>橙色</b> —— 上一次粘贴失败的方块，保留到玩家下一次粘贴（材料不足时也保留）。</li>
- * </ul>
- *
- * <p>只发线框（{@link RenderTypes#lines()}），不填充，避免遮挡视线；无高亮时第一行就返回。</p>
- */
 public final class ContainerFillHighlight
 {
     private static final int ACTIVE_COLOR = 0xFF00E5FF;
@@ -60,7 +51,6 @@ public final class ContainerFillHighlight
         failedDim = dim;
     }
 
-    /** 额外失败方块（漏斗链路的下游容器），与主失败方块一起橙色高亮。 */
     public static void setSecondaryFailed(BlockPos pos, ResourceKey<Level> dim)
     {
         secondaryFailedPos = pos == null ? null : pos.immutable();
@@ -75,7 +65,6 @@ public final class ContainerFillHighlight
         secondaryFailedDim = null;
     }
 
-    /** 由 {@code LevelRenderer.submitEntities} 的 TAIL 调用。 */
     public static void submit(PoseStack poseStack, LevelRenderState levelRenderState, SubmitNodeCollector collector)
     {
         if (levelRenderState == null || collector == null)
@@ -146,7 +135,6 @@ public final class ContainerFillHighlight
         int lineMask = HighlightStyles.maskOf(lineType);
         int fillMask = HighlightStyles.maskOf(fillType);
 
-        // 登记「这条管线刚刚是本功能在用」——渲染崩溃时用它做归因
         GeometrySources.markAt("容器填充", lineType,
                 pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
 
