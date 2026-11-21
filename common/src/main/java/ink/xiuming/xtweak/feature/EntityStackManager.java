@@ -25,6 +25,9 @@ public final class EntityStackManager
     private static final Set<UUID> SUPPRESSED = new HashSet<>();
     private static final Map<UUID, Integer> STACK_COUNTS = new HashMap<>();
     private static final Map<UUID, Component> LABELS = new HashMap<>();
+    // 分组表与内层 List 跨帧复用：每 300ms 重建时不再整批分配/丢弃。
+    private static final Map<StackKey, List<Entity>> GROUPS = new HashMap<>();
+    private static final List<List<Entity>> GROUP_POOL = new ArrayList<>();
     private static long lastRebuildTime;
 
     private EntityStackManager()
@@ -56,6 +59,7 @@ public final class EntityStackManager
                 SUPPRESSED.clear();
                 STACK_COUNTS.clear();
                 LABELS.clear();
+                recycleGroups();
             }
 
             lastRebuildTime = 0L;
@@ -76,6 +80,7 @@ public final class EntityStackManager
         SUPPRESSED.clear();
         STACK_COUNTS.clear();
         LABELS.clear();
+        recycleGroups();
 
         Minecraft minecraft = Minecraft.getInstance();
         ClientLevel level = minecraft.level;
@@ -92,7 +97,7 @@ public final class EntityStackManager
         boolean itemsOnly = PersonalConfig.EntityStackConfig.ITEMS_ONLY.getBooleanValue();
         boolean ignoreType = PersonalConfig.EntityStackConfig.STACK_DIFFERENT_TYPES.getBooleanValue();
 
-        Map<StackKey, List<Entity>> groups = new HashMap<>();
+        Map<StackKey, List<Entity>> groups = GROUPS;
 
         for (Entity entity : level.entitiesForRendering())
         {
@@ -106,7 +111,7 @@ public final class EntityStackManager
             int cellX = (int) Math.floor(entity.getX() / radius);
             int cellY = (int) Math.floor(entity.getY() / radius);
             int cellZ = (int) Math.floor(entity.getZ() / radius);
-            groups.computeIfAbsent(new StackKey(key, cellX, cellY, cellZ), ignored -> new ArrayList<>()).add(entity);
+            groups.computeIfAbsent(new StackKey(key, cellX, cellY, cellZ), ignored -> newGroup()).add(entity);
         }
 
         Vec3 camera = minecraft.getCameraEntity() != null ? minecraft.getCameraEntity().position() : Vec3.ZERO;
@@ -144,6 +149,28 @@ public final class EntityStackManager
                 }
             }
         }
+    }
+
+    /** 把上一轮的内层 List 清空后收回池子，避免每次重建都新建 ArrayList。 */
+    private static void recycleGroups()
+    {
+        if (GROUPS.isEmpty())
+        {
+            return;
+        }
+
+        for (List<Entity> list : GROUPS.values())
+        {
+            list.clear();
+            GROUP_POOL.add(list);
+        }
+
+        GROUPS.clear();
+    }
+
+    private static List<Entity> newGroup()
+    {
+        return GROUP_POOL.isEmpty() ? new ArrayList<>() : GROUP_POOL.remove(GROUP_POOL.size() - 1);
     }
 
     private static Component buildLabel(Entity representative, List<Entity> members)

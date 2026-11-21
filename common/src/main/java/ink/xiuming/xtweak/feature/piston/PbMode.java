@@ -42,21 +42,20 @@ public enum PbMode implements IConfigOptionListEntry
     @Override
     public IConfigOptionListEntry cycle(boolean forward)
     {
-        int id = this.ordinal();
-        int next = forward ? id + 1 : id - 1;
         PbMode[] values = values();
 
-        if (next >= values.length)
+        for (int i = 1; i <= values.length; i++)
         {
-            next = 0;
+            int index = Math.floorMod(this.ordinal() + (forward ? i : -i), values.length);
+            PbMode candidate = values[index];
+
+            if (candidate.isAvailable())
+            {
+                return candidate;
+            }
         }
 
-        if (next < 0)
-        {
-            next = values.length - 1;
-        }
-
-        return values[next];
+        return this;
     }
 
     @Override

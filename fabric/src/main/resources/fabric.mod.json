@@ -36,7 +36,6 @@
   },
   "mixins": [
     "xtweak-common.mixins.json",
-    "xtweak-easter.mixins.json",
     "xtweak-modmenu.mixins.json",
     "xtweak-compat.mixins.json",
     "xtweak-litematica.mixins.json",

@@ -270,6 +270,7 @@ public final class ItemBatchRenderer {
                         : !dispatcher.shouldRender(item, frustum, camera.x, camera.y, camera.z)) continue;
                 ItemStack stack = item.getItem();
                 EntityCache cache = ((EntityCacheAccess) item).imo$cache();
+                if (cache == null) { updateRemainingItems.add(item); updateStationary = false; continue; }
                 if (cache.generation != generation || (cache.stack != stack || cache.version != ((ComponentVersion) stack.getComponents()).imo$version() || cache.dynamicFoil && cache.foil != ((FoilState) (Object) stack).imo$foil(minecraft.gui.getGuiTicks())) || cache.batch != null && cache.batch.closed) {
                     cache.generation = generation;
                     cache.stack = stack;

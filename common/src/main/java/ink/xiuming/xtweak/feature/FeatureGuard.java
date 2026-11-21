@@ -122,6 +122,45 @@ public final class FeatureGuard
                 "功能首次执行时抛异常 —— 已标记为故障并禁用本功能，之后将直接跳过不再重试"
                         + "（如需恢复：修好问题后重启游戏；该功能在配置界面里显示为黄色且不可操作）",
                 throwable);
+
+        announceInChat(id, step == null ? "-" : step);
+    }
+
+    /** 聊天栏点名出错的功能：玩家据此去配置里关掉它，而不是只留下一行日志。 */
+    private static void announceInChat(String featureId, String step)
+    {
+        try
+        {
+            net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+
+            if (minecraft == null)
+            {
+                return;
+            }
+
+            String prettyName = net.minecraft.network.chat.Component
+                    .translatable("xtweak.config.prettyName." + featureId).getString();
+
+            if (prettyName.startsWith("xtweak."))
+            {
+                prettyName = featureId;
+            }
+
+            final String message = "§e[X-Tweak] 「" + prettyName + "」执行「" + step
+                    + "」时出错,已自动停用";
+
+            minecraft.execute(() ->
+            {
+                if (minecraft.player != null)
+                {
+                    minecraft.player.displayClientMessage(
+                            net.minecraft.network.chat.Component.literal(message), false);
+                }
+            });
+        }
+        catch (Throwable ignored)
+        {
+        }
     }
 
     public static boolean isFailed(String featureId)

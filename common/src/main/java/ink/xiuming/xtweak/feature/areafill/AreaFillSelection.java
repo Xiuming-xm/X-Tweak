@@ -1,9 +1,13 @@
 package ink.xiuming.xtweak.feature.areafill;
 
+import ink.xiuming.xtweak.feature.selection.SelectionBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
+/**
+ * 范围填充的两点选区。几何计算全部委托给 SelectionBox，这里只负责取点状态机。
+ */
 public final class AreaFillSelection
 {
     private BlockPos point1;
@@ -17,24 +21,22 @@ public final class AreaFillSelection
             return false;
         }
 
-        if (this.point1 == null || (this.point2 != null && this.dimension != null && this.dimension.equals(dim) == false))
-        {
-            this.point1 = pos.immutable();
-            this.point2 = null;
-            this.dimension = dim;
-            return true;
-        }
+        boolean startOver = this.point1 == null
+                || this.point2 != null
+                || (this.dimension != null && this.dimension.equals(dim) == false);
 
-        if (this.point2 != null)
+        if (startOver)
         {
             this.point1 = pos.immutable();
             this.point2 = null;
             this.dimension = dim;
+
             return true;
         }
 
         this.point2 = pos.immutable();
         this.dimension = dim;
+
         return true;
     }
 
@@ -43,30 +45,31 @@ public final class AreaFillSelection
         return this.point1 != null && this.point2 != null;
     }
 
-    public BlockPos min()
+    /** 当前选区几何；只有 1 个点时返回单格盒，没有点时返回 null。 */
+    public SelectionBox box()
     {
-        if (this.point1 == null || this.point2 == null)
+        if (this.point1 == null)
         {
-            return this.point1;
+            return null;
         }
 
-        return new BlockPos(
-                Math.min(this.point1.getX(), this.point2.getX()),
-                Math.min(this.point1.getY(), this.point2.getY()),
-                Math.min(this.point1.getZ(), this.point2.getZ()));
+        return this.point2 == null
+                ? SelectionBox.single(this.dimension, this.point1)
+                : SelectionBox.fromPoints(this.dimension, this.point1, this.point2);
+    }
+
+    public BlockPos min()
+    {
+        SelectionBox box = this.box();
+
+        return box == null ? null : box.min();
     }
 
     public BlockPos max()
     {
-        if (this.point1 == null || this.point2 == null)
-        {
-            return this.point2;
-        }
+        SelectionBox box = this.box();
 
-        return new BlockPos(
-                Math.max(this.point1.getX(), this.point2.getX()),
-                Math.max(this.point1.getY(), this.point2.getY()),
-                Math.max(this.point1.getZ(), this.point2.getZ()));
+        return box == null ? null : box.max();
     }
 
     public long volume()
@@ -76,13 +79,9 @@ public final class AreaFillSelection
             return 0L;
         }
 
-        BlockPos a = this.min();
-        BlockPos b = this.max();
-        long dx = (long) b.getX() - a.getX() + 1L;
-        long dy = (long) b.getY() - a.getY() + 1L;
-        long dz = (long) b.getZ() - a.getZ() + 1L;
+        SelectionBox box = this.box();
 
-        return dx * dy * dz;
+        return box == null ? 0L : box.volume();
     }
 
     public boolean contains(BlockPos pos)
@@ -92,12 +91,9 @@ public final class AreaFillSelection
             return false;
         }
 
-        BlockPos a = this.min();
-        BlockPos b = this.max();
+        SelectionBox box = this.box();
 
-        return pos.getX() >= a.getX() && pos.getX() <= b.getX()
-                && pos.getY() >= a.getY() && pos.getY() <= b.getY()
-                && pos.getZ() >= a.getZ() && pos.getZ() <= b.getZ();
+        return box != null && box.contains(pos);
     }
 
     public ResourceKey<Level> dimension()

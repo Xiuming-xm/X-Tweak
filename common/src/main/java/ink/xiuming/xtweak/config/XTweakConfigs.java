@@ -929,29 +929,13 @@ public class XTweakConfigs
                                 return;
                             }
 
-                            // 常规崩溃：走原版 F3+C 同款链路，可被 NotEnoughCrashes 之类接管
+                            // 常规崩溃：走原版 F3+C 同款链路，可被崩溃拦截类模组接管
                             net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
                             mc.emergencySaveAndCrash(new net.minecraft.CrashReport(
                                     "X-Tweak 调试崩溃（由「触发崩溃测试」触发）",
                                     new IllegalStateException("调试用异常：验证崩溃处理链路")));
                         })
                         .apply(PREFIX);
-
-        /** 污染源名单：命中名单的玩家会被噪域彩蛋当作"污染源"。 */
-        public static final ConfigStringList GLITCH_EGG_PLAYERS = new ConfigStringList(
-                "glitchEasterEggPlayers", ImmutableList.of("Xiuming_xm"),
-                "").apply(PREFIX);
-
-        /** 污染生效时屏蔽对污染源的攻击/交互。 */
-        public static final ConfigBoolean GLITCH_EGG_BLOCK = new ConfigBoolean(
-                "glitchEasterEggBlock", true,
-                "").apply(PREFIX);
-
-        /** 污染（噪域彩蛋）总开关：开发者模式下可见，默认关闭。 */
-        public static final ConfigBooleanWithSettings GLITCH_EGG = new ConfigBooleanWithSettings(
-                "glitchEasterEgg", false,
-                java.util.List.<IConfigBase>of(GLITCH_EGG_PLAYERS, GLITCH_EGG_BLOCK),
-                "").apply(PREFIX);
 
         /** 投影增强（与 Litematica 联动）：防误放、选区覆盖、列表预览。 */
         public static final ConfigBoolean LITEMATICA_EASY_PLACE_GUARD = new ConfigBoolean(
@@ -1000,6 +984,39 @@ public class XTweakConfigs
                 java.util.List.<IConfigBase>of(LITEMATICA_EASY_PLACE_GUARD, LITEMATICA_DEFAULT_OVERWRITE, LITEMATICA_PREVIEW),
                 "")
                 .apply(PREFIX);
+
+        /** 预览子项按当前预览类型显示：列表类只留条目高度，瓦片类只留瓦片参数。 */
+        private static final boolean PREVIEW_VISIBILITY_REGISTERED = registerPreviewVisibility();
+
+        private static boolean registerPreviewVisibility()
+        {
+            ink.xiuming.xtweak.options.ConfigVisibility.register(LITEMATICA_PREVIEW_ENTRY_GAP_X,
+                    () -> previewType().isList());
+            ink.xiuming.xtweak.options.ConfigVisibility.register(LITEMATICA_PREVIEW_ENTRY_GAP_Y,
+                    () -> previewType().isList());
+            ink.xiuming.xtweak.options.ConfigVisibility.register(LITEMATICA_PREVIEW_LIST_ENTRY_HEIGHT,
+                    () -> previewType() == SchematicPreviewType.LIST);
+            ink.xiuming.xtweak.options.ConfigVisibility.register(LITEMATICA_PREVIEW_LIST_PREVIEW_ENTRY_HEIGHT,
+                    () -> previewType() == SchematicPreviewType.LIST_PREVIEW);
+            ink.xiuming.xtweak.options.ConfigVisibility.register(LITEMATICA_PREVIEW_TILE_HEIGHT_RATIO,
+                    () -> previewType().isTile());
+            ink.xiuming.xtweak.options.ConfigVisibility.register(LITEMATICA_PREVIEW_RENDER_TILE,
+                    () -> previewType().isTile());
+            ink.xiuming.xtweak.options.ConfigVisibility.register(LITEMATICA_PREVIEW_FOV,
+                    () -> previewType().hasPreview());
+            ink.xiuming.xtweak.options.ConfigVisibility.register(LITEMATICA_PREVIEW_ROTATION_Y,
+                    () -> previewType().hasPreview());
+            ink.xiuming.xtweak.options.ConfigVisibility.register(LITEMATICA_PREVIEW_ROTATION_X,
+                    () -> previewType().hasPreview());
+
+            return true;
+        }
+
+        private static SchematicPreviewType previewType()
+        {
+            Object value = LITEMATICA_PREVIEW_TYPE.getOptionListValue();
+            return value instanceof SchematicPreviewType type ? type : SchematicPreviewType.LIST;
+        }
 
         public static final java.util.List<IConfigBase> OPTIONS = new java.util.ArrayList<>(java.util.List.of(
                 PLUGINS,
@@ -1079,7 +1096,7 @@ public class XTweakConfigs
                 SHOW_TEST_PROJECTS,
                 MIXIN_SELF_CHECK,
                 CRASH_TEST,
-                GLITCH_EGG,
+                // 彩蛋暂时下线：配置项保留（存档兼容），但不再出现在界面里。
                 LITEMATICA_PLUS_GROUP,
                 SHOW_HIDDEN,
                 LPCTOOLS_QUICK_SHULKER,
@@ -1157,7 +1174,10 @@ public class XTweakConfigs
 
             // 隐藏开发者模式控制的项：污染（噪域彩蛋）与崩溃测试（含「强行崩溃」子项）。
             // 放在本类自己的静态块里，避免 Instance.<clinit> 提前触发 Features.<clinit> 打乱初始化顺序。
-            DeveloperMode.hideUnlessEnabled(GLITCH_EGG, CRASH_TEST, CRASH_TEST_FORCE);
+            DeveloperMode.hideUnlessEnabled(CRASH_TEST, CRASH_TEST_FORCE, MIXIN_SELF_CHECK, BLOCK_HIGHLIGHT_TEST,
+                PersonalConfig.BlockHighlightTest.COLOR, PersonalConfig.BlockHighlightTest.PENETRATE,
+                PersonalConfig.BlockHighlightTest.OUTLINE, PersonalConfig.BlockHighlightTest.FACE,
+                PersonalConfig.BlockHighlightTest.CLEAR_ALL);
         }
 
         public static final ImmutableList<IConfigBase> HIDDEN_OPTIONS = ImmutableList.of(

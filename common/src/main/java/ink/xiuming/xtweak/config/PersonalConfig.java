@@ -1484,6 +1484,13 @@ public class PersonalConfig
                 AUTO_TURN_VIEW, TURN_ANGLE, TURN_DURATION, ARM_SWING,
                 NOTIFY, WEATHER, DIMENSION);
 
+        static
+        {
+            ConfigVisibility.register(HORIZONTAL_THRESHOLD,
+                    () -> DETECTION_MODE.getOptionListValue() == ConfigEnums.FarmFishingDetection.MOTION);
+            ConfigVisibility.register(DEPTH_THRESHOLD,
+                    () -> DETECTION_MODE.getOptionListValue() == ConfigEnums.FarmFishingDetection.MOTION);
+        }
     }
 
     public static class WingTrail
@@ -1546,6 +1553,8 @@ public class PersonalConfig
         static
         {
             ConfigVisibility.register(COLOR, WingTrail::isSolidColorMode);
+            ConfigVisibility.register(SPREAD,
+                    () -> STYLE.getOptionListValue() == ConfigEnums.WingTrailStyle.PUFF);
         }
 
         private static boolean isSolidColorMode()
@@ -1905,6 +1914,12 @@ public class PersonalConfig
                 "")
                 .apply("xtweak.config");
 
+        public static final ConfigHotkey PICK_POINT = new ConfigHotkey(
+                "pistonForceBreakPickPointHotkey", "",
+                KeybindSettings.create(KeybindSettings.Context.INGAME, KeyAction.PRESS, false, false, false, true),
+                "")
+                .apply("xtweak.config");
+
         public static final ConfigHotkey FILTER_INCREASE = new ConfigHotkey(
                 "pistonForceBreakFilterIncrease", "",
                 KeybindSettings.create(KeybindSettings.Context.INGAME, KeyAction.PRESS, false, false, false, true),
@@ -1931,14 +1946,23 @@ public class PersonalConfig
                 PbSharedConfig.HIGHLIGHT,
                 TICK_INTERVAL,
                 MODE,
+                PICK_POINT,
                 SET_CORNER_1, SET_CORNER_2,
                 FILTER_AXIS, FILTER_ADJUST, FILTER_MAX_COORD, FILTER_MIN_COORD,
                 FILTER_INCREASE, FILTER_DECREASE);
 
         static
         {
-            ConfigVisibility.register(SET_CORNER_1, PistonForceBreak::isCornerMode);
-            ConfigVisibility.register(SET_CORNER_2, PistonForceBreak::isCornerMode);
+            ConfigVisibility.register(PICK_POINT, PistonForceBreak::isCornerMode);
+            // 选区统一走「按键框选」：旧的「设为玩家位置」按钮不再出现在界面上（数值仍保留以便兼容旧存档）。
+            ConfigVisibility.register(SET_CORNER_1, () -> false);
+            ConfigVisibility.register(SET_CORNER_2, () -> false);
+            ConfigVisibility.register(CORNER_1X, PistonForceBreak::isCornerMode);
+            ConfigVisibility.register(CORNER_1Y, PistonForceBreak::isCornerMode);
+            ConfigVisibility.register(CORNER_1Z, PistonForceBreak::isCornerMode);
+            ConfigVisibility.register(CORNER_2X, PistonForceBreak::isCornerMode);
+            ConfigVisibility.register(CORNER_2Y, PistonForceBreak::isCornerMode);
+            ConfigVisibility.register(CORNER_2Z, PistonForceBreak::isCornerMode);
 
             ConfigVisibility.register(PbSharedConfig.FAST_SUPPORT,
                     () -> PbSharedConfig.SIGNAL_SOURCE.getOptionListValue() != PbSignalSource.TORCH);

@@ -25,7 +25,20 @@ public abstract class MiniHudRenderHandlerMixin
     private List<String> lines;
 
     @Unique
-    private final List<String> xtweak$lineBuffer = new ObjectArrayList<>(32);
+    private List<String> xtweak$lineBuffer;
+
+    private List<String> xtweak$lineBuffer()
+    {
+        List<String> buffer = this.xtweak$lineBuffer;
+
+        if (buffer == null)
+        {
+            buffer = new ObjectArrayList<>(32);
+            this.xtweak$lineBuffer = buffer;
+        }
+
+        return buffer;
+    }
 
     @ModifyReceiver(
             method = "updateLines",
@@ -33,7 +46,7 @@ public abstract class MiniHudRenderHandlerMixin
             remap = false)
     private List<String> xtweak$redirectAdd(List<String> original, Object element)
     {
-        return MiniHudOptimization.isEnabled() ? this.xtweak$lineBuffer : original;
+        return MiniHudOptimization.isEnabled() ? this.xtweak$lineBuffer() : original;
     }
 
     @ModifyReceiver(
@@ -42,7 +55,7 @@ public abstract class MiniHudRenderHandlerMixin
             remap = false)
     private List<String> xtweak$redirectClear(List<String> original)
     {
-        return MiniHudOptimization.isEnabled() ? this.xtweak$lineBuffer : original;
+        return MiniHudOptimization.isEnabled() ? this.xtweak$lineBuffer() : original;
     }
 
     @WrapOperation(
@@ -63,7 +76,7 @@ public abstract class MiniHudRenderHandlerMixin
             return;
         }
 
-        final List<String> buffer = this.xtweak$lineBuffer;
+        final List<String> buffer = this.xtweak$lineBuffer();
 
         MiniHudOptimization.submit(() ->
         {

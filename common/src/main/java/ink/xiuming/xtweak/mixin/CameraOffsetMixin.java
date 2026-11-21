@@ -22,9 +22,6 @@ import net.minecraft.world.phys.Vec3;
 @Mixin(Camera.class)
 public abstract class CameraOffsetMixin
 {
-    @Unique
-    private final double[] xtweak$offset = new double[5];
-
     @Shadow
     public abstract Vec3 position();
 

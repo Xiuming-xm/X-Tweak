@@ -38,6 +38,11 @@ public final class AreaFillConfig
             "")
             .apply("xtweak.config");
 
+    public static final ConfigOptionList SELECT_MODE = new ConfigOptionList(
+            "areaFillSelectMode", ink.xiuming.xtweak.feature.selection.SelectionMode.BUILTIN,
+            "")
+            .apply("xtweak.config");
+
     public static final ConfigOptionList MODE = new ConfigOptionList(
             "areaFillMode", ConfigEnums.AreaFillMode.NORMAL,
             "")
@@ -78,6 +83,7 @@ public final class AreaFillConfig
             SELECT_BLOCK_HOTKEY,
             CLEAR_BLOCK_HOTKEY,
             TOGGLE_FILL_HOTKEY,
+            SELECT_MODE,
             MODE,
             FILL_TYPE,
             VOLUME_LIMIT,
@@ -94,6 +100,9 @@ public final class AreaFillConfig
             Object value = MODE.getOptionListValue();
             return value != ConfigEnums.AreaFillMode.REPLACE;
         });
+
+        ConfigVisibility.register(SELECT_POINT_HOTKEY,
+                () -> SELECT_MODE.getOptionListValue() == ink.xiuming.xtweak.feature.selection.SelectionMode.BUILTIN);
     }
 
     private AreaFillConfig()

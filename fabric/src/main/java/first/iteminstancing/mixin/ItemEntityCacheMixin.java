@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ItemEntity.class)
 public abstract class ItemEntityCacheMixin extends Entity implements ItemBatchRenderer.EntityCacheAccess {
     @Unique
-    private final ItemBatchRenderer.EntityCache imo$cache = new ItemBatchRenderer.EntityCache();
+    private ItemBatchRenderer.EntityCache imo$cache;
     @Unique
     private ItemStack imo$renderStack;
     @Unique
@@ -36,7 +36,12 @@ public abstract class ItemEntityCacheMixin extends Entity implements ItemBatchRe
 
     @Override
     public ItemBatchRenderer.EntityCache imo$cache() {
-        return imo$cache;
+        ItemBatchRenderer.EntityCache cache = imo$cache;
+        if (cache == null) {
+            cache = new ItemBatchRenderer.EntityCache();
+            imo$cache = cache;
+        }
+        return cache;
     }
 
     @Override

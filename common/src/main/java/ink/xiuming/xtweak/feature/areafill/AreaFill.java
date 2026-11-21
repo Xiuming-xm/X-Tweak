@@ -7,6 +7,10 @@ import ink.xiuming.xtweak.config.ConfigEnums;
 import ink.xiuming.xtweak.config.XTweakConfigs;
 import ink.xiuming.xtweak.feature.XtweakLog;
 import net.minecraft.client.Minecraft;
+import ink.xiuming.xtweak.feature.piston.PbCompat;
+import ink.xiuming.xtweak.feature.piston.PbRegions;
+import ink.xiuming.xtweak.feature.selection.SelectionLifecycle;
+import ink.xiuming.xtweak.feature.selection.SelectionMode;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -29,8 +33,8 @@ public final class AreaFill
     private static AreaFillBlockTarget mosaicB;
     private static AreaFillTask task;
 
-    private static ClientPacketListener lastConnection;
-    private static ResourceKey<Level> lastDimension;
+    private static final SelectionLifecycle lifecycle = new SelectionLifecycle();
+    private static boolean litematicaFallbackWarned;
     private static int tickCounter;
     private static int lastProgressPercent = -1;
 
@@ -67,6 +71,12 @@ public final class AreaFill
             return false;
         }
 
+        if (selectMode() == SelectionMode.LITEMATICA)
+        {
+            actionBar("当前是投影选区模式：请在 Litematica 里用木棍圈好选区，再按开始键");
+            return true;
+        }
+
         if (task != null)
         {
             stopTask("选区变更，已停止填充");
@@ -76,7 +86,7 @@ public final class AreaFill
 
         if (pos == null)
         {
-            actionBar("准星 6 格内没有可用位置");
+            actionBar("准星没有对着可用的位置，往地面或方块上看一眼再按");
             return true;
         }
 
@@ -196,6 +206,11 @@ public final class AreaFill
             return true;
         }
 
+        if (selectMode() == SelectionMode.LITEMATICA && importLitematicaSelection() == false)
+        {
+            return true;
+        }
+
         if (selection.hasTwoPoints() == false)
         {
             actionBar("请先按取点键设置两个角点");
@@ -279,26 +294,19 @@ public final class AreaFill
             return;
         }
 
-        ClientPacketListener connection = minecraft.getConnection();
-        ResourceKey<Level> dimension = minecraft.level.dimension();
-
-        if (lastConnection != null && connection != null && lastConnection != connection)
+        if (selectMode() == SelectionMode.LITEMATICA && PbCompat.hasLitematica() == false)
         {
-            clearAll("重新连接，选区/方块/填充已清空");
-            lastConnection = connection;
-            lastDimension = dimension;
-            return;
+            litematicaFallbackWarned = true;
+            forceBuiltinMode("未安装 Litematica，选区来源已切回自带取点");
         }
 
-        if (lastDimension != null && dimension != null && lastDimension.equals(dimension) == false)
+        String selectionReset = lifecycle.poll(minecraft);
+
+        if (selectionReset != null)
         {
-            clearAll("切换维度，选区/方块/填充已清空");
-            lastDimension = dimension;
+            clearAll(selectionReset + "，选区/方块/填充已清空");
             return;
         }
-
-        lastConnection = connection;
-        lastDimension = dimension;
 
         if (task == null)
         {
@@ -420,6 +428,49 @@ public final class AreaFill
     public static AreaFillTask task()
     {
         return task;
+    }
+
+
+    private static SelectionMode selectMode()
+    {
+        Object value = AreaFillConfig.SELECT_MODE.getOptionListValue();
+
+        return value instanceof SelectionMode mode ? mode : SelectionMode.BUILTIN;
+    }
+
+    /** 投影选区模式：把 Litematica 当前选区的包围盒灌进自带选区，后续流程完全复用。 */
+    private static boolean importLitematicaSelection()
+    {
+        if (PbCompat.hasLitematica() == false)
+        {
+            forceBuiltinMode("未安装 Litematica，已切回自带取点");
+
+            return false;
+        }
+
+        PbRegions.Region region = PbRegions.fromLitematica();
+        Minecraft minecraft = Minecraft.getInstance();
+
+        if (region == null || region.min() == null || region.max() == null
+                || minecraft == null || minecraft.level == null)
+        {
+            actionBar("投影选区不可用：" + (region == null ? "读取失败" : region.label()));
+
+            return false;
+        }
+
+        selection.clear();
+        selection.setNextPoint(region.min(), minecraft.level.dimension());
+        selection.setNextPoint(region.max(), minecraft.level.dimension());
+        actionBar("已导入投影选区：" + region.label());
+
+        return true;
+    }
+
+    private static void forceBuiltinMode(String reason)
+    {
+        AreaFillConfig.SELECT_MODE.setOptionListValue(SelectionMode.BUILTIN);
+        actionBar(reason);
     }
 
 

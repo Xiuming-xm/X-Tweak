@@ -117,6 +117,7 @@ public abstract class ConfigFavoritesListMixin
     @Override
     public boolean xtweak$isChild(String configName)
     {
-        return configName != null && this.xtweak$childRoots.containsKey(configName);
+        return configName != null && this.xtweak$childRoots != null
+                && this.xtweak$childRoots.containsKey(configName);
     }
 }

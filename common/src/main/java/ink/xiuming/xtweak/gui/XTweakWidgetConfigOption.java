@@ -641,7 +641,7 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
         }
     }
 
-    /** 需要炫彩标题的调试项：崩溃测试与污染，以及它们展开后的子项。 */
+    /** 需要炫彩标题的调试项：崩溃测试、注入自检、高亮测试，以及它们展开后的子项。 */
     private static boolean isRainbowRow(IConfigBase config)
     {
         if (config == null)
@@ -652,7 +652,8 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
         String name = config.getName();
 
         return name.startsWith("crashTest")
-                || name.startsWith("glitchEasterEgg");
+                || name.startsWith("mixinSelfCheck")
+                || name.startsWith("blockHighlight");
     }
 
     /** 把父类刚加的行标题换成炫彩标签；位置/宽度沿用原标签，找不到就按行坐标叠加。 */

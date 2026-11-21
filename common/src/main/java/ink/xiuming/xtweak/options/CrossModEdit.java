@@ -206,7 +206,7 @@ public final class CrossModEdit
         dragWasDown = false;
     }
 
-    /** 源行判定按名字比较：Tweakeroo 这类页面每帧重建 wrapper，引用会变。 */
+    /** 源行判定按名字比较：部分模组页面每帧重建 wrapper，引用会变。 */
     public static boolean isDragSource(IConfigBase config)
     {
         return config != null && dragSourceName != null && dragSourceName.equals(config.getName());
@@ -538,7 +538,7 @@ public final class CrossModEdit
         return target == config ? own : target.getComment();
     }
 
-    /** Tweakeroo 的 BooleanHotkeyGuiWrapper 把名字/显示委托给内部 config，必须改内部对象。 */
+    /** 部分模组的布尔热键包装类把名字/显示委托给内部 config，必须改内部对象。 */
     private static IConfigBase textTarget(IConfigBase config)
     {
         if (config instanceof fi.dy.masa.malilib.config.options.BooleanHotkeyGuiWrapper wrapper)

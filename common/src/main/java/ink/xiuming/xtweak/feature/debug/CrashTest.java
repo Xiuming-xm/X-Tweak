@@ -5,7 +5,7 @@ package ink.xiuming.xtweak.feature.debug;
  *
  * <p>为什么不在按钮回调里直接调 {@code Minecraft.emergencySaveAndCrash(...)}：
  * 那条链是 {@code emergencySaveAndCrash -> crash(Minecraft, File, CrashReport) -> saveReport + System.exit(-1)}，
- * 全程不抛异常，NotEnoughCrashes 之类的崩溃拦截根本拿不到控制权，只会静默结束进程。</p>
+ * 全程不抛异常，崩溃拦截类模组根本拿不到控制权，只会静默结束进程。</p>
  *
  * <p>从 {@code Minecraft.tick()} 抛异常则会穿过 {@code runTick}（内部没有 try/catch），
  * 落到 {@code Minecraft.run()} 的 catch 里；NEC 正是在那两个 catch 上把 CrashReport 接走并显示崩溃界面，

@@ -89,7 +89,7 @@ public final class PbRegions
                     PersonalConfig.PistonForceBreak.CORNER_2X.getIntegerValue(),
                     PersonalConfig.PistonForceBreak.CORNER_2Y.getIntegerValue(),
                     PersonalConfig.PistonForceBreak.CORNER_2Z.getIntegerValue())
-                    : emptyRegion("角点选区已清空，请重新设置两个角点");
+                    : emptyRegion("还没框选：按「选区取点」热键对准方块点两个角点");
                 case LITEMATICA -> fromLitematica();
         };
     }

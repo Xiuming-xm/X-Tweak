@@ -49,3 +49,9 @@ $RECYCLE.BIN/
 # ===== 本地覆盖/私有配置 =====
 local.properties
 *.local
+
+# ===== scratch =====
+docs/_scratch/
+build-verify.log
+
+build-deploy.log

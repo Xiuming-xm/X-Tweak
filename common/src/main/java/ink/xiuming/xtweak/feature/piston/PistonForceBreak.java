@@ -59,17 +59,30 @@ public final class PistonForceBreak
     }
 
     private static boolean cornerSelectionSet = true;
-    private static net.minecraft.client.multiplayer.ClientPacketListener cornerLastConnection;
-    private static net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> cornerLastDimension;
+    private static boolean pickNextCornerIsFirst = true;
+    private static final ink.xiuming.xtweak.feature.selection.SelectionLifecycle cornerLifecycle =
+            new ink.xiuming.xtweak.feature.selection.SelectionLifecycle();
 
     public static boolean isCornerSelectionSet()
     {
-        return cornerSelectionSet;
+        return cornerSelectionSet && hasMeaningfulCorners();
+    }
+
+    /** 六个坐标全是 0 说明从来没框过（旧版本默认值），不能当成一个位于原点的单格选区。 */
+    private static boolean hasMeaningfulCorners()
+    {
+        return PersonalConfig.PistonForceBreak.CORNER_1X.getIntegerValue() != 0
+                || PersonalConfig.PistonForceBreak.CORNER_1Y.getIntegerValue() != 0
+                || PersonalConfig.PistonForceBreak.CORNER_1Z.getIntegerValue() != 0
+                || PersonalConfig.PistonForceBreak.CORNER_2X.getIntegerValue() != 0
+                || PersonalConfig.PistonForceBreak.CORNER_2Y.getIntegerValue() != 0
+                || PersonalConfig.PistonForceBreak.CORNER_2Z.getIntegerValue() != 0;
     }
 
     public static void clearCornerSelection(String reason)
     {
         cornerSelectionSet = false;
+        pickNextCornerIsFirst = true;
         actionBarCorner("角点选区已清空" + (reason == null ? "" : "（" + reason + "）") + "，请重新设置");
     }
 
@@ -86,31 +99,12 @@ public final class PistonForceBreak
 
     private static void cornerLifecycleTick(net.minecraft.client.Minecraft minecraft)
     {
-        if (minecraft == null || minecraft.player == null || minecraft.level == null)
-        {
-            return;
-        }
+        String reason = cornerLifecycle.poll(minecraft);
 
-        net.minecraft.client.multiplayer.ClientPacketListener connection = minecraft.getConnection();
-        net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension = minecraft.level.dimension();
-
-        if (cornerLastConnection != null && connection != null && cornerLastConnection != connection)
+        if (reason != null && cornerSelectionSet)
         {
-            if (cornerSelectionSet)
-            {
-                clearCornerSelection("重新连接");
-            }
+            clearCornerSelection(reason);
         }
-        else if (cornerLastDimension != null && dimension != null && cornerLastDimension.equals(dimension) == false)
-        {
-            if (cornerSelectionSet)
-            {
-                clearCornerSelection("切换维度");
-            }
-        }
-
-        cornerLastConnection = connection;
-        cornerLastDimension = dimension;
     }
 
     private static void actionBarCorner(String message)
@@ -197,6 +191,61 @@ public final class PistonForceBreak
                 corner1 ? "1" : "2", x, y, z);
 
         return true;
+    }
+
+
+    /** 按键框选：第一次写角点 1，第二次写角点 2；只在按键框选模式下生效。 */
+    private static boolean pickPointFromCrosshair()
+    {
+        if (XTweakConfigs.Features.PISTON_FORCE_BREAK.getBooleanValue() == false)
+        {
+            return false;
+        }
+
+        if (currentMode() != PbMode.CORNER)
+        {
+            actionBarCorner("当前是投影选区模式：请改用木棍在 Litematica 里圈选区");
+
+            return true;
+        }
+
+        Minecraft minecraft = Minecraft.getInstance();
+        BlockPos pos = ink.xiuming.xtweak.feature.selection.CrosshairPicker.pointUnderCrosshair(minecraft);
+
+        if (pos == null)
+        {
+            actionBarCorner("准星没有对着方块，往方块上看一眼再按");
+
+            return true;
+        }
+
+        boolean corner1 = pickNextCornerIsFirst;
+        writeCorner(pos, corner1);
+        pickNextCornerIsFirst = corner1 == false;
+
+        actionBarCorner(corner1
+                ? "已设角点1 " + pos.toShortString() + "；再按一次设角点2"
+                : "已设角点2 " + pos.toShortString() + "；选区已就绪");
+
+        return true;
+    }
+
+    private static void writeCorner(BlockPos pos, boolean corner1)
+    {
+        cornerSelectionSet = true;
+
+        if (corner1)
+        {
+            PersonalConfig.PistonForceBreak.CORNER_1X.setIntegerValue(pos.getX());
+            PersonalConfig.PistonForceBreak.CORNER_1Y.setIntegerValue(pos.getY());
+            PersonalConfig.PistonForceBreak.CORNER_1Z.setIntegerValue(pos.getZ());
+        }
+        else
+        {
+            PersonalConfig.PistonForceBreak.CORNER_2X.setIntegerValue(pos.getX());
+            PersonalConfig.PistonForceBreak.CORNER_2Y.setIntegerValue(pos.getY());
+            PersonalConfig.PistonForceBreak.CORNER_2Z.setIntegerValue(pos.getZ());
+        }
     }
 
 
@@ -402,6 +451,9 @@ public final class PistonForceBreak
         }
 
         hotkeyCallbacksInstalled = true;
+
+        PersonalConfig.PistonForceBreak.PICK_POINT.getKeybind().setCallback(
+                (action, key) -> pickPointFromCrosshair());
 
         PersonalConfig.PistonForceBreak.SET_CORNER_1.action(() -> captureCorner(true));
         PersonalConfig.PistonForceBreak.SET_CORNER_2.action(() -> captureCorner(false));

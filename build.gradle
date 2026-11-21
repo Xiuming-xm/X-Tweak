@@ -36,10 +36,10 @@ subprojects {
     }
 
     tasks.withType(JavaCompile).configureEach {
-        // 1.0.6 起用 -g:none 压体积（对比 -g:source,lines 省约 153 KB）。
-        // 2026-11-21 04:09 的物品栏 NPE 真因是 ItemStateMixin 的 @Unique 字段初始化器，
-        // 已改成懒初始化（imo$identityOrCreate），与调试信息档位无关，可安全使用 -g:none。
-        // 需要可读的崩溃行号时，本行临时换成 "-g:lines"（+约 20 KB）或 "-g:source,lines" 再构建。
-        options.compilerArgs += ["-g:none"]
+        // 不要再用 -g:none！Mixin 合并 @Unique 字段初始化器需要行号表，关掉调试信息后
+        // 初始化器会被静默丢弃、字段保持 null，物品栏/世界渲染直接 NPE（2026-11-21 多次崩溃的真因：
+        // ItemStateMixin、ItemEntityCacheMixin 的缓存字段）。现在用 -g:source,lines，
+        // 源码里的懒初始化继续保留，作为双保险。
+        options.compilerArgs += ["-g:source,lines"]
     }
 }

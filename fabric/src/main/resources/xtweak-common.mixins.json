@@ -213,10 +213,7 @@
     "WidgetContainerAccessor",
     "WidgetContainerTextMixin",
     "ConfigBackgroundMixin",
-    "EntityNameTagHideMixin",
-    "LivingEntityPickableMixin",
     "compat.ConfigTitleDevModeMixin",
-    "compat.JadeRayTracingMixin",
     "compat.MalilibShiftOverwriteMixin",
     "compat.MultiPlayerGameModeEasyPlaceMixin",
     "fix.CrashGuardGuiRenderMixin"

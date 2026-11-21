@@ -57,13 +57,24 @@ abstract class WidgetSchematicBrowserMixin extends WidgetFileBrowserBase impleme
       remap = false
    )
    private void drawPreview(GuiContext drawContext, DirectoryEntry entry, CallbackInfo ci, @Local(name = {"y"}) int currentY) {
+      if (ink.xiuming.xtweak.feature.litematica.preview.PreviewRenderGuard.failed) {
+         return;
+      }
+
       SchematicPreviewWidget widget = this.schematicpreview_getSideWidget();
+
       if (widget != null && entry != null) {
-         int x = this.posX + this.totalWidth - this.infoWidth;
-         int height = Math.min(this.infoHeight, this.parent.getMaxInfoHeight());
-         int allowedHeight = height - (currentY - this.posY);
-         widget.setSchematic(entry.getFullPath());
-         widget.renderPreviewAndOverlay(drawContext, x, currentY, this.infoWidth, allowedHeight);
+         try {
+            int x = this.posX + this.totalWidth - this.infoWidth;
+            int height = Math.min(this.infoHeight, this.parent.getMaxInfoHeight());
+            int allowedHeight = height - (currentY - this.posY);
+            widget.setSchematic(entry.getFullPath());
+            widget.renderPreviewAndOverlay(drawContext, x, currentY, this.infoWidth, allowedHeight);
+         } catch (Throwable throwable) {
+            ink.xiuming.xtweak.feature.litematica.preview.PreviewRenderGuard.failed = true;
+            ink.xiuming.xtweak.feature.XtweakLog.once("litematicaPreview.renderFail", "投影预览", "渲染",
+                    "预览渲染抛异常，本次会话内已关闭预览：{}", throwable.toString());
+         }
       }
    }
 }

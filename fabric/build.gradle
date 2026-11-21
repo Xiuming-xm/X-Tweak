@@ -14,6 +14,7 @@ architectury {
 remapJar {
     def commonJar = project(":common").tasks.named("transformProductionFabric").get().archiveFile
     from(zipTree(commonJar))
+    exclude "ink/xiuming/xtweak/fabric/easter/**"
 }
 
 loom {
@@ -39,6 +40,9 @@ def agentJarTask = project(":agent").tasks.named("jar")
 
 processResources {
     inputs.property "version", mod_version
+
+    // 彩蛋已下线：源码保留在 src 之外的位置，样式与渲染实现不参与打包。
+    exclude "xtweak-easter.mixins.json"
 
     filesMatching(["fabric.mod.json", "xtweak-plugin.json"]) {
         expand "version": mod_version

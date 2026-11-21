@@ -189,8 +189,7 @@ public final class FeatureCategories
                 "showTestProjects",
                 "mixinSelfCheck",
                 "crashTest",
-                "glitchEasterEgg",
-
+    
 
                 "showHiddenOptions",
                 "storageLoadAccel",

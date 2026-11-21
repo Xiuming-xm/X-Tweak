@@ -2,9 +2,11 @@ package ink.xiuming.xtweak.feature;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import ink.xiuming.xtweak.config.ConfigEnums;
 import ink.xiuming.xtweak.config.PersonalConfig;
@@ -81,6 +83,7 @@ public final class EntityCountTracker
         List<String> filterList = PersonalConfig.EntityCount.FILTER_LIST.getStrings();
 
         Map<Key, MutableEntry> counts = new LinkedHashMap<>();
+        Set<String> filterSet = filterList.isEmpty() ? Set.of() : new HashSet<>(filterList);
 
         for (Entity entity : level.entitiesForRendering())
         {
@@ -89,9 +92,8 @@ public final class EntityCountTracker
                 continue;
             }
 
-            // 自己永远不算；污染源名单里的玩家也不计入（与拾取/nametag 屏蔽保持一致）。
-            if (entity == minecraft.player
-                    || ink.xiuming.xtweak.feature.easter.GlitchState.shouldHideEntity(entity))
+            // 自己永远不算。
+            if (entity == minecraft.player)
             {
                 continue;
             }
@@ -104,7 +106,7 @@ public final class EntityCountTracker
                 continue;
             }
 
-            if (filterAll && passesFilter(typeKey.toString(), whitelist, filterList) == false)
+            if (filterAll && passesFilter(typeKey.toString(), whitelist, filterSet) == false)
             {
                 continue;
             }
@@ -180,14 +182,14 @@ public final class EntityCountTracker
         return text;
     }
 
-    private static boolean passesFilter(String typeId, boolean whitelist, List<String> filterList)
+    private static boolean passesFilter(String typeId, boolean whitelist, Set<String> filterSet)
     {
-        if (filterList.isEmpty())
+        if (filterSet.isEmpty())
         {
             return true;
         }
 
-        return filterList.contains(typeId) == whitelist;
+        return filterSet.contains(typeId) == whitelist;
     }
 
     private static ConfigEnums.EntityCountMode mode()
