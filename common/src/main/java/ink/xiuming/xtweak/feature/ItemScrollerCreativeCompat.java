@@ -16,14 +16,14 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * ItemScroller 的「丢弃所有同类物品」在创造模式背包里不工作。
- *
- * <p>ItemScroller 原逻辑依赖当前 HandledScreen 的 hoveredSlot / 容器关系，
- * 创造模式的 ItemPickerMenu / SlotWrapper 组合会让它提前退出。这里直接在
- * KeybindCallbacks 入口接管创造模式下的这个快捷键，按当前槽位所在容器
- * 找出所有同物品槽位，再调用原版 slotClicked(..., THROW) 丢弃。</p>
- */
+
+
+
+
+
+
+
+
 public final class ItemScrollerCreativeCompat
 {
     private static boolean initialized;

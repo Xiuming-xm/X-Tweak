@@ -2,7 +2,7 @@ package ink.xiuming.xtweak.config;
 
 import java.util.Map;
 
-/** 旧版本配置键名到新键名的映射；读取旧 xtweak.json 时自动迁移。 */
+
 public final class LegacyConfigNames
 {
     private static final Map<String, String> RENAMES = Map.ofEntries(

@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 import fi.dy.masa.malilib.config.IConfigBase;
 import ink.xiuming.xtweak.options.CrossModEdit;
 
-/** 其他 Malilib 配置页面的改名 / Tooltip 编辑框，布局与 X-Tweak 原生一致。 */
+
 public final class CrossModRenameScreen extends Screen
 {
     private final Screen parent;
@@ -70,7 +70,7 @@ public final class CrossModRenameScreen extends Screen
                 .bounds(left + 246, top + 172, 74, 20).build());
     }
 
-    /** 取界面实际显示的 Tooltip：优先本页的 HoverInfoProvider（LPCTools 用这个），再退回原文。 */
+    
     private String originalTooltip()
     {
         String custom = CrossModEdit.tooltip(this.page, this.config);
@@ -97,7 +97,7 @@ public final class CrossModRenameScreen extends Screen
                 {
                     String info = provider.getHoverInfo(this.config);
 
-                    // 有的模组把 Tooltip 提供器实现成"返回名字"，这种情况不要用。
+                    
                     if (info != null && info.isBlank() == false
                             && info.equals(CrossModEdit.originalName(this.config)) == false)
                     {

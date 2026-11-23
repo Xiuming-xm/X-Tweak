@@ -18,13 +18,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import fi.dy.masa.malilib.util.StringUtils;
 
-/**
- * 跨模组编辑模式：只保存"在对方页面上做的排列/改名/Tooltip/隐藏"，
- * 不写对方模组的任何文件，也不改配置值。
- *
- * <p>数据编码成 {@code page \u0001 kind \u0001 name \u0001 value} 存进一个隐藏字符串表，
- * kind = order / name / tip / hide。</p>
- */
+
+
+
+
+
+
+
 public final class CrossModEdit
 {
     private static final char SEP = (char) 1;
@@ -54,7 +54,7 @@ public final class CrossModEdit
     private static final Map<String, Map<String, String>> NAMES = new LinkedHashMap<>();
     private static final Map<String, Map<String, String>> TIPS = new LinkedHashMap<>();
     private static final Map<String, Set<String>> HIDDEN = new LinkedHashMap<>();
-    /** 第一次改写前记录的原名 / 原 Tooltip，用于灰色隐藏显示 + 重置原文。 */
+    
     private static final Map<String, String> BASE_NAMES = new java.util.LinkedHashMap<>();
     private static final Map<String, String> BASE_TIPS = new java.util.LinkedHashMap<>();
     private static boolean loaded;
@@ -108,7 +108,7 @@ public final class CrossModEdit
         return true;
     }
 
-    /** 导入/应用档案后丢弃缓存，从配置重新读。 */
+    
     public static void reload()
     {
         loaded = false;
@@ -121,7 +121,7 @@ public final class CrossModEdit
         ensureLoaded();
     }
 
-    /** 真正拖动：按下时记录源行，按住移动时把源行插到鼠标所在行前面，松开结束。 */
+    
     public static void setCurrentList(String page, ink.xiuming.xtweak.gui.ICrossModList list)
     {
         currentListPage = page == null ? "" : page;
@@ -163,7 +163,7 @@ public final class CrossModEdit
 
         if (dragSource == null)
         {
-            // 兜底：对方页面如果没把点击事件送到 GuiConfigsBase，就在左键按下时从标签区起拖
+            
             if (list.xtweak$isLabelArea(mouseX, mouseY))
             {
                 dragSource = list.xtweak$configAt(mouseY);
@@ -189,7 +189,7 @@ public final class CrossModEdit
         move(pageOf(screen), dragSourceName, target.getName(), list.xtweak$configNames());
         list.xtweak$refresh();
 
-        // 列表重建后行对象是新的，重新按名字绑定，隐藏源行/ghost 才不会失效。
+        
         IConfigBase rebuilt = list.xtweak$configByName(dragSourceName);
 
         if (rebuilt != null)
@@ -206,7 +206,7 @@ public final class CrossModEdit
         dragWasDown = false;
     }
 
-    /** 源行判定按名字比较：部分模组页面每帧重建 wrapper，引用会变。 */
+    
     public static boolean isDragSource(IConfigBase config)
     {
         return config != null && dragSourceName != null && dragSourceName.equals(config.getName());
@@ -222,7 +222,7 @@ public final class CrossModEdit
         return dragSource;
     }
 
-    // ---- 右键菜单：和 X-Tweak 原生一样是屏幕内覆盖层，不是新界面 ----
+    
 
     public record ContextEntry(String label, Runnable action)
     {
@@ -269,7 +269,7 @@ public final class CrossModEdit
         contextY = Math.max(4, Math.min(y, screen.height - 34 - 4));
     }
 
-    /** 空白处右键：弹出「进入编辑模式」。 */
+    
     public static void openEnterEditContext(Screen screen, int x, int y)
     {
         CONTEXT.clear();
@@ -280,7 +280,7 @@ public final class CrossModEdit
         contextY = Math.max(4, Math.min(y, screen.height - 34 - 4));
     }
 
-    /** 编辑模式下右键空白处：保存并退出 / 不保存退出。 */
+    
     public static void openExitContext(Screen screen, int x, int y)
     {
         CONTEXT.clear();
@@ -359,7 +359,7 @@ public final class CrossModEdit
         return contextY;
     }
 
-    /** 绘制时把被屏幕边缘夹紧后的真实菜单位置/大小记下来，点击判定和绘制才一致。 */
+    
     public static void setContextBounds(int x, int y, int width, int height)
     {
         contextX = x;
@@ -404,7 +404,7 @@ public final class CrossModEdit
         sessionHidden = new LinkedHashSet<>(HIDDEN.getOrDefault(page, new LinkedHashSet<>()));
     }
 
-    /** 保存位置：把本次会话的预览写进配置。 */
+    
     public static void confirmSession()
     {
         if (editing == false)
@@ -421,7 +421,7 @@ public final class CrossModEdit
         persist();
     }
 
-    /** ESC / 取消：丢弃本次会话的全部预览。 */
+    
     public static void cancelSession()
     {
         if (editing == false)
@@ -519,7 +519,7 @@ public final class CrossModEdit
         return hidden != null && hidden.contains(config.getName());
     }
 
-    /** 行实际渲染用的 Comment：wrapper 自身优先，其次内部 config。 */
+    
     private static String commentOf(IConfigBase config)
     {
         if (config == null)
@@ -538,7 +538,7 @@ public final class CrossModEdit
         return target == config ? own : target.getComment();
     }
 
-    /** 部分模组的布尔热键包装类把名字/显示委托给内部 config，必须改内部对象。 */
+    
     private static IConfigBase textTarget(IConfigBase config)
     {
         if (config instanceof fi.dy.masa.malilib.config.options.BooleanHotkeyGuiWrapper wrapper)
@@ -549,7 +549,7 @@ public final class CrossModEdit
         return config;
     }
 
-    /** 行实际显示的文本：自定义名优先，隐藏项加灰色前缀。只影响绘制，不改配置对象。 */
+    
     public static String displayText(String page, IConfigBase config)
     {
         if (config == null)
@@ -568,14 +568,14 @@ public final class CrossModEdit
         return text;
     }
 
-    /** 自定义 Tooltip；没有自定义时返回 null，让页面用原文。 */
+    
     public static String tooltipText(String page, IConfigBase config)
     {
         String tip = tooltip(page, config);
         return tip == null ? null : tip.replace("\\n", "\n");
     }
 
-    /** Comment 是翻译键时取当前语言译文；不是键或取不到则返回 null。 */
+    
     public static String translatedComment(IConfigBase config)
     {
         if (config == null)
@@ -611,13 +611,13 @@ public final class CrossModEdit
         return config == null ? null : commentOf(config);
     }
 
-    /** 当前语言下的原始显示名（忽略自定义改名）。 */
+    
     public static String originalName(IConfigBase config)
     {
         return config == null ? "" : config.getConfigGuiDisplayName();
     }
 
-    /** 原始 Tooltip（忽略自定义 Tooltip）。 */
+    
     public static String originalTooltip(IConfigBase config)
     {
         String translated = translatedComment(config);
@@ -632,7 +632,7 @@ public final class CrossModEdit
                 ? raw : ink.xiuming.xtweak.requirements.FeatureRequirements.originalHoverInfo(config);
     }
 
-    /** 清掉自定义文本，恢复原文显示。 */
+    
     public static void resetText(String page, IConfigBase config)
     {
         if (config == null)
@@ -696,7 +696,7 @@ public final class CrossModEdit
         save();
     }
 
-    /** 把 source 移到 target 前面；current 用来在第一次拖动时建立该页面的初始顺序。 */
+    
     public static void move(String page, String source, String target, List<String> current)
     {
         if (source == null || target == null || source.equals(target))
@@ -730,8 +730,8 @@ public final class CrossModEdit
         }
         else
         {
-            // 原生逻辑：向下拖放到目标行之后，向上拖放到目标行之前，
-            // 这样才可能把一行放到最后一行。
+            
+            
             int insert = targetAfter + (from < to && from >= 0 ? 1 : 0);
             order.add(Math.max(0, Math.min(insert, order.size())), source);
         }

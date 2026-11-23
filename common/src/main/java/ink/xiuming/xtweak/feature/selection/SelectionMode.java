@@ -4,10 +4,10 @@ import fi.dy.masa.malilib.config.IConfigOptionListEntry;
 import fi.dy.masa.malilib.util.StringUtils;
 import ink.xiuming.xtweak.feature.piston.PbCompat;
 
-/**
- * 框选来源双模式：自带取点（默认）/ 投影选区。
- * 没装 Litematica 时投影档显示「未安装」，并且循环切换会跳过它。
- */
+
+
+
+
 public enum SelectionMode implements IConfigOptionListEntry
 {
     BUILTIN("builtin", "xtweak.config.value.selectionMode.builtin"),

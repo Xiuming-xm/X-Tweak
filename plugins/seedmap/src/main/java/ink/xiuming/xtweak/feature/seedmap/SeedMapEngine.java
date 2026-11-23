@@ -162,7 +162,7 @@ public final class SeedMapEngine
 
     private final Map<Long, Density> structureKeys = new java.util.HashMap<>();
 
-    /** 递增计数：每扫描完一批结构 +1，覆盖层用它决定是否要重算结构绘制缓存。 */
+    
     private final AtomicInteger structureStamp = new AtomicInteger();
 
     private final Object structureLock = new Object();
@@ -190,22 +190,22 @@ public final class SeedMapEngine
         }
     });
 
-    /** 主线程要用的“附加结构”（要塞 / 出生点）结果。改到附属线程算，避免打开地图第一帧卡一下。 */
+    
     private volatile List<SeedMapStructures.Found> strongholds = List.of();
 
     private volatile List<SeedMapStructures.Found> spawn = List.of();
 
-    /** 上面两份结果对应的快照；为 null 表示还没算完（此时覆盖层先不画这两类图标）。 */
+    
     private volatile Snapshot extrasLoadedSnapshot;
 
     private final Object extrasLock = new Object();
 
     private boolean extrasPending;
 
-    /** 递增计数：每补算完一批附加结构 +1，覆盖层用它决定是否要失效结构绘制缓存。 */
+    
     private final AtomicInteger extrasStamp = new AtomicInteger();
 
-    /** 附属结构（要塞 / 出生点）专用线程：只做一次性的重活，不和群系采样、结构扫描抢线程。 */
+    
     private final ExecutorService extrasWorker = Executors.newSingleThreadExecutor(new ThreadFactory()
     {
         @Override
@@ -307,7 +307,7 @@ public final class SeedMapEngine
 
     private void clear()
     {
-        // 不再因 snapshot 为空提前返回：停用时要能把结构 / 群系缓存和句柄一并清掉
+        
         this.snapshot = null;
 
         synchronized (this.views)
@@ -357,7 +357,7 @@ public final class SeedMapEngine
         }
     }
 
-    /** 插件停用 / 卸载：丢掉快照、采样 / 结构缓存，并释放主线程用的原生句柄。 */
+    
     public void release()
     {
         this.seedDataRequested = false;
@@ -832,7 +832,7 @@ public final class SeedMapEngine
 
         requestExtras(snap);
 
-        // 还没算完就先返回空：宁可在打开地图的头几帧少画两个图标，也不要把同步重活压在渲染线程上。
+        
         return snap.equals(this.extrasLoadedSnapshot) ? this.strongholds : List.of();
     }
 
@@ -850,17 +850,17 @@ public final class SeedMapEngine
         return snap.equals(this.extrasLoadedSnapshot) ? this.spawn : List.of();
     }
 
-    /** 覆盖层用它判断“要塞 / 出生点”是否又补算完一批，从而失效自己的结构绘制缓存。 */
+    
     public int extrasStamp()
     {
         return this.extrasStamp.get();
     }
 
-    /**
-     * 要塞枚举（要迭代上百个）和出生点定位（要做世界范围群系搜索）都是同步重活。
-     * 以前它们在渲染线程第一次画结构图标就地算完，打开地图会明显卡一下；
-     * 现在丢到附属线程算，算完前先不画这两类图标，算完后的下一帧自动出现。
-     */
+    
+
+
+
+
     private void requestExtras(Snapshot snap)
     {
         synchronized (this.extrasLock)
@@ -894,7 +894,7 @@ public final class SeedMapEngine
 
         try
         {
-            // 用独立句柄：主线程的 viable() 还在用 mainHandle，不能让两个线程共用同一个原生 Generator。
+            
             handle = NativeSeedMap.create();
 
             if (handle == 0)
@@ -914,7 +914,7 @@ public final class SeedMapEngine
 
             if (snap.equals(this.snapshot) == false)
             {
-                // 算的过程中换世界 / 换种子了：这条结果直接丢掉，等新快照再排一次。
+                
                 return;
             }
 
@@ -947,7 +947,7 @@ public final class SeedMapEngine
         }
     }
 
-    /** 覆盖层用它判断“后台结构扫描”是否又完成了一批，从而失效自己的结构绘制缓存。 */
+    
     public int structureStamp()
     {
         return this.structureStamp.get();

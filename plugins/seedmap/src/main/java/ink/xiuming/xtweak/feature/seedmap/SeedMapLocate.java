@@ -444,7 +444,7 @@ public final class SeedMapLocate
 
     private static List<Hit> searchBiome(SeedMapEngine.Snapshot snap, int biome, int originX, int originZ)
     {
-        // 后台线程可能在下一次 tick 前才跑到这里：停用后不要再碰原生库
+        
         if (SeedMapPlugin.isActive() == false)
         {
             return List.of();
@@ -629,7 +629,7 @@ public final class SeedMapLocate
     private static List<Hit> searchStructure(SeedMapEngine.Snapshot snap, SeedMapStructure type,
             int originX, int originZ)
     {
-        // 同 searchBiome：停用后（含还在跑的后台任务）不要再碰原生库
+        
         if (SeedMapPlugin.isActive() == false)
         {
             return List.of();

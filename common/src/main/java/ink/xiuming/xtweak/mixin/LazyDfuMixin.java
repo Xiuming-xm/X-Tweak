@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ink.xiuming.xtweak.config.PersonalConfig;
 import ink.xiuming.xtweak.config.XTweakConfigs;
 
-/** 启动完成后做一次 GC（放在客户端初始化收尾）。 */
+
 @Mixin(net.minecraft.client.Minecraft.class)
 public abstract class LazyDfuMixin
 {

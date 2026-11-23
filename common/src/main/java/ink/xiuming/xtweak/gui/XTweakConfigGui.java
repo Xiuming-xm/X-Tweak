@@ -64,7 +64,7 @@ public class XTweakConfigGui extends GuiConfigsBase {
    private static final int YACL_TAB_HIT_BOTTOM = 50;
    private static final int YACL_SCROLL_STEP = 24;
    private static int tabRowsHeight = 20;
-   // 首次进入（或本次游戏第一次打开界面）默认落在"通用"分类
+   
    private static ConfigGuiTab lastTab = ConfigGuiTab.GENERAL;
    private static final List<ConfigGuiTab> tabOrder = new ArrayList<>();
    private ConfigGuiTab draggingTab;
@@ -283,7 +283,7 @@ public class XTweakConfigGui extends GuiConfigsBase {
          this.favoritesFilterButton = var8;
       }
 
-      // 插件管理器入口：非 YACL 风格接在页签行末尾并跟随换行；YACL 风格下按钮区被裁剪，固定在页签行最左端。
+      
       String pluginManagerText = StringUtils.translate("xtweak.plugin.button.open", new Object[0]);
       this.pluginManagerButton = new YaclStyleTabButton(0, 0, -1, 20, pluginManagerText);
 
@@ -396,7 +396,7 @@ public class XTweakConfigGui extends GuiConfigsBase {
          }
       }
 
-      // 插件管理器入口也要占位：页签行排不下时会换到下一行，这里补算行数，避免按钮盖住列表。
+      
       int var11 = var2;
 
       if (ConfigFavorites.isEnabled()) {
@@ -458,7 +458,7 @@ public class XTweakConfigGui extends GuiConfigsBase {
          lastTab = var1;
          this.updateTabButtons();
          if (this.getListWidget() != null) {
-            // 先把这次刷新标记成「换页」，列表才会用左侧滑入而不是整页抬高一行。
+            
             SmoothMotion.markTabSwitch();
             ((WidgetListConfigOptions)this.getListWidget()).refreshEntries();
          }
@@ -535,12 +535,12 @@ public class XTweakConfigGui extends GuiConfigsBase {
             this.setListPosition(this.getListX(), 26 + this.tabRowsHeight + 2);
          }
 
-         // 拖动分类页换位后，让各页从旧位置平滑滑到新位置。
+         
          SmoothMotion.animateTabs(previousPositions, this.tabPositions());
       }
    }
 
-   /** 当前分类页按钮的坐标，用于换位后的平滑动画。 */
+   
    private java.util.Map<String, double[]> tabPositions() {
       final java.util.Map<String, double[]> positions = new java.util.HashMap<>();
 
@@ -598,7 +598,7 @@ public class XTweakConfigGui extends GuiConfigsBase {
       if (this.draggingTab != null) {
          this.draggingTab = null;
 
-         // 编辑模式里分类拖动只是预览：确认时统一保存，取消时重新读回。
+         
          if (ConfigUiLayout.isEditMode() == false) {
             saveTabOrder();
          }
@@ -606,7 +606,7 @@ public class XTweakConfigGui extends GuiConfigsBase {
    }
 
    public void render(GuiGraphics var1, int var2, int var3, float var4) {
-      // 折叠动画到时间就收尾：真正收起分组并刷新列表
+      
       SmoothMotion.tick();
       this.pollDragScroll(var2, var3);
       this.lastPartialTick = var4;
@@ -632,7 +632,7 @@ public class XTweakConfigGui extends GuiConfigsBase {
          var1.blit(RenderPipelines.GUI_TEXTURED, Screen.FOOTER_SEPARATOR, 0, var4 + this.getBrowserHeight(), 0.0F, 0.0F, this.width, 2, 32, 2);
       }
 
-      // 背景画完、标题与控件画之前：给插件留的"配置界面背景层"钩子。
+      
       ConfigScreenBackgrounds.render(var1, this, var2, var3, this.lastPartialTick);
    }
 
@@ -680,7 +680,7 @@ public class XTweakConfigGui extends GuiConfigsBase {
       super.onClose();
    }
 
-   /** 打开配置界面时把插件 jar 直接拖进窗口即可添加：热加载插件立即生效，Fabric 插件仍需重启。 */
+   
    @Override
    public void onFilesDrop(List<Path> paths) {
       if (paths == null || paths.isEmpty()) {
@@ -743,12 +743,12 @@ public class XTweakConfigGui extends GuiConfigsBase {
          return true;
       }
 
-      // 编辑模式下屏蔽普通控件/文本框的键盘交互，只保留退出入口。
+      
       return ConfigUiLayout.isEditMode() || super.onKeyTyped(event);
    }
 
 
-   /** ESC 只退出编辑模式并丢弃预览，不关闭界面、不保存位置。 */
+   
    private boolean handleMoveEscape(KeyEvent event) {
       if (ConfigUiLayout.isEditMode() && event.key() == GLFW.GLFW_KEY_ESCAPE) {
          this.exitEditMode(false);
@@ -766,7 +766,7 @@ public class XTweakConfigGui extends GuiConfigsBase {
       }
    }
 
-   /** save=true 保存位置；false 丢弃预览。两者都会关闭编辑模式。 */
+   
    private void exitEditMode(boolean save) {
       this.finishTabDrag();
 
@@ -797,7 +797,7 @@ public class XTweakConfigGui extends GuiConfigsBase {
       return this.activeKeybindButton != null;
    }
 
-   /** 拖动滚动：按下时只记录起点，不拦截点击；移动超过阈值后接管（搜索栏下方整个列表都算拖动区）。 */
+   
    private void beginDragScroll(int mouseX, int mouseY) {
       if (MalilibDragScroll.isEnabled() == false) {
          return;
@@ -820,7 +820,7 @@ public class XTweakConfigGui extends GuiConfigsBase {
          return;
       }
 
-      // 可交互处（开关/滑条/输入框/曲线图）仍然让给控件自己处理，只拖动空白区域。
+      
       if (var4.isMouseOverInteractive(mouseX, mouseY)) {
          return;
       }
@@ -865,14 +865,14 @@ public class XTweakConfigGui extends GuiConfigsBase {
       int var5 = MalilibDragScroll.dragValue(
             var4, this.dragScrollStartValue, this.dragScrollStartY, mouseY, var3.getEntryHeightPixels());
 
-      // 记录最近的速度：松手时用它决定要不要"甩"出去一点
+      
       final long sampleNow = System.nanoTime();
       final double sampleDt = (sampleNow - this.dragSampleNanos) / 1_000_000.0D;
 
       if (sampleDt > 0.5D) {
          final double instant = (var5 - this.dragSampleValue) / sampleDt;
 
-         // 有位移才更新速度；没位移只做温和衰减，免得一帧停顿就把甩动的速度抹掉
+         
          if (instant != 0.0D) {
             this.dragVelocity = this.dragVelocity * 0.35D + instant * 0.65D;
          } else {
@@ -891,7 +891,7 @@ public class XTweakConfigGui extends GuiConfigsBase {
       return true;
    }
 
-   /** 松手：如果刚才是快速甩动，按速度给一段沿曲线减速的惯性滚动；正常拖动几乎不生效。 */
+   
    private void startInertia() {
       this.inertiaActive = false;
 
@@ -932,7 +932,7 @@ public class XTweakConfigGui extends GuiConfigsBase {
       this.dragVelocity = 0.0D;
    }
 
-   /** 每帧推进惯性：用配置里的曲线把"滑行进度"映射成距离比例。 */
+   
    private void stepInertia() {
       if (!this.inertiaActive) {
          return;
@@ -988,10 +988,10 @@ public class XTweakConfigGui extends GuiConfigsBase {
       return var1;
    }
 
-   /**
-    * 每帧轮询：1.21.11 下 malilib 的 onMouseDragged / onMouseReleased 在列表界面里不一定会被派发，
-    * 所以拖动滚动改成「每帧读真实鼠标状态 + 移动超过阈值才接管」，普通点击不受影响。
-    */
+   
+
+
+
    private void pollDragScroll(int mouseX, int mouseY) {
       boolean var3 = ink.xiuming.xtweak.util.MouseButtons.isLeftDown();
 
@@ -1057,7 +1057,7 @@ public class XTweakConfigGui extends GuiConfigsBase {
    }
 
    public boolean onMouseClicked(MouseButtonEvent var1, boolean var2) {
-      // 玩家重新上手：立刻停掉惯性，避免抢滚动
+      
       this.stopInertia();
 
       if (var1.button() == 0) {
@@ -1159,7 +1159,7 @@ public class XTweakConfigGui extends GuiConfigsBase {
          && var3 < (double)(this.getListY() + this.getBrowserHeight());
    }
 
-   /** 编辑模式下右键分类页：重命名分类（名称 + Tooltip）。 */
+   
    private void openTabContextMenu(ConfigGuiTab var1, int var2, int var3) {
       this.contextConfig = null;
       this.contextEntries.clear();
@@ -1170,7 +1170,7 @@ public class XTweakConfigGui extends GuiConfigsBase {
       this.showContextMenu(var2, var3);
    }
 
-   /** 悬停分类页时显示自定义 Tooltip（没有自定义就不显示）。 */
+   
    private void drawTabTooltip(GuiGraphics var1, int var2, int var3) {
       if (this.contextMenuOpen) {
          return;
@@ -1194,7 +1194,7 @@ public class XTweakConfigGui extends GuiConfigsBase {
 
       if (ink.xiuming.xtweak.util.math.MathTooltip.containsMath(legacy)) {
          try {
-            // 含 $...$ 的提示由自绘 tooltip 排版：原版 tooltip 的 Component 表达不了上下标与分式
+            
             ink.xiuming.xtweak.util.math.MathTooltip.draw(var1, this.font, var2, var3,
                     java.util.List.of(legacy.split("\n")));
             mathDrawn = true;
@@ -1208,18 +1208,18 @@ public class XTweakConfigGui extends GuiConfigsBase {
       }
    }
 
-   /** 把布局里保存的转义换行（字面量反斜杠+n）还原成真实换行。 */
+   
    private static String unescapeNewlines(String text) {
       return text.replace("\\n", "\n");
    }
 
-   /** 右键选项本身：隐藏 / 显示 / 重命名。 */
+   
    public void openContextMenu(IConfigBase var1, int var2, int var3) {
       if (var1 != null) {
          this.contextConfig = var1;
          this.contextEntries.clear();
 
-         // “显示隐藏项目”不能被隐藏，否则关闭后就没有入口再把它找回来。
+         
          if (ConfigUiLayout.isHidingLocked(var1) == false)
          {
             boolean var4 = ConfigUiLayout.isHidden(var1);
@@ -1237,8 +1237,8 @@ public class XTweakConfigGui extends GuiConfigsBase {
       }
    }
 
-   /** 右键空白位置：仅作为进入编辑模式的额外入口。 */
-   /** 编辑模式下右键空白区域：保存并退出 / 不保存退出。 */
+   
+   
    private void openEditExitContext(int var1, int var2) {
       this.contextConfig = null;
       this.contextEntries.clear();
@@ -1398,7 +1398,7 @@ public class XTweakConfigGui extends GuiConfigsBase {
          var2 += this.favoritesFilterButton.getWidth() + 2;
       }
 
-      // 插件管理器入口固定在页签行最左端；页签整体右移它的宽度，横向滚动范围相应扩大。
+      
       int var3 = this.pluginManagerButton != null ? this.pluginManagerButton.getWidth() + 4 : 0;
       this.maxTabScroll = Math.max(0, 10 + var3 + var2 - var1);
       this.tabScrollOffset = Math.max(0, Math.min(this.tabScrollOffset, this.maxTabScroll));
@@ -1418,7 +1418,7 @@ public class XTweakConfigGui extends GuiConfigsBase {
       }
    }
 
-   /** 插件语言 / 显示名热更新后重建界面（重读布局 + 重新生成标签和列表）。 */
+   
    public void refreshAfterLanguageChange() {
       try {
          ConfigUiLayout.reloadFromConfig();
@@ -1434,13 +1434,13 @@ public class XTweakConfigGui extends GuiConfigsBase {
          var1.addAll(Instance.OPTIONS);
       } else {
          var1.addAll(FeatureCategories.optionsOf(var2, Features.OPTIONS));
-         // 调试页只留「打开配置界面 / 插件管理器」两个热键（示例页默认隐藏，只能放这里）
+         
          if (var2 == Category.DEBUG) {
             var1.addAll(Generic.HOTKEY_OPTIONS);
          }
 
-         // 界面平滑动画属于「通用」页：以前跟着 Generic.OPTIONS 一起掉进了调试页，
-         // 结果动画生效、开关却找不到。这里固定挂回「通用」页（可折叠分组）。
+         
+         
          if (var2 == Category.GENERAL) {
             var1.addAll(HudEditing.OPTIONS);
             var1.add(Generic.UI_MOTION_GROUP);
@@ -1531,7 +1531,7 @@ public class XTweakConfigGui extends GuiConfigsBase {
       for (IConfigBase var5 : sortedSiblings(var2)) {
          if (isRowVisible(var5)) {
             Integer var6 = this.depthByConfig.get(var5);
-            // 深度表偶尔会把已经嵌套展示的项记成顶层（插件/热加载重登记），这里以实际遍历层级兜底。
+            
             ConfigIndent.applyIndent(var5, var6 == null ? var3 : Math.max(var6, var3));
             var1.add(new ConfigOptionWrapper(var5));
             if (var5 instanceof IConfigWithSettings var7 && var7.isExpanded()) {

@@ -3,10 +3,10 @@ package ink.xiuming.xtweak.options;
 import fi.dy.masa.malilib.config.options.ConfigBoolean;
 import ink.xiuming.xtweak.requirements.FeatureRequirements;
 
-/**
- * 与某些模组功能重复的开关：只要对应模组存在，就强制视为关闭，
- * 并在名称/说明里标出冲突，避免玩家同时开启两套相同功能。
- */
+
+
+
+
 public class ConfigBooleanConflicting extends ConfigBoolean
 {
     private final String[] conflictingMods;

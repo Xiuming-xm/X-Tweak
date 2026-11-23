@@ -4,7 +4,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import static org.lwjgl.opengl.GL43.*;
 
-// 按需在 GPU 准备掉落物实例变换。
+
 final class GpuInstanceProcessor implements AutoCloseable {
     private final int program;
 

@@ -28,12 +28,12 @@ import ink.xiuming.xtweak.hud.HudSize;
 import ink.xiuming.xtweak.gui.ConfigScreenBackgrounds;
 import ink.xiuming.xtweak.requirements.FeatureRequirements;
 
-/**
- * 每个插件一份的注册上下文。
- *
- * <p>onLoad 阶段的所有注册都先缓冲，onLoad 成功后才提交到全局（配置项 / 分类 / 界面布局 / HUD / tick）；
- * onLoad 抛异常或提交失败则整体丢弃，不留半份注册。插件禁用时停止 tick / HUD 回调并保留配置项。</p>
- */
+
+
+
+
+
+
 final class PluginContextImpl implements PluginContext
 {
     private static final String TAG = "插件";
@@ -51,10 +51,10 @@ final class PluginContextImpl implements PluginContext
     private final List<Runnable> tickEnds = new CopyOnWriteArrayList<>();
     private final List<ConfigBackgroundRenderer> registeredBackgrounds = new ArrayList<>();
 
-    /** 已声明的条件（按配置项 name 索引）；提交统一调用 FeatureRequirements.attach。 */
+    
     private final Map<String, PluginConditionsImpl> conditions = new LinkedHashMap<>();
 
-    /** 已提交的注册项：卸载插件时用来从全局表里摘掉（HUD / 功能表）。 */
+    
     private final List<IConfigBase> registeredOptions = new ArrayList<>();
     private final Set<String> registeredHudIds = new LinkedHashSet<>();
 
@@ -82,7 +82,7 @@ final class PluginContextImpl implements PluginContext
     @Override
     public boolean isEnabled()
     {
-        // onLoad 阶段还没有提交，但插件正在被启用，此时也应回答"是"；禁用后 active 为 false。
+        
         return this.active || this.committed == false;
     }
 
@@ -128,7 +128,7 @@ final class PluginContextImpl implements PluginContext
             this.conditions.put(option.getName(), declared);
         }
 
-        // 已经提交过的配置项：立即刷新一次 Tooltip，不用等下一次重载。
+        
         if (this.committed)
         {
             this.attachConditions(option);
@@ -261,7 +261,7 @@ final class PluginContextImpl implements PluginContext
         }
     }
 
-    /** onLoad 成功后提交全部缓冲注册；返回 false 表示已回滚、插件应标记 FAILED。 */
+    
     synchronized boolean commit()
     {
         if (this.committed)
@@ -307,7 +307,7 @@ final class PluginContextImpl implements PluginContext
             this.committed = true;
             this.active = true;
 
-            // 配置项已经进了功能表，此时才能安全注册可用性并刷新 Tooltip。
+            
             for (PluginConditionsImpl declared : this.conditions.values())
             {
                 this.attachConditions(declared.option());
@@ -348,13 +348,13 @@ final class PluginContextImpl implements PluginContext
         this.active = active && this.committed;
     }
 
-    /** 已提交进全局功能表的配置项（复制一份，避免外部改动）。 */
+    
     List<IConfigBase> registeredOptions()
     {
         return new ArrayList<>(this.registeredOptions);
     }
 
-    /** 该实例是否由本插件提交注册过（主配置读写时用身份判断，不依赖 equals）。 */
+    
     boolean containsOption(IConfigBase option)
     {
         if (option == null)
@@ -373,13 +373,13 @@ final class PluginContextImpl implements PluginContext
         return false;
     }
 
-    /** 已注册的 HUD 元素 id（复制一份）。 */
+    
     Set<String> registeredHudIds()
     {
         return new LinkedHashSet<>(this.registeredHudIds);
     }
 
-    /** 卸载插件时由内核调用：清掉注册记账（全局表由内核负责摘除）。 */
+    
     void clearRegistrations()
     {
         for (ConfigBackgroundRenderer renderer : this.registeredBackgrounds)
@@ -393,7 +393,7 @@ final class PluginContextImpl implements PluginContext
         this.registeredHudIds.clear();
     }
 
-    /** 包一层插件状态判断：禁用后不渲染，但重新启用后回调还在。 */
+    
     private void registerManagedBackground(ConfigBackgroundRenderer delegate)
     {
         ConfigBackgroundRenderer managed = (graphics, screen, mouseX, mouseY, tickDelta) ->
@@ -432,7 +432,7 @@ final class PluginContextImpl implements PluginContext
         }
     }
 
-    /** 主线程执行该插件的 tick 回调；任一回调抛异常则停掉该插件（只报一次）。 */
+    
     void runTicks(Minecraft minecraft)
     {
         if (this.committed == false || this.active == false)
@@ -481,10 +481,10 @@ final class PluginContextImpl implements PluginContext
     {
     }
 
-    /**
-     * 包在插件注册的 HUD 元素外面：插件被禁用后不再渲染 / 不再隐藏自己造成布局异常，
-     * 但布局的读写仍然转发给插件元素，保证禁用再启用后位置不丢。
-     */
+    
+
+
+
     private static final class ManagedHudElement implements HudElement
     {
         private final PluginContextImpl context;

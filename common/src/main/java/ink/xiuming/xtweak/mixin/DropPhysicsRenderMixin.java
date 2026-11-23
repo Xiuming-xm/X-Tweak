@@ -47,8 +47,8 @@ public abstract class DropPhysicsRenderMixin extends EntityRenderer<ItemEntity, 
             return;
         }
 
-        // 只有"没被实例化接管"的掉落物才会走到这里（实例化会先把它们从渲染表里摘掉），
-        // 所以这里必须照常套物理姿态：否则发光掉落物会既没有实例化物理、也没有原版物理。
+        
+        
         if (state == null || state.item.isEmpty())
         {
             return;

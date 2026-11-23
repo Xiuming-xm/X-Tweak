@@ -10,11 +10,11 @@ import net.minecraft.client.Camera;
 @Mixin(Camera.class)
 public abstract class CameraDistanceMixin
 {
-    /**
-     * 原版通过 getMaxZoom() 做方块碰撞收缩，把相机拉近到方块前。
-     * 这里返回设定距离，让第三人称相机无视方块碰撞、保持固定距离；
-     * 关闭「穿透方块相机」时仍调用原版碰撞逻辑，但以配置距离为期望距离。
-     */
+    
+
+
+
+
     @Redirect(method = "setup", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/Camera;getMaxZoom(F)F"), require = 0)
     private float xtweak$fixedCameraDistance(Camera camera, float desiredDistance)

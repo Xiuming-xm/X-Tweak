@@ -126,7 +126,7 @@ public final class FeatureGuard
         announceInChat(id, step == null ? "-" : step);
     }
 
-    /** 聊天栏点名出错的功能：玩家据此去配置里关掉它，而不是只留下一行日志。 */
+    
     private static void announceInChat(String featureId, String step)
     {
         try

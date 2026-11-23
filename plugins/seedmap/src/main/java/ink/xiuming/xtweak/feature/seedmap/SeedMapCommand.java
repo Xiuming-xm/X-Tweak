@@ -34,17 +34,17 @@ public final class SeedMapCommand
     private static final java.util.Set<String> CLEAR_WORDS = java.util.Set.of(
             "clear", "reset", "off", "none", "-", "清空", "清除", "重置");
 
-    /** 补全只往当前连接的命令树里挂一次；换连接（重进世界 / 换服）后重新挂。 */
+    
     private static Object suggestionsDispatcher;
 
     private SeedMapCommand()
     {
     }
 
-    /**
-     * 原来靠 mixin 在命令树包到达时挂补全；改成热加载插件后不再有 mixin，
-     * 由插件 tick 在进世界后调用一次（补全失败只影响提示，不影响命令执行）。
-     */
+    
+
+
+
     public static void ensureSuggestions(Minecraft client)
     {
         if (SeedMapPlugin.isActive() == false || client == null)

@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 import java.nio.ByteBuffer;
 
-// 记录世界雾参数，供独立实例化程序使用（26.1 由 CameraRenderState.fogData 提供）。
+
 @Mixin(FogRenderer.class)
 public abstract class FogRendererMixin {
     @WrapOperation(method = "setupFog", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/fog/FogRenderer;updateBuffer(Ljava/nio/ByteBuffer;ILorg/joml/Vector4f;FFFFFF)V"))

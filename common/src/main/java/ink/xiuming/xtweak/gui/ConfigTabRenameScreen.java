@@ -9,7 +9,7 @@ import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-/** 在游戏内修改顶部「分类」的显示名与 Tooltip（编辑模式下右键分类页打开）。 */
+
 public final class ConfigTabRenameScreen extends Screen
 {
     private final Screen parent;

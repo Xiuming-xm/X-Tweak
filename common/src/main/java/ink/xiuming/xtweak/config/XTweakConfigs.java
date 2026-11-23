@@ -46,56 +46,56 @@ public class XTweakConfigs
                 ""
         ).apply(PREFIX);
 
-        /** 位移动画的缓动曲线：复用现有曲线编辑器，可拖动节点自定义。 */
+        
         public static final ConfigCurve UI_MOTION_CURVE = new ConfigCurve(
                 "uiMotionCurve",
                 "",
                 Curve.defaultUiEase()).apply(PREFIX);
 
-        /** 位移动画时长（毫秒）。 */
+        
         public static final ConfigInteger UI_MOTION_MS = new ConfigInteger(
                 "uiMotionMs", 160, 40, 600,
                 "").apply(PREFIX);
 
-        /** 展开 / 折叠分组、曲线时，下方行的让位与子项滑入动画。 */
+        
         public static final ConfigBoolean SMOOTH_UI_MOTION_EXPAND = new ConfigBoolean(
                 "smoothUiMotionExpand", true,
                 "").apply(PREFIX);
 
-        /** 逐行错开延迟（毫秒）：让展开/滑动有层次感。 */
+        
         public static final ConfigInteger UI_MOTION_STAGGER_MS = new ConfigInteger(
                 "uiMotionStaggerMs", 8, 0, 50,
                 "").apply(PREFIX);
 
-        /** 切换分类页时，选项逐行从左侧滑入。 */
+        
         public static final ConfigBoolean UI_MOTION_TAB_SLIDE = new ConfigBoolean(
                 "uiMotionTabSlide", true,
                 "").apply(PREFIX);
 
-        /** 切换分类页时，内容自上而下逐行"长出来"。 */
+        
         public static final ConfigBoolean UI_MOTION_TAB_REVEAL = new ConfigBoolean(
                 "uiMotionTabReveal", true,
                 "").apply(PREFIX);
 
-        /** 折叠分组：子项从下往上收回去、下方行顺势上移。 */
+        
         public static final ConfigBoolean UI_MOTION_COLLAPSE = new ConfigBoolean(
                 "uiMotionCollapse", true,
                 "").apply(PREFIX);
 
-        /** 拖动排序后，行移动到新位置时的过渡。 */
+        
         public static final ConfigBoolean UI_MOTION_REORDER = new ConfigBoolean(
                 "uiMotionReorder", true,
                 "").apply(PREFIX);
 
-        /**
-         * 「界面平滑动画」分组：总开关、展开开关、曲线、时长、逐行错开收进一个可折叠分组。
-         * 以前这 5 项直接摊在「通用」页表面上，但页签重排后它们被挪进了调试页，
-         * 玩家在「通用」页找不到开关（动画却仍在生效）。分组固定挂到「通用」页。
-         */
-        /**
-         * 「界面平滑动画」：带总开关的分组——行首是勾选框，右侧箭头展开时序参数与各效果开关。
-         * 总开关与分组是同一个对象，旧代码里的 SMOOTH_UI_MOTION 继续可用。
-         */
+        
+
+
+
+
+        
+
+
+
         public static final ConfigBooleanWithSettings UI_MOTION_GROUP = new ConfigBooleanWithSettings(
                 "uiMotion", true,
                 java.util.List.<IConfigBase>of(UI_MOTION_MS, UI_MOTION_CURVE, UI_MOTION_STAGGER_MS,
@@ -106,7 +106,7 @@ public class XTweakConfigs
 
         public static final ConfigBooleanWithSettings SMOOTH_UI_MOTION = UI_MOTION_GROUP;
 
-        /** 仍只出现在调试页的两项热键：示例页默认隐藏，放调试页才能随时修改。 */
+        
         public static final ImmutableList<IConfigBase> HOTKEY_OPTIONS = ImmutableList.of(
                 OPEN_CONFIG_GUI, OPEN_PLUGIN_MANAGER);
 
@@ -173,7 +173,7 @@ public class XTweakConfigs
 
     public static class Features
     {
-        /** 通用页的"插件"入口：打开插件管理器（拖拽 jar 导入 / 启用禁用 / 调整顺序 / 重新扫描）。 */
+        
         public static final ConfigActionButton PLUGINS = new ConfigActionButton(
                 "plugins",
                 "",
@@ -901,12 +901,12 @@ public class XTweakConfigs
                 "")
                 .apply(PREFIX);
 
-        /** 强行崩溃：开启后用 JVM halt 直接结束，任何崩溃拦截都接不住；关闭则走常规崩溃流程。 */
+        
         public static final ConfigBoolean CRASH_TEST_FORCE = new ConfigBoolean(
                 "crashTestForce", false,
                 "").apply(PREFIX);
 
-        /** 调试：点一下立刻崩溃，用来测试崩溃拦截与恢复流程。 */
+        
         public static final ink.xiuming.xtweak.options.ConfigActionButton CRASH_TEST =
                 new ink.xiuming.xtweak.options.ConfigActionButton(
                         "crashTest", "", "xtweak.gui.button.crashTest",
@@ -929,7 +929,7 @@ public class XTweakConfigs
                                 return;
                             }
 
-                            // 常规崩溃：走原版 F3+C 同款链路，可被崩溃拦截类模组接管
+                            
                             net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
                             mc.emergencySaveAndCrash(new net.minecraft.CrashReport(
                                     "X-Tweak 调试崩溃（由「触发崩溃测试」触发）",
@@ -937,17 +937,17 @@ public class XTweakConfigs
                         })
                         .apply(PREFIX);
 
-        /** 投影增强（与 Litematica 联动）：防误放、选区覆盖、列表预览。 */
+        
         public static final ConfigBoolean LITEMATICA_EASY_PLACE_GUARD = new ConfigBoolean(
                 "litematicaEasyPlaceGuard", false,
                 "").apply(PREFIX);
 
-        /** 保存投影时文件名重复就直接覆盖，不再要求按住 Shift。 */
+        
         public static final ConfigBoolean LITEMATICA_DEFAULT_OVERWRITE = new ConfigBoolean(
                 "litematicaDefaultOverwrite", false,
                 "").apply(PREFIX);
 
-        /** 投影增强：带总开关的分组（行首开关 + 右侧展开）。 */
+        
         public static final ConfigOptionList LITEMATICA_PREVIEW_TYPE = new ConfigOptionList(
                 "litematicaPreviewType", SchematicPreviewType.LIST, "").apply(PREFIX);
         public static final ConfigInteger LITEMATICA_PREVIEW_ENTRY_GAP_X = new ConfigInteger(
@@ -985,7 +985,7 @@ public class XTweakConfigs
                 "")
                 .apply(PREFIX);
 
-        /** 预览子项按当前预览类型显示：列表类只留条目高度，瓦片类只留瓦片参数。 */
+        
         private static final boolean PREVIEW_VISIBILITY_REGISTERED = registerPreviewVisibility();
 
         private static boolean registerPreviewVisibility()
@@ -1096,7 +1096,7 @@ public class XTweakConfigs
                 SHOW_TEST_PROJECTS,
                 MIXIN_SELF_CHECK,
                 CRASH_TEST,
-                // 彩蛋暂时下线：配置项保留（存档兼容），但不再出现在界面里。
+                
                 LITEMATICA_PLUS_GROUP,
                 SHOW_HIDDEN,
                 LPCTOOLS_QUICK_SHULKER,
@@ -1172,8 +1172,8 @@ public class XTweakConfigs
                     () -> SHULKER_PRE_SUPPLY_MODE.getOptionListValue()
                             == ConfigEnums.PreSupplyThresholdMode.MANUAL);
 
-            // 隐藏开发者模式控制的项：污染（噪域彩蛋）与崩溃测试（含「强行崩溃」子项）。
-            // 放在本类自己的静态块里，避免 Instance.<clinit> 提前触发 Features.<clinit> 打乱初始化顺序。
+            
+            
             DeveloperMode.hideUnlessEnabled(CRASH_TEST, CRASH_TEST_FORCE, MIXIN_SELF_CHECK, BLOCK_HIGHLIGHT_TEST,
                 PersonalConfig.BlockHighlightTest.COLOR, PersonalConfig.BlockHighlightTest.PENETRATE,
                 PersonalConfig.BlockHighlightTest.OUTLINE, PersonalConfig.BlockHighlightTest.FACE,

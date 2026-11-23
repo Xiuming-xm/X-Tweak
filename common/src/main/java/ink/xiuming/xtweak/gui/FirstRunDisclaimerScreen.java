@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 import ink.xiuming.xtweak.DisclaimerGate;
 import ink.xiuming.xtweak.Reference;
 
-/** 首次启动免责声明：不同意则无法进入游戏，同意后关闭客户端并记住选择。 */
+
 public class FirstRunDisclaimerScreen extends Screen
 {
     private final Screen parent;
@@ -83,7 +83,7 @@ public class FirstRunDisclaimerScreen extends Screen
 
         if (minecraft != null)
         {
-            // 同意后直接回到主界面；如果之前抓到的是加载遮罩，就用标题界面兜底。
+            
             minecraft.setScreen(this.parent instanceof net.minecraft.client.gui.screens.TitleScreen
                     ? this.parent : new net.minecraft.client.gui.screens.TitleScreen());
         }

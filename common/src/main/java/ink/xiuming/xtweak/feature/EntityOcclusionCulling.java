@@ -12,10 +12,10 @@ import net.minecraft.world.phys.Vec3;
 
 public final class EntityOcclusionCulling
 {
-    /**
-     * 固定容量的 id 缓存（id 取模定位，不做装箱）；id 冲突时按未命中处理，
-     * 最坏退回"本帧不剔除"，只会更保守，不会错误隐藏实体。
-     */
+    
+
+
+
     private static final int CACHE_MASK = 1023;
     private static final Entry[] CACHE = new Entry[CACHE_MASK + 1];
 
@@ -38,13 +38,13 @@ public final class EntityOcclusionCulling
         return XTweakConfigs.Features.ENTITY_RENDER_OPTIMIZATION.getBooleanValue();
     }
 
-    /**
-     * 遮挡剔除当前是否真的在工作（总开关 + 遮挡子项都开）。
-     *
-     * <p>物品实例化的「跳过可见性检查」会整段跳过 {@code EntityRenderer.shouldRender}，
-     * 那正好是遮挡剔除唯一的判定入口；两项同时开时后者会完全失效，
-     * 于是"省了 CPU 却少剔了一批实体"。所以那个开关在遮挡剔除生效时会自动让路。</p>
-     */
+    
+
+
+
+
+
+
     public static boolean isOcclusionActive()
     {
         return XTweakConfigs.Features.ENTITY_RENDER_OPTIMIZATION.getBooleanValue()

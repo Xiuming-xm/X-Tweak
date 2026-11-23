@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
 
-// 1.21.11 的物品特性统一写入 BufferSource；可实例化的提交在此截取，方法末尾直接绘制。
+
 @Mixin(ItemFeatureRenderer.class)
 public abstract class ItemFeatureRendererMixin {
     @Inject(method = "render", at = @At("HEAD"))

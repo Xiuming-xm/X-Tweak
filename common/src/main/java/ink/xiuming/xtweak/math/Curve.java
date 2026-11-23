@@ -8,10 +8,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
-/**
- * 可编辑的平滑曲线。节点按 x 升序保存，使用单调三次 Hermite 插值，
- * 因此拖动节点不会在节点之间产生超出范围的过冲。
- */
+
+
+
+
 public final class Curve
 {
     public record Point(double x, double y)
@@ -31,7 +31,7 @@ public final class Curve
         this.points = normalize(points);
     }
 
-    /** 界面位移动画默认曲线：快速启动、尾部平缓（ease-out）。 */
+    
     public static Curve defaultUiEase()
     {
         return new Curve(List.of(

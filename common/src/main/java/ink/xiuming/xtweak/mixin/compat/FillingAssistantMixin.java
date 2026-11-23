@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import ink.xiuming.xtweak.feature.LpctoolsCompat;
 
-/** 潜影盒取物排队期间，不要因为“可放置物品用完”把填充助手关掉。 */
+
 @Mixin(targets = "lpctools.tools.fillingAssistant.FillingAssistant")
 public abstract class FillingAssistantMixin
 {

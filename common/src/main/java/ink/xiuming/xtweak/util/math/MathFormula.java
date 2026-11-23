@@ -5,17 +5,17 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * 公式子集 → 节点树。
- *
- * <p>支持：上下标（含 \sum/\prod/\int 的上下限）、\frac、\sqrt、\text、
- * \left( ... \right) 自动放大括号、matrix/pmatrix/bmatrix/vmatrix 矩阵与方程组。</p>
- *
- * <p>不认识的命令原样当文本画出，保证"写错了也不会渲染成乱码"。</p>
- */
+
+
+
+
+
+
+
+
 public final class MathFormula
 {
-    /** 矩阵换行（源码里的两个反斜杠）在词法阶段归一成一个不可见字符，避免到处比对转义。 */
+    
     private static final String ROW_BREAK = "\u0001";
 
     public sealed interface Node permits Row, Sym, Script, Frac, Root, Text, Delim, Matrix, Accent
@@ -26,12 +26,12 @@ public final class MathFormula
     {
     }
 
-    /** 一个字符或一串字母；italic 决定是否按数学斜体画。 */
+    
     public record Sym(String text, boolean italic) implements Node
     {
     }
 
-    /** \text{...} 里的原样文本。 */
+    
     public record Text(String text) implements Node
     {
     }
@@ -48,13 +48,13 @@ public final class MathFormula
     {
     }
 
-    /** \left( ... \right)：两侧括号按内容高度纵向拉伸。 */
+    
     public record Delim(String open, Node body, String close) implements Node
     {
     }
 
-    /** matrix / pmatrix / bmatrix / vmatrix：按行、单元格排；aligned 表示按 & 对齐（偶数列右对齐、奇数列左对齐）。 */
-    /** \hat / \bar / \vec / \tilde / \dot：在正文上方压一个记号。 */
+    
+    
     public record Accent(Node body, String mark, float scale) implements Node
     {
     }
@@ -89,7 +89,7 @@ public final class MathFormula
 
             if (c == '\\')
             {
-                // 两个反斜杠 = 换行（矩阵 / 方程组）
+                
                 if (i + 1 < source.length() && source.charAt(i + 1) == '\\')
                 {
                     tokens.add(ROW_BREAK);
@@ -245,7 +245,7 @@ public final class MathFormula
             return this.atom();
         }
 
-        /** 读 {name} 形式的名字（\begin{matrix} / \end{matrix}）。 */
+        
         private String bracedName()
         {
             if (this.take("{") == false)
@@ -313,7 +313,7 @@ public final class MathFormula
                 }
                 case "\\left":
                 {
-                    // \left. / \right. 表示"这一侧不画括号"
+                    
                     String open = this.rawToken(this.next());
                     final Node body = this.rowUntil(Set.of("\\right"));
                     String close = "";
@@ -362,7 +362,7 @@ public final class MathFormula
             return new Sym(glyph, isItalic(token, glyph));
         }
 
-        /** \begin{env} 单元格 & 分隔、\ 换行 \end{env}。 */
+        
         private Node environment()
         {
             final String env = this.bracedName().toLowerCase(Locale.ROOT);
@@ -380,7 +380,7 @@ public final class MathFormula
 
                 if (this.take(ROW_BREAK))
                 {
-                    // 行距参数 \\[6pt] 直接跳过，不影响排版（行高由内容决定）
+                    
                     if (this.peek().equals("["))
                     {
                         while (this.has() && this.take("]") == false)
@@ -452,7 +452,7 @@ public final class MathFormula
         }
     }
 
-    /** 命令 / 字符 → 实际画的 Unicode 字形；返回 null 表示当作普通文本。 */
+    
     private static String glyph(String token)
     {
         if (token.startsWith("\\"))
@@ -545,7 +545,7 @@ public final class MathFormula
         map.put("\\:", " ");
         map.put("\\!", "");
         map.put("\\ ", " ");
-        // 配置里常把换行写成字面量 \n：公式里当空格，别让它变成字母 n
+        
         map.put("\\n", " ");
         map.put("\\r", " ");
         map.put("\\t", " ");

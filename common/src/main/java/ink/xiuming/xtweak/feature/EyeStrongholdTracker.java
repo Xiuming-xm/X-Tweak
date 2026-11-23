@@ -440,10 +440,10 @@ public final class EyeStrongholdTracker
     private static long cachedHudAtNanos;
     private static final long HUD_CACHE_NANOS = 100_000_000L;
 
-    /**
-     * HUD 行内容缓存 100 ms：measure 与 render 在同一帧各调一次时复用同一份，
-     * 也避免每帧重复 translatable()/String.format()。当前跟踪状态最多延迟 100 ms 展示。
-     */
+    
+
+
+
     public static List<HudLine> hudLines()
     {
         final long now = System.nanoTime();

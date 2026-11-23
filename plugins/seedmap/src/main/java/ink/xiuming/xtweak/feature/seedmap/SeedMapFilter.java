@@ -10,7 +10,7 @@ public final class SeedMapFilter
 {
     private static final int BIOME_SPACE = 256;
 
-    /** current() 的结果缓存时长：覆盖层每帧都会问一次，别每帧都去解析配置字符串。 */
+    
     private static final long CACHE_NANOS = 250_000_000L;
 
     private static volatile SeedMapFilter cached;
@@ -34,8 +34,8 @@ public final class SeedMapFilter
 
     public static SeedMapFilter current()
     {
-        // 覆盖层每帧都会问一次：原来每次都新建对象、把群系 / 结构配置字符串重新解析一遍
-        // （还有一次 boolean[256] + HashSet 分配）。这里缓存 250ms，GUI 里改了筛选项最多四分之一秒后生效。
+        
+        
         SeedMapFilter result = cached;
         long now = System.nanoTime();
 
@@ -52,7 +52,7 @@ public final class SeedMapFilter
         return result;
     }
 
-    /** 缓存作废（插件停用 / 热重载时用，避免旧实例的筛选结果被继续用）。 */
+    
     public static void invalidate()
     {
         cached = null;

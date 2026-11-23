@@ -23,7 +23,7 @@ import ink.xiuming.xtweak.options.CrossModEdit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.MouseButtonEvent;
 
-/** 其他 Malilib 配置页面的跨模组编辑：排序/隐藏/右键改名。 */
+
 @Mixin(value = GuiConfigsBase.class, remap = false)
 public abstract class CrossModScreenMixin
         extends GuiListBase<GuiConfigsBase.ConfigOptionWrapper, WidgetConfigOption, WidgetListConfigOptions>
@@ -48,13 +48,13 @@ public abstract class CrossModScreenMixin
         ICrossModList list = this.xtweak$list();
         boolean editing = CrossModEdit.isActiveFor(this);
 
-        // 右键覆盖菜单打开时，左右键都先归它处理；
-        // 否则点击菜单项会被列表当成"按住某一行开始拖动"。
+        
+        
         if (CrossModEdit.isContextOpen())
         {
             if (event.button() == 1)
             {
-                // 右键的打开/关闭由每帧轮询统一处理，这里只吃掉事件防止落到列表上。
+                
                 cir.setReturnValue(true);
                 return;
             }
@@ -79,7 +79,7 @@ public abstract class CrossModScreenMixin
 
         if (event.button() == 1)
         {
-            // 右键菜单的开/关由每帧轮询处理（区分选项行与空白区域）。
+            
             cir.setReturnValue(true);
             return;
         }
@@ -89,7 +89,7 @@ public abstract class CrossModScreenMixin
             return;
         }
 
-        // 底部 保存位置 / 取消 按钮（位置与 X-Tweak 原生一致）
+        
         int barY = screen.height - 24;
 
         if (mouseY >= barY && mouseY < barY + 20)
@@ -134,7 +134,7 @@ public abstract class CrossModScreenMixin
             }
         }
 
-        // 编辑模式下屏蔽其它一切控件交互（页签、开关、按钮、滑条等）。
+        
         cir.setReturnValue(true);
     }
 

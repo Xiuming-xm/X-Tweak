@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** 配置界面标题连点 5 次切换开发者模式（左键、仅左上角标题区域）。 */
+
 @Mixin(value = GuiConfigsBase.class, remap = false)
 public abstract class ConfigTitleDevModeMixin
 {

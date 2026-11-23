@@ -38,7 +38,7 @@ public final class ItemInstancing implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> invalidate());
     }
 
-    // Fabric 的断开事件可能在网络线程触发，GL 资源统一回到渲染线程释放
+    
     private static void invalidate() {
         if (com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
             RENDERER.invalidate();
@@ -47,7 +47,7 @@ public final class ItemInstancing implements ClientModInitializer {
         } else net.minecraft.client.Minecraft.getInstance().execute(ItemInstancing::invalidate);
     }
 
-    // 配置由 X-Tweak 的「ItemInstancing 物品渲染实例化（测试）」子项驱动，ItemInstancing 不再自带界面/配置文件。
+    
     public static final class Settings {
         public final Value<Boolean> enabled = new Value<>(true);
         public final Value<Boolean> optimizeDroppedItems = new Value<>(false);

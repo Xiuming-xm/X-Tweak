@@ -3,10 +3,10 @@ package ink.xiuming.xtweak.feature;
 import ink.xiuming.xtweak.config.PersonalConfig;
 import ink.xiuming.xtweak.config.XTweakConfigs;
 
-/**
- * 线程相关的小优化：
- * 主线程 / 集成服务器线程 / bootstrap 线程优先级，bootstrap 后 GC，启动后预加载关键类。
- */
+
+
+
+
 public final class ThreadTweaks
 {
     private ThreadTweaks()
@@ -50,7 +50,7 @@ public final class ThreadTweaks
         }
     }
 
-    /** 在客户端入口（bootstrap 之后、配置已加载）调用；绝不能更早，否则会触碰注册表导致 Not bootstrapped 崩溃。 */
+    
     public static void onClientInit()
     {
         applyMainThreadPriority();

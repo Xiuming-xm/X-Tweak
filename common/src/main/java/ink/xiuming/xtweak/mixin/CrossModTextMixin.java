@@ -17,7 +17,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-/** 其他 Malilib 页面：绘制时套用跨模组改名 / Tooltip，不修改对方配置对象。 */
+
 @Mixin(value = WidgetConfigOption.class, remap = false)
 public abstract class CrossModTextMixin
 {
@@ -106,7 +106,7 @@ public abstract class CrossModTextMixin
         return config.getCommentComponent();
     }
 
-    /** 自己重写 addConfigOption 的行也会走这里加 Tooltip 文本。 */
+    
     @ModifyVariable(method = "addConfigComment(IIIILjava/lang/String;)V", at = @At("HEAD"), argsOnly = true)
     private String xtweak$commentText(String comment)
     {
@@ -129,7 +129,7 @@ public abstract class CrossModTextMixin
         return custom == null ? comment : custom;
     }
 
-    /** 拖动中的源行隐藏（原生逻辑），只留下鼠标处的蓝色 ghost 行。 */
+    
     @Inject(method = "render", at = @At("HEAD"), require = 0, cancellable = true)
     private void xtweak$hideDragSource(GuiContext context, int mouseX, int mouseY, boolean selected,
             CallbackInfo ci)

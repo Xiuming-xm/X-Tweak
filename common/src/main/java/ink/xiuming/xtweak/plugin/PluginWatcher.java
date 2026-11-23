@@ -16,13 +16,13 @@ import net.minecraft.client.Minecraft;
 
 import ink.xiuming.xtweak.feature.XtweakLog;
 
-/**
- * 热加载插件目录的实时监视。
- *
- * <p>用 java.nio WatchService 在 daemon 线程里监听 {@code config/xtweak/plugins/}，
- * 对 .jar 的 CREATE / MODIFY / DELETE 事件做 500ms 去抖，然后把变更调度到客户端线程
- * （{@link Minecraft#execute}）交给 {@link PluginManager} 处理；游戏实例不可用时就地处理。</p>
- */
+
+
+
+
+
+
+
 final class PluginWatcher
 {
     private static final String TAG = "插件";
@@ -86,7 +86,7 @@ final class PluginWatcher
                     continue;
                 }
 
-                // 500ms 内没有新事件：说明这一轮变更已经稳定，可以统一处理。
+                
                 this.flush();
             }
             catch (InterruptedException interrupted)

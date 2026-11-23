@@ -33,7 +33,7 @@ public final class SeedMapFeature
         return NativeSeedMap.isSupportedPlatform() && hasRequiredMod();
     }
 
-    /** 前置模组是否已安装（插件自带判定，不再依赖主模组的 FeatureRequirements）。 */
+    
     public static boolean hasRequiredMod()
     {
         try
@@ -48,7 +48,7 @@ public final class SeedMapFeature
 
     public static boolean isEnabled()
     {
-        // 插件被禁用时：即使配置值还留着 true，也必须当作关闭（覆盖层 / 引擎 / 定位都读这里）
+        
         if (SeedMapPlugin.isActive() == false || ConfigGate.isConfigReady() == false || isAvailable() == false)
         {
             return false;

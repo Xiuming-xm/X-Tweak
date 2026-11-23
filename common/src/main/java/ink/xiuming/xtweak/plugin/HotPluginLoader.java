@@ -31,16 +31,16 @@ import ink.xiuming.xtweak.feature.XtweakLog;
 import ink.xiuming.xtweak.plugin.mixin.HotMixinResult;
 import ink.xiuming.xtweak.plugin.mixin.HotMixinSupport;
 
-/**
- * 热加载通道（通道 B）：扫描 {@code config/xtweak/plugins/*.jar}，
- * 读取 jar 根目录的 {@code xtweak-plugin.json}，并用独立的 URLClassLoader 载入主类。
- *
- * <p>含 mixin 的 jar 会先交给 {@link HotMixinSupport} 尝试运行期注入：把 jar 挂到 Knot 类路径、
- * 注册 mixin 配置并立即 prepare。成功时插件照常加载，但只有"注入之后才首次加载"的目标类会织入；
- * 已加载的目标类会标记为"部分生效"，不会假装成功。注入失败则回退为拒绝加载并给出中文原因。</p>
- *
- * <p>类无法真正卸载：移除 jar 只会停止回调并关闭类加载器，类仍驻留到下次重启。</p>
- */
+
+
+
+
+
+
+
+
+
+
 final class HotPluginLoader
 {
     private static final String TAG = "插件";
@@ -56,7 +56,7 @@ final class HotPluginLoader
     {
     }
 
-    /** 扫描目录，返回全部候选；描述符读不出来的 jar 也会返回一条带 error 的候选。 */
+    
     static List<PluginCandidate> scan(Path directory)
     {
         List<PluginCandidate> candidates = new ArrayList<>();
@@ -83,8 +83,8 @@ final class HotPluginLoader
 
         for (Path jar : jars)
         {
-            // 必须先确认是本 mod 的热加载插件，再碰 mixin：插件目录里可能被误放普通 mod 的 jar，
-            // 那些 jar 的 mixin 配置绝不能注入到当前游戏里（配置里的目标类/父模组都不存在）。
+            
+            
             PluginDescriptor descriptor;
 
             try
@@ -100,7 +100,7 @@ final class HotPluginLoader
 
             if (containsMixinConfiguration(jar))
             {
-                // 含 mixin 的 jar 不能静默丢配置，必须尝试运行期注入并明确报告结果。
+                
                 HotMixinResult mixinResult = HotMixinSupport.tryPrepare(jar);
 
                 if (mixinResult.usable())
@@ -184,19 +184,19 @@ final class HotPluginLoader
                 string(obj, "minXtweakVersion"), strings(obj, "requires"));
     }
 
-    /** 热加载通道拒绝 mixin jar 时使用的统一错误文本。 */
+    
     static String mixinChannelError()
     {
         return MIXIN_CHANNEL_ERROR;
     }
 
-    /** 该 jar 最近一次 mixin 运行期注入结果；没尝试过 / 没有 mixin 时返回 null。 */
+    
     static HotMixinResult mixinResult(Path jar)
     {
         return HotMixinSupport.lastResult(jar);
     }
 
-    /** 对变化后的 jar 重新尝试运行期注入（只在上次注入失败时由热重载调用）。 */
+    
     static boolean retryMixin(Path jar)
     {
         HotMixinResult result = HotMixinSupport.tryPrepare(jar);
@@ -204,29 +204,29 @@ final class HotPluginLoader
         return result != null && result.usable();
     }
 
-    /**
-     * 判断 jar 是否"带 mixin 配置且当前不能热加载"：
-     * <ul>
-     *   <li>含 mixin 配置、但还没成功运行期注入（或注入失败）→ true，调用方应拒绝；</li>
-     *   <li>含 mixin 配置、且 {@link HotMixinSupport#tryPrepare(Path)} 已成功 → false，
-     *       允许按普通热加载插件加载（已加载的目标类不会织入，见 HotMixinSupport 的状态说明）；</li>
-     *   <li>不含 mixin 配置 → false。</li>
-     * </ul>
-     *
-     * <p>注意：这里刻意把"已注入"当成可热加载，因为插件管理器把它当"拒绝加载"的闸门；
-     * jar 内容变化后身份（路径 + 大小 + mtime）改变，会重新变回 true，从而拒绝热重载
-     * （mixin 配置无法安全替换，只能重启）。</p>
-     */
+    
+
+
+
+
+
+
+
+
+
+
+
+
     static boolean hasMixinConfiguration(Path jar)
     {
         return containsMixinConfiguration(jar) && HotMixinSupport.isPrepared(jar) == false;
     }
 
-    /**
-     * 原始检测：jar 是否携带 mixin 配置。
-     * 根目录任意 {@code *.mixins.json}，或 {@code fabric.mod.json} 的 {@code mixins} 字段非空。
-     * 读不出来时按"没有 mixin"返回，交给普通描述符路径报错。
-     */
+    
+
+
+
+
     private static boolean containsMixinConfiguration(Path jar)
     {
         try (ZipFile zip = new ZipFile(jar.toFile()))
@@ -294,7 +294,7 @@ final class HotPluginLoader
             return mixins.getAsJsonPrimitive().isString() && mixins.getAsString().isBlank() == false;
         }
 
-        // 其他非空形态（对象等）也按"带 mixin"处理，不能静默丢配置。
+        
         return true;
     }
 

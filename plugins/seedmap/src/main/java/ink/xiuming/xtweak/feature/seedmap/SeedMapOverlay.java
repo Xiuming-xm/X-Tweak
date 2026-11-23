@@ -17,10 +17,10 @@ public final class SeedMapOverlay
 {
     private static final int HOVER_RADIUS = 9;
 
-    /** 低缩放时群系层的最小绘制像素：一个绘制格低于它就说明采样格太密，先降采样再画。 */
+    
     private static final double MIN_DISPLAY_PIXELS = 4.0D;
 
-    /** 单帧群系绘制格预算：极端缩小时采样格可能十几万，硬压到这个量级，避免每帧上万个矩形。 */
+    
     private static final long DISPLAY_CELL_BUDGET = 25_000L;
 
     private static final Map<SeedMapStructure, ItemStack> ICONS = new java.util.EnumMap<>(
@@ -121,8 +121,8 @@ public final class SeedMapOverlay
             return;
         }
 
-        // 缩得很小时一个采样格只有一两个像素：先降采样成较粗的绘制格，
-        // 否则每帧要画十万级矩形（这正是“缩放到很大范围就卡”的主因之一）。
+        
+        
         int stride = biomeStride(view, scale);
 
         List<Rect> rects = biomeRects(view, filter, alpha, stride);
@@ -177,7 +177,7 @@ public final class SeedMapOverlay
     private static int cachedAlpha = -1;
     private static int cachedStride = 1;
 
-    /** 插件停用 / 卸载：丢掉上一帧的群系矩形缓存和结构绘制缓存，避免重新启用时先画一帧旧画面。 */
+    
     public static void reset()
     {
         cachedView = null;
@@ -212,10 +212,10 @@ public final class SeedMapOverlay
         return built;
     }
 
-    /**
-     * 低缩放时的降采样步长：把 stride×stride 个采样格并成一个绘制格。
-     * 只影响画面细腻度，不影响群系位置；缩到地板级别时会明显减少矩形数量。
-     */
+    
+
+
+
     private static int biomeStride(SeedMapEngine.BiomeView view, double scale)
     {
         double cellPixels = view.step() * scale;
@@ -261,7 +261,7 @@ public final class SeedMapOverlay
 
         for (int row = 0; row <= lastRow; row++)
         {
-            // 降采样时取每格左上角的采样格（最近邻），只影响画面细腻度，不影响位置。
+            
             int sampleRow = Math.min(row * stride, view.rows() - 1);
 
             int runs = runsOf(view, filter, sampleRow, 0, lastCol, alphaBits, stride, runStart, runColor);
@@ -385,11 +385,11 @@ public final class SeedMapOverlay
     }
 
 
-    // ===== 结构图层绘制缓存 =====
-    // 缩小比例尺时结构列表可能有几万条。原实现每帧都会：
-    // 1) new ArrayList 拷贝一份；2) 按屏幕坐标做抽样瘦身（几万次取整 + HashSet 分桶）；3) 逐条算屏幕坐标。
-    // 现在把“合并 + 抽样”的结果按视图参数缓存，画面不动时每帧只画抽样后的几百个图标。
-    /** 和 SeedMapEngine.STRUCTURE_QUANTUM 保持一致：结构扫描按这个量子对齐，绘制缓存也用同一粒度。 */
+    
+    
+    
+    
+    
     private static final int STRUCTURE_AREA_QUANTUM = 256;
 
     private record StructureDrawKey(SeedMapEngine.Snapshot snapshot, int qx0, int qz0, int qx1, int qz1,
@@ -470,15 +470,15 @@ public final class SeedMapOverlay
         }
     }
 
-    /**
-     * 合并结构列表（引擎扫描结果 + 要塞 / 出生点），再按预算抽样。
-     * 结果按视图参数缓存：相机不动时每帧直接复用，只有平移、缩放、窗口变化或筛选项变化才重算。
-     */
+    
+
+
+
     private static List<SeedMapStructures.Found> structuresToDraw(SeedMapEngine engine, SeedMapFilter filter,
             int width, int height, double scale, int minX, int minZ, int maxX, int maxZ, int maxIcons)
     {
-        // 可见范围按结构扫描的量子对齐后再进缓存 key：同一量子内平移时引擎返回的是同一批数据，
-        // 绘制结果（世界坐标分桶抽样）也与机位无关，可以直接复用，不必每帧重新拷贝 + 抽样。
+        
+        
         StructureDrawKey key = new StructureDrawKey(engine.snapshot(),
                 Math.floorDiv(minX, STRUCTURE_AREA_QUANTUM), Math.floorDiv(minZ, STRUCTURE_AREA_QUANTUM),
                 Math.floorDiv(maxX, STRUCTURE_AREA_QUANTUM), Math.floorDiv(maxZ, STRUCTURE_AREA_QUANTUM),
@@ -511,11 +511,11 @@ public final class SeedMapOverlay
         return drawn;
     }
 
-    /**
-     * 抽样瘦身：改成按世界坐标分桶（原来按屏幕坐标分桶，机位一动就得重算）。
-     * 稀有结构（要塞、府邸、远古城市等）也纳入预算：它们以前完全不抽样，
-     * 缩小比例尺时能有上万条，每帧全画出来正是“缩放到很大范围就卡”的主因。
-     */
+    
+
+
+
+
     private static List<SeedMapStructures.Found> thinToLimit(List<SeedMapStructures.Found> found,
             int width, int height, double scale, int maxIcons)
     {
@@ -531,8 +531,8 @@ public final class SeedMapOverlay
             }
         }
 
-        // 稀有结构先占预算（正常视野下要塞也就一百多个，基本等于不抽样），
-        // 剩下的预算给普通结构，这样总图标数仍受配置的 maxIcons 限制。
+        
+        
         int rareKeep = Math.min(rare, rareBudget);
         int normalBudget = Math.max(1, totalBudget - rareKeep);
         int normal = found.size() - rare;
@@ -577,7 +577,7 @@ public final class SeedMapOverlay
         return Math.max(8, (int) Math.ceil(Math.sqrt((double) width * height / Math.max(1, budget))));
     }
 
-    /** 屏幕格子尺寸换算回方块尺寸后分桶：桶只跟世界坐标有关，机位变了不用重新抽样。 */
+    
     private static long bucketKey(SeedMapStructures.Found item, double scale, int cell)
     {
         double worldCell = Math.max(1.0D, cell / scale);

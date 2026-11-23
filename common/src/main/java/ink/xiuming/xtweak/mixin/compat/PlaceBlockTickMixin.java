@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ink.xiuming.xtweak.feature.LpctoolsCompat;
 import net.minecraft.core.BlockPos;
 
-/** 取物期间暂停填充助手的放置动作，避免拿着错误物品右键。 */
+
 @Mixin(targets = "lpctools.tools.fillingAssistant.PlaceBlockTick")
 public abstract class PlaceBlockTickMixin
 {

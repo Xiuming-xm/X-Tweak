@@ -4,7 +4,7 @@ import com.google.gson.JsonElement;
 
 import ink.xiuming.xtweak.math.Curve;
 
-/** 曲线配置：显示一个“编辑曲线”按钮，点开后在曲线编辑器里拖动节点。 */
+
 public class ConfigCurve extends ConfigActionButton
 {
     private final Curve defaultCurve;

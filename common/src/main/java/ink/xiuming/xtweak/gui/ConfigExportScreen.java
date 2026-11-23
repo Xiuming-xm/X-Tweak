@@ -16,7 +16,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-/** 导出配置：基础配置必选，插件配置逐项勾选；导出后在档案列表里生成一个档案。 */
+
 public final class ConfigExportScreen extends Screen
 {
     private static final int ROW_HEIGHT = 22;
@@ -184,7 +184,7 @@ public final class ConfigExportScreen extends Screen
         graphics.drawCenteredString(this.font, this.title, this.width / 2, 16, 0xFFFFFFFF);
         graphics.drawString(this.font,
                 Component.translatable("xtweak.screen.export.name").getString(), left, top - 12, 0xFFAAAAAA, false);
-        // 放在「导出名称」输入框下面、「关联其他…」按钮上面，避免和按钮重叠。
+        
         graphics.drawString(this.font,
                 Component.translatable("xtweak.screen.export.base").getString(), left, top + 32, 0xFFE8E8A8, false);
 

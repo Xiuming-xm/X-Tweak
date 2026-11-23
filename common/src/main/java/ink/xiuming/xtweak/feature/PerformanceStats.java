@@ -7,10 +7,10 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 
-/**
- * 性能 HUD 的采样中心：帧时间、实体/粒子数量、网络包速率、物品实例数。
- * 全部为低成本采样：帧时间每帧一次，其它每 20 tick 一次。
- */
+
+
+
+
 public final class PerformanceStats
 {
     private static final int FRAME_SAMPLES = 120;

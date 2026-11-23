@@ -18,11 +18,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * Easy Place 防误放：Litematica 的 easy place 走的是 {@code useItemOn}，
- * 这里在真正发包前做一次目标位置校验，拦下“放到已有方块里 / 超出触及距离”的放置。
- * <p>本 mixin 只挂原版类，Litematica 通过反射访问，未安装时整段逻辑不会生效。</p>
- */
+
+
+
+
+
 @Mixin(MultiPlayerGameMode.class)
 public abstract class MultiPlayerGameModeEasyPlaceMixin
 {

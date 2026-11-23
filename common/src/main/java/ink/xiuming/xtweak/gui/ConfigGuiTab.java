@@ -55,7 +55,7 @@ public enum ConfigGuiTab
         return StringUtils.translate(this.getTranslationKey());
     }
 
-    /** 分类页的默认（未重命名）显示名，重命名对话框的“重置”用。 */
+    
     public String getDefaultDisplayName()
     {
         return StringUtils.translate(this.getTranslationKey());

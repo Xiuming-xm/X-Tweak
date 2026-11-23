@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import ink.xiuming.xtweak.feature.LpctoolsCompat;
 
-/** 取物期间暂停流体清理，避免在潜影盒界面打开时继续发破坏/放置包。 */
+
 @Mixin(targets = "lpctools.tools.liquidCleaner.LiquidCleanerRunner")
 public abstract class LiquidCleanerRunnerMixin
 {

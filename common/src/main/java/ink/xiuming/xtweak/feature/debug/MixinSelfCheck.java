@@ -17,17 +17,17 @@ import ink.xiuming.xtweak.config.XTweakConfigs;
 import ink.xiuming.xtweak.feature.XtweakLog;
 import net.minecraft.client.Minecraft;
 
-/**
- * Mixin 自检（调试项）：只依赖类加载器、Gson 和 Mixin 自身，不依赖 Minecraft 版本。
- *
- * <p>检查内容：
- * <ul>
- *   <li>fabric.mod.json 里登记的每个 Mixin 配置能否读到；</li>
- *   <li>配置里列出的每个 Mixin 类文件是否存在；</li>
- *   <li>配置声明的 refmap 是否存在；</li>
- *   <li>（如果当前 Mixin 版本提供 getActiveConfigs）本模组的配置是否已注册。</li>
- * </ul>
- */
+
+
+
+
+
+
+
+
+
+
+
 public final class MixinSelfCheck
 {
     private static final String[] CONFIG_FILES = {

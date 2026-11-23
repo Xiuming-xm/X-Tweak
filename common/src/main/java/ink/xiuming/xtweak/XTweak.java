@@ -70,7 +70,7 @@ public class XTweak
             return true;
         });
 
-        // 插件内核：扫描 / 加载插件、绑定插件配置项。必须在配置界面创建与热键回调之前完成。
+        
         ink.xiuming.xtweak.plugin.PluginManager.initialize();
 
         XTweakConfigs.Generic.OPEN_PLUGIN_MANAGER.getKeybind().setCallback((action, key) ->

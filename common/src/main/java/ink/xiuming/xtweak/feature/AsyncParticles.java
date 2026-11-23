@@ -15,12 +15,12 @@ import java.util.function.BiConsumer;
 import net.minecraft.client.particle.ParticleGroup;
 import net.minecraft.client.particle.ParticleRenderType;
 
-/**
- * 异步粒子（第一版）：
- * 粒子数超过阈值时，按渲染类型把 {@link ParticleGroup#tickParticles()} 分到工作线程并行执行，
- * 主线程等待全部完成后再继续。粒子组之间互相独立，粒子生成/查询由粒子引擎自己的同步逻辑兜底。
- * 出现任何异常自动关闭本功能并退回原版同步逻辑。
- */
+
+
+
+
+
+
 public final class AsyncParticles
 {
     public static final Object ENGINE_LOCK = new Object();
@@ -33,7 +33,7 @@ public final class AsyncParticles
 
     private static int poolThreads;
 
-    /** 每 tick 的 Future 列表复用，避免每个 tick 新建集合。 */
+    
     private static final List<Future<?>> FUTURES = new ArrayList<>();
 
     private AsyncParticles()
@@ -45,7 +45,7 @@ public final class AsyncParticles
         return XTweakConfigs.Features.ASYNC_PARTICLES.getBooleanValue() && FAILED.get() == false;
     }
 
-    /** 粒子引擎的 add / createParticle 在工作线程里被调用时，用这把锁串行化。 */
+    
     public static boolean isRunning()
     {
         return RUNNING.get();
@@ -113,7 +113,7 @@ public final class AsyncParticles
             pool = new ForkJoinPool(threads);
             poolThreads = threads;
 
-            // 换池时回收旧工作线程，避免改线程数时泄漏一批线程。
+            
             if (previous != null)
             {
                 previous.shutdownNow();

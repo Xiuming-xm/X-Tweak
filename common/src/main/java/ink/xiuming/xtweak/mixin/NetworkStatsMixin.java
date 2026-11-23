@@ -12,9 +12,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 
-/**
- * 只统计「客户端自己的连接」的收发包数量，用于性能 HUD。
- */
+
+
+
 @Mixin(Connection.class)
 public abstract class NetworkStatsMixin
 {

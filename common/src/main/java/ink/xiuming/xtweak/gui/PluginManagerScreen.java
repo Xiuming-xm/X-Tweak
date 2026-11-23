@@ -20,14 +20,14 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-/**
- * 游戏内插件管理器：列出所有已发现插件（Fabric 模组通道 + 热加载通道），
- * 支持启用/禁用选中项、重扫热加载目录、打开插件目录。
- *
- * <p>所有插件数据都从 {@link XtweakPlugins} 静态门面读取；插件系统未初始化时
- * {@link XtweakPlugins#handles()} 返回空列表、目录门面会抛异常，本界面全部做了
- * 兜底，保证任何状态下都能打开、都能安全退出，不会把配置界面拖崩。</p>
- */
+
+
+
+
+
+
+
+
 public final class PluginManagerScreen extends Screen
 {
     private static final String LOG_FEATURE = "插件管理器";
@@ -95,7 +95,7 @@ public final class PluginManagerScreen extends Screen
         return false;
     }
 
-    /** 完成/ESC 都回到打开本界面之前的界面；没有 parent（目录按钮/快捷键）时回到 X-Tweak 配置界面。 */
+    
     @Override
     public void onClose()
     {
@@ -162,7 +162,7 @@ public final class PluginManagerScreen extends Screen
         return this.gameDirectory().resolve("config").resolve("xtweak").resolve("plugins");
     }
 
-    /** 重新从插件门面取一份快照；失败时保留空列表，不向调用方抛异常。 */
+    
     private void reloadHandles()
     {
         this.handles.clear();
@@ -187,7 +187,7 @@ public final class PluginManagerScreen extends Screen
             XtweakLog.warn(LOG_FEATURE, "列表", "读取插件列表失败：{}", String.valueOf(throwable));
         }
 
-        // 固定顺序：先 Fabric 模组通道，再热加载通道，同类按显示名排序，避免每次重扫顺序跳动。
+        
         this.handles.sort(Comparator.comparingInt(PluginManagerScreen::sourceRank)
                 .thenComparing(PluginManagerScreen::nameOf, String.CASE_INSENSITIVE_ORDER)
                 .thenComparing(PluginManagerScreen::idOf));
@@ -195,7 +195,7 @@ public final class PluginManagerScreen extends Screen
         this.scroll = Math.max(0, Math.min(this.scroll, this.maxScroll()));
     }
 
-    /** 插件系统 revision；未就绪或读取失败时返回固定值，避免每帧抖动导致反复重建。 */
+    
     private long pluginRevision()
     {
         if (XtweakPlugins.isReady() == false)
@@ -213,7 +213,7 @@ public final class PluginManagerScreen extends Screen
         }
     }
 
-    /** 每 10 帧比对一次 revision，只有变化才重建列表（选中项按 id 保持）。 */
+    
     private void checkRevision()
     {
         this.frameCounter++;
@@ -414,7 +414,7 @@ public final class PluginManagerScreen extends Screen
         }
     }
 
-    /** 选中项可能被重扫移除；这里统一把失效的选择清掉。 */
+    
     private void applySelection()
     {
         if (this.selectedId != null && this.selectedHandle() == null)
@@ -532,7 +532,7 @@ public final class PluginManagerScreen extends Screen
         }
     }
 
-    /** delta = -1 上移、+1 下移；边界由列表索引判断，到界时对应按钮置灰。 */
+    
     private void moveSelected(int delta)
     {
         final PluginHandle handle = this.selectedHandle();
@@ -573,7 +573,7 @@ public final class PluginManagerScreen extends Screen
         this.setStatus(tr("xtweak.plugin.status.moved", name), false);
     }
 
-    /** 把插件 jar 拖进本窗口即可添加；热加载插件立即生效，Fabric 插件仍需重启。 */
+    
     @Override
     public void onFilesDrop(List<Path> paths)
     {
@@ -969,7 +969,7 @@ public final class PluginManagerScreen extends Screen
         for (int i = 0; i < text.length(); i++)
         {
             String next = text.substring(i, i + 1);
-            // 逐字符累加宽度即可，避免每字符 toString() + 全量重算（O(n^2)）。
+            
             builderWidth += this.font.width(next);
 
             if (builderWidth + ellipsisWidth > maxWidth)
@@ -987,7 +987,7 @@ public final class PluginManagerScreen extends Screen
     {
         PluginDescriptor descriptor = safeDescriptor(handle);
 
-        // 第二行只留版本号；来源通道/是否需重启属于实现细节，不展示给玩家。
+        
         if (descriptor == null || descriptor.version().isEmpty())
         {
             return "";
@@ -1045,8 +1045,8 @@ public final class PluginManagerScreen extends Screen
 
             String text = error.trim().replace('\n', ' ');
 
-            // 内部实现错误（mixin / 类加载 / 反射）对玩家没有意义，统一显示成可操作的提示；
-            // 详细原因仍然在 x-modlog 日志里，便于排查。
+            
+            
             if (text.contains("mixin") || text.contains("Mixin") || text.contains("注入")
                     || text.contains("反射") || text.contains("类加载"))
             {

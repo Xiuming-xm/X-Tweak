@@ -25,7 +25,7 @@ public final class EntityStackManager
     private static final Set<UUID> SUPPRESSED = new HashSet<>();
     private static final Map<UUID, Integer> STACK_COUNTS = new HashMap<>();
     private static final Map<UUID, Component> LABELS = new HashMap<>();
-    // 分组表与内层 List 跨帧复用：每 300ms 重建时不再整批分配/丢弃。
+    
     private static final Map<StackKey, List<Entity>> GROUPS = new HashMap<>();
     private static final List<List<Entity>> GROUP_POOL = new ArrayList<>();
     private static long lastRebuildTime;
@@ -151,7 +151,7 @@ public final class EntityStackManager
         }
     }
 
-    /** 把上一轮的内层 List 清空后收回池子，避免每次重建都新建 ArrayList。 */
+    
     private static void recycleGroups()
     {
         if (GROUPS.isEmpty())

@@ -15,7 +15,7 @@ import java.nio.ByteBuffer;
 
 import static org.lwjgl.opengl.GL33.*;
 
-// 阴影实例共享接收面的形状与亮度查询。
+
 final class GpuShadowBatch implements AutoCloseable {
     final Long2ObjectOpenHashMap<Receiver> receivers = new Long2ObjectOpenHashMap<>();
     private final Receiver empty = new Receiver(null, 0);

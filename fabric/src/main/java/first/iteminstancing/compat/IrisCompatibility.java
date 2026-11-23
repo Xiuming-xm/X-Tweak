@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
 
 import static org.lwjgl.opengl.GL43.*;
 
-// 通过原生 RenderPass 保留 Iris 通道状态，仅替换物品的实例变换。
+
 public final class IrisCompatibility {
     private boolean checked, ready, active, blocked;
     private MethodHandle enabled, pipelineGetter, shadowPass, shadowView, getLevel, setLevel, overrideShaders, getEntity, setEntity, getItem, setItem, getBlock, setBlock, setSubmit;

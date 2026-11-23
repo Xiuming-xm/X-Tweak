@@ -10,13 +10,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import fi.dy.masa.malilib.render.GuiContext;
 import ink.xiuming.xtweak.util.math.MathTooltip;
 
-/**
- * 配置项悬停提示里支持 {@code $...$} 公式。
- *
- * <p>malilib 的悬停提示走 {@code RenderUtils.drawHoverText(GuiContext, x, y, List&lt;String&gt;)}，
- * 而不是原版 tooltip 管线，所以公式只能在这里接管：只有当某一行真的写了公式时才取消原方法，
- * 其余情况完全不碰（外观、换行、颜色都由 malilib 自己处理）。</p>
- */
+
+
+
+
+
+
+
 @Mixin(value = fi.dy.masa.malilib.render.RenderUtils.class, remap = false)
 public class RenderUtilsHoverTextMixin
 {
@@ -37,7 +37,7 @@ public class RenderUtilsHoverTextMixin
         }
         catch (Throwable ignored)
         {
-            // 画不出来就交回 malilib 的原文显示，绝不因为公式把提示弄没
+            
         }
     }
 }

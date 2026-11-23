@@ -2,7 +2,7 @@ package ink.xiuming.xtweak.feature;
 
 import ink.xiuming.xtweak.config.XTweakConfigs;
 
-/** 全局取物设置：统一控制主背包 / 潜影盒两个取物来源。 */
+
 public final class SupplySettings
 {
     private SupplySettings()

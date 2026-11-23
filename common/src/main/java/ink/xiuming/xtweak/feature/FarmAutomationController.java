@@ -547,7 +547,7 @@ public final class FarmAutomationController
             return;
         }
 
-        // 没有可补种的位置/不在交互距离内时，不要先取种子（否则会在范围外也开盒取一组）。
+        
         Block preBlockType = FarmFeedTables.seedBlock(new ItemStack(seed));
 
         if (preBlockType == null)
@@ -848,7 +848,7 @@ public final class FarmAutomationController
             }
         }
 
-        // 种子可能只在潜影盒里；先按内容挑一个，后面的 acquire 会负责打开潜影盒取物
+        
         ItemStack fromShulker = ink.xiuming.xtweak.feature.ShulkerExtraction
                 .findAvailable(FarmFeedTables::isSeed);
 
@@ -1329,7 +1329,7 @@ public final class FarmAutomationController
             }
         }
 
-        // 食物可能只在潜影盒里；一次扫描同时判断“是不是这些动物爱吃的”
+        
         ItemStack fromShulker = ink.xiuming.xtweak.feature.ShulkerExtraction.findAvailable(
                 stack -> FarmFeedTables.isFeedItem(stack) && canFeedAny(candidates, stack));
 

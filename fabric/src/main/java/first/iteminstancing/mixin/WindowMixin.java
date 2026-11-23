@@ -8,7 +8,7 @@ import org.lwjgl.glfw.GLFWErrorCallback;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-// 原版只请求 OpenGL 3.3 核心上下文，计算着色器与 Iris 实例化需要 4.3；按 NeoForge 的做法依次尝试 4.6 至 4.0，失败时回到原版 3.3。
+
 @Mixin(Window.class)
 public abstract class WindowMixin {
     @WrapOperation(method = "<init>", at = @At(value = "INVOKE", target = "Lorg/lwjgl/glfw/GLFW;glfwCreateWindow(IILjava/lang/CharSequence;JJ)J", remap = false))

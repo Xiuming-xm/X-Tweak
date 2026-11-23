@@ -18,12 +18,12 @@ import ink.xiuming.xtweak.feature.MalilibSmoothScroll;
 import ink.xiuming.xtweak.options.CrossModEdit;
 import ink.xiuming.xtweak.util.MouseButtons;
 
-/**
- * malilib 列表的滚轮增强。
- *
- * <p>拖动滚动不在这里做：列表控件的鼠标事件在 1.21.11 下不一定派发到 onMouseDragged，
- * 现在由 {@code XTweakConfigGui} 在界面层按帧处理（见 beginDragScroll/updateDragScroll）。</p>
- */
+
+
+
+
+
+
 @Mixin(value = WidgetListBase.class, remap = false)
 public abstract class WidgetListBaseMixin
 {
@@ -66,7 +66,7 @@ public abstract class WidgetListBaseMixin
     @Unique
     private int xtweak$dragStartValue;
 
-    /** 记录按下位置；真正开始拖动要等鼠标移动超过阈值，避免吃掉普通点击。 */
+    
     @Inject(method = "onMouseClicked", at = @At("HEAD"), require = 0)
     private void xtweak$beginDragScroll(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick,
             org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir)
@@ -99,10 +99,10 @@ public abstract class WidgetListBaseMixin
         }
     }
 
-    /**
-     * malilib 的滚轮最终都会走到 offsetSelectionOrScrollbar(amount, false)。
-     * 这里先保留原来的“快速滚动倍率”，再决定是否交给平滑滚动接管。
-     */
+    
+
+
+
     @Redirect(
             method = "onMouseScrolled",
             at = @At(value = "INVOKE",
@@ -121,7 +121,7 @@ public abstract class WidgetListBaseMixin
         this.offsetSelectionOrScrollbar(scaled, select);
     }
 
-    /** 在绘制前推进一帧平滑动画；同时通知 malilib 重建可见条目。 */
+    
     @Inject(method = "drawContents(Lfi/dy/masa/malilib/render/GuiContext;IIF)V", at = @At("HEAD"), require = 0)
     private void xtweak$drawSmoothScroll(GuiContext context, int mouseX, int mouseY,
             float partialTicks, CallbackInfo ci)
@@ -137,7 +137,7 @@ public abstract class WidgetListBaseMixin
         }
     }
 
-    /** 按住左键上下拖动换算成滚动条数值；丢开或切出列表立即结束。 */
+    
     @Unique
     private void xtweak$pollDragScroll(WidgetListBase<?, ?> self, int mouseY)
     {

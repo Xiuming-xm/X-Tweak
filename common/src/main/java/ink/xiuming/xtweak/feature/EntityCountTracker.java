@@ -59,7 +59,7 @@ public final class EntityCountTracker
         long gameTime = level.getGameTime();
         long revision = ConfigLiveUpdate.revision();
 
-        // gameTime 每 tick 都变；HUD 显示时没必要每 tick 全量扫描实体，最多 5 tick 刷新一次。
+        
         if (level == cacheLevel && revision == cacheRevision
                 && gameTime >= cacheGameTime && gameTime - cacheGameTime < 5L)
         {
@@ -92,7 +92,7 @@ public final class EntityCountTracker
                 continue;
             }
 
-            // 自己永远不算。
+            
             if (entity == minecraft.player)
             {
                 continue;

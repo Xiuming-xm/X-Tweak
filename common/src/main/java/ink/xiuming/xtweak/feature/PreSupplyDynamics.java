@@ -2,12 +2,12 @@ package ink.xiuming.xtweak.feature;
 
 import net.minecraft.client.Minecraft;
 
-/**
- * 动态预填充阈值。
- *
- * <p>只根据背包里同种材料的实际减少速度计算，不参与任何“是否在范围内”的判断。
- * 消耗越快，阈值越高（最多 576），让一次预填充提前准备更多材料。</p>
- */
+
+
+
+
+
+
 public final class PreSupplyDynamics
 {
     private static final int MIN_THRESHOLD = 32;

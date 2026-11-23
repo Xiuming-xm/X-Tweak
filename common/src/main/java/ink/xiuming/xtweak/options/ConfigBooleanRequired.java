@@ -3,7 +3,7 @@ package ink.xiuming.xtweak.options;
 import fi.dy.masa.malilib.config.options.ConfigBoolean;
 import ink.xiuming.xtweak.requirements.FeatureRequirements;
 
-/** 带前置模组检查的普通开关（不占热键，也不显示折叠子项）。 */
+
 public class ConfigBooleanRequired extends ConfigBoolean
 {
     private final String[] requiredMods;

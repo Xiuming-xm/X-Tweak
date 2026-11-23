@@ -10,10 +10,10 @@ import org.slf4j.LoggerFactory;
 import ink.xiuming.xtweak.feature.XtweakLog;
 import ink.xiuming.xtweak.feature.litematica.preview.render.PreviewsCache;
 
-/**
- * 投影预览入口（移植自 SchematicPreview 0.0.17, DimasKama）。
- * 与原模组的区别只有：平台事件改由 fabric 侧（XTweakFabric）转发，配置挂到 X-Tweak 的投影增强组里。
- */
+
+
+
+
 public final class SchematicPreview
 {
     public static final String MOD_ID = "schematicpreview";
@@ -46,7 +46,7 @@ public final class SchematicPreview
         }
     }
 
-    /** 由 fabric 侧的 ClientTickEvents 每 tick 调用。 */
+    
     public static void onClientTick()
     {
         if (!installed)
@@ -65,7 +65,7 @@ public final class SchematicPreview
         }
     }
 
-    /** 由 fabric 侧的 ClientLifecycleEvents.CLIENT_STOPPING 调用。 */
+    
     public static void onStopping()
     {
         if (installed)

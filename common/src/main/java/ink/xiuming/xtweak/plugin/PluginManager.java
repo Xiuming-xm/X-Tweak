@@ -37,23 +37,23 @@ import ink.xiuming.xtweak.feature.XtweakLog;
 import ink.xiuming.xtweak.hud.HudElementRegistry;
 import ink.xiuming.xtweak.options.ConfigUiLayout;
 
-/**
- * 插件内核：扫描 / 校验 / 加载 / 状态 / 热扫描 / 异常隔离。
- *
- * <p>两级通道共用一套 API 与记录：Fabric 模组通道（mods/ 目录，支持 mixin，需重启）
- * 与热加载通道（{@code config/xtweak/plugins/*.jar}，可在线重扫；支持运行期注入的 mixin，
- * 已加载的目标类本次会话不会生效，需重启）。</p>
- *
- * <p>隔离原则：单个插件抛 Throwable 只把该插件标记为 FAILED 并回滚本次注册，
- * 绝不中断客户端启动；日志控制台只出 WARN/ERROR。</p>
- *
- * <p>插件注册的配置项独立存放在 {@code <config>/xtweak/plugins/<id>/config.json}，
- * 主 {@code xtweak.json} 只保存内置功能；禁用插件时只做"表面禁用"（停回调、隐藏配置项），
- * 类不卸载，重启后按状态文件决定是否加载。</p>
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 public final class PluginManager implements PluginRuntime
 {
-    /** 单例：插件内核只允许一份。 */
+    
     public static final PluginManager INSTANCE = new PluginManager();
 
     private static final String TAG = "插件";
@@ -63,13 +63,13 @@ public final class PluginManager implements PluginRuntime
     private static final String STATE_FILE_NAME = "plugin-states.json";
     private static final String INVALID_ID_PREFIX = "invalid:";
 
-    /** v3 首次启动时把旧 xtweak.json 备份到插件目录，供"升级前就已被禁用"的插件之后迁移使用。 */
+    
     private static final String LEGACY_CONFIG_BACKUP_NAME = ".legacy-config.json";
 
     private final Map<String, PluginRecord> plugins = new LinkedHashMap<>();
     private final Map<String, Boolean> enabledStates = new LinkedHashMap<>();
 
-    /** 插件在界面里的顺序（持久化到 plugin-states.json 的 order 字段）。 */
+    
     private final List<String> pluginOrder = new ArrayList<>();
 
     private PluginStateStore stateStore;
@@ -78,7 +78,7 @@ public final class PluginManager implements PluginRuntime
     private PluginWatcher watcher;
     private boolean initialized;
 
-    /** 插件列表 / 状态 revision：任何变化自增，供界面轮询判断是否需要刷新。 */
+    
     private int revision;
     private int tickSnapshotRevision = Integer.MIN_VALUE;
     private PluginRecord[] tickSnapshot = new PluginRecord[0];
@@ -87,7 +87,7 @@ public final class PluginManager implements PluginRuntime
     {
     }
 
-    /** 启动时调用一次；幂等，重复调用直接返回。 */
+    
     public static void initialize()
     {
         INSTANCE.initializeInternal();
@@ -118,8 +118,8 @@ public final class PluginManager implements PluginRuntime
             this.reloadPluginOptions();
             this.startWatcher();
 
-            // 热加载插件的客户端 tick（含热加载语言文件的重试合并）依赖这里注册；
-            // 之前漏了这一步，导致 registerClientTick 的回调从未执行、语言表也永远补不上。
+            
+            
             try
             {
                 TickHandler.getInstance().registerClientTickHandler(PluginManager.INSTANCE::onClientTick);
@@ -246,7 +246,7 @@ public final class PluginManager implements PluginRuntime
         return record;
     }
 
-    /** API 版本 / X-Tweak 版本 / 前置模组校验；不满足时只改记录状态，不加载。 */
+    
     private void validate(PluginRecord record)
     {
         PluginDescriptor descriptor = record.descriptor;
@@ -320,9 +320,9 @@ public final class PluginManager implements PluginRuntime
 
         try
         {
-            // 含 mixin 的 jar 只有在运行期注入已成功（扫描阶段 tryPrepare）时才放行；
-            // 注入失败 / 未尝试 / jar 变化后身份失效时 hasMixinConfiguration 返回 true，这里拒绝并给出原因，
-            // 不能静默丢 mixin 配置。
+            
+            
+            
             if (record.source == PluginSource.HOT_FOLDER && record.jarPath != null
                     && HotPluginLoader.hasMixinConfiguration(record.jarPath))
             {
@@ -364,7 +364,7 @@ public final class PluginManager implements PluginRuntime
             record.state = PluginState.LOADED;
             record.error = null;
 
-            // 配置项已提交进功能表：此时读取插件自己的 config.json（首次使用会从主配置迁移）。
+            
             this.loadPluginConfig(record);
 
             try
@@ -373,7 +373,7 @@ public final class PluginManager implements PluginRuntime
             }
             catch (Throwable throwable)
             {
-                // 配置项已提交，此时不再回滚，避免界面里刚出现的配置项消失；只停回调并标记失败。
+                
                 context.setActive(false);
                 record.state = PluginState.FAILED;
                 record.error = "onEnable 抛异常：" + describe(throwable);
@@ -383,7 +383,7 @@ public final class PluginManager implements PluginRuntime
 
             if (record.source == PluginSource.HOT_FOLDER && record.jarPath != null)
             {
-                // 热加载插件是运行期才出现的 jar，资源包不会自动加载它的 lang 文件：补合并。
+                
                 HotPluginLanguage.enqueue(record.jarPath);
             }
 
@@ -440,7 +440,7 @@ public final class PluginManager implements PluginRuntime
             }
         }
 
-        // 热重载 / 删除 jar 前先把当前值写进插件自己的 config.json，重装回来还能读到。
+        
         this.savePluginConfig(record);
         HotPluginLanguage.unload(record.jarPath);
         this.releaseRegistrations(record);
@@ -467,7 +467,7 @@ public final class PluginManager implements PluginRuntime
         }
     }
 
-    /** 移除已删除的 jar；返回本次是否有记录被移除（用于 revision / 状态落盘判断）。 */
+    
     private boolean removeMissingHotPlugins()
     {
         boolean removed = false;
@@ -530,7 +530,7 @@ public final class PluginManager implements PluginRuntime
             list.add(this.toHandle(record));
         }
 
-        // 按 plugin-states.json 的 order 排序；order 里没有的新插件保持稳定地追加在末尾。
+        
         list.sort(Comparator.comparingInt((PluginHandle handle) -> this.orderIndex(handle.id())));
 
         return List.copyOf(list);
@@ -592,7 +592,7 @@ public final class PluginManager implements PluginRuntime
             }
             else
             {
-                // 重新启用：配置项对象与分类登记都还在，按原顺序放回功能表 / 界面布局即可。
+                
                 this.restoreRegistrations(record);
 
                 if (record.context != null)
@@ -627,21 +627,21 @@ public final class PluginManager implements PluginRuntime
             if (record.source == PluginSource.HOT_FOLDER
                     && (record.plugin != null || record.classLoader != null))
             {
-                // 热加载插件禁用 = 真正卸载：先从上下文写盘，再 onDisable / onUnload、摘注册项、
-                // 关掉 URLClassLoader，释放 jar 文件句柄——玩家才能立刻在资源管理器里移走/删除它。
-                // 重新启用时会重新读 jar 并加载（配置值已落盘，不会丢）。
+                
+                
+                
                 this.unloadHotPlugin(record);
                 record.state = PluginState.DISABLED;
                 record.error = null;
             }
             else
             {
-                // Fabric 模组插件无法卸载类：软禁用，保留配置项与类，只停回调。
+                
                 this.savePluginConfig(record);
 
                 if (record.context != null)
                 {
-                    // 从功能表摘除后配置界面立即不再显示；界面布局登记保留，重新启用时无需重建。
+                    
                     this.removeOptions(record.context.registeredOptions());
                     record.context.setActive(false);
                 }
@@ -768,7 +768,7 @@ public final class PluginManager implements PluginRuntime
         XtweakLog.warn(TAG, "打开目录", "无法自动打开插件目录，请手动前往：{}", directory.toAbsolutePath());
     }
 
-    /** Fabric 侧注册的 END_CLIENT_TICK 回调；主线程。 */
+    
     public void onClientTick(Minecraft minecraft)
     {
         if (this.initialized == false || minecraft == null)
@@ -778,7 +778,7 @@ public final class PluginManager implements PluginRuntime
 
         HotPluginLanguage.tick();
 
-        // 每 tick 遍历插件不能每帧 new ArrayList；只有插件表变化（revision 变）时才重建快照。
+        
         if (this.tickSnapshotRevision != this.revision)
         {
             this.tickSnapshot = this.plugins.values().toArray(new PluginRecord[0]);
@@ -796,7 +796,7 @@ public final class PluginManager implements PluginRuntime
         }
     }
 
-    /** 把一条插件配置项追加进功能表 / 分类表 / 界面布局；返回 false 表示注册失败。 */
+    
     boolean applyOption(FeatureCategories.Category category, IConfigBase option)
     {
         if (option == null)
@@ -806,7 +806,7 @@ public final class PluginManager implements PluginRuntime
 
         try
         {
-            // 同一实例重复注册时直接返回，避免界面布局里出现重复条目。
+            
             if (XTweakConfigs.Features.OPTIONS.contains(option))
             {
                 return true;
@@ -831,7 +831,7 @@ public final class PluginManager implements PluginRuntime
         }
     }
 
-    /** 配置名必须全局唯一，否则 xtweak.json 读写会互相覆盖；同名时拒绝注册并让插件标记 FAILED。 */
+    
     private boolean hasDuplicateName(IConfigBase option)
     {
         for (IConfigBase existing : XTweakConfigs.Features.OPTIONS)
@@ -863,7 +863,7 @@ public final class PluginManager implements PluginRuntime
         }
     }
 
-    /** 从全局表摘掉配置项并清掉界面布局登记（卸载 / 注册回滚时用；禁用不走这里）。 */
+    
     void discardOptions(List<IConfigBase> options)
     {
         this.removeOptions(options);
@@ -877,11 +877,11 @@ public final class PluginManager implements PluginRuntime
         }
     }
 
-    /**
-     * 把某个插件当前的配置值写进它自己的 config.json（禁用 / 卸载前调用）。
-     *
-     * <p>只写值、不重读；失败只记 WARN，不影响主配置保存。</p>
-     */
+    
+
+
+
+
     void savePluginConfig(PluginRecord record)
     {
         PluginContextImpl context = record == null ? null : record.context;
@@ -909,12 +909,12 @@ public final class PluginManager implements PluginRuntime
         }
     }
 
-    /**
-     * v3 首次启动时把旧的 {@code xtweak.json} 复制一份到插件目录（只备份一次，不覆盖）。
-     *
-     * <p>用途：老版本把插件配置写进主配置；如果某个插件在升级前就已被禁用，本次启动不会加载它，
-     * 主配置里的旧键会在之后的保存中消失。保留这份快照后，该插件以后首次启用时仍能迁移回旧值。</p>
-     */
+    
+
+
+
+
+
     private void backupLegacyConfigOnce()
     {
         if (this.configDirectory == null || this.pluginsDirectory == null)
@@ -942,7 +942,7 @@ public final class PluginManager implements PluginRuntime
         }
     }
 
-    /** 插件注册成功后读取它自己的 config.json；文件不存在时做一次性迁移并立即写出。 */
+    
     private void loadPluginConfig(PluginRecord record)
     {
         if (record == null || record.context == null || this.configDirectory == null)
@@ -966,8 +966,8 @@ public final class PluginManager implements PluginRuntime
                 return;
             }
 
-            // 首次使用独立配置：把老版本写在 xtweak.json 里的同名值搬过来，避免升级丢配置；
-            // 备份文件用于"升级前插件就已被禁用、之后才启用"的情况（那时主配置里的旧键可能已被跳过写）。
+            
+            
             store.migrate(options,
                     this.configDirectory.resolve(Reference.MOD_ID + ".json"),
                     this.pluginsDirectory == null ? null
@@ -980,12 +980,12 @@ public final class PluginManager implements PluginRuntime
         }
     }
 
-    /**
-     * 重新启用插件时把之前登记的配置项按原顺序放回功能表 / 界面布局。
-     *
-     * <p>禁用只做"表面禁用"：配置项对象、分类登记与界面布局登记都保留，配置值仍在对象里，
-     * 因此这里既不需要重新 onLoad，也不需要重读文件。</p>
-     */
+    
+
+
+
+
+
     private void restoreRegistrations(PluginRecord record)
     {
         PluginContextImpl context = record == null ? null : record.context;
@@ -997,12 +997,12 @@ public final class PluginManager implements PluginRuntime
 
         for (IConfigBase option : context.registeredOptions())
         {
-            // 分类表里的旧条目在禁用时保留，这里按 ALL 追加即可（不会覆盖原有分类）。
+            
             this.applyOption(FeatureCategories.Category.ALL, option);
         }
     }
 
-    /** 插件的独立配置目录：{@code <config>/xtweak/plugins/<id>}。 */
+    
     private Path pluginConfigDirectory(String pluginId)
     {
         Path root = this.configDirectory;
@@ -1022,7 +1022,7 @@ public final class PluginManager implements PluginRuntime
         return root.resolve(XTWEAK_DIR_NAME).resolve(PLUGIN_DIR_NAME).resolve(safeDirectoryName(pluginId));
     }
 
-    /** 插件 id 用作目录名时做一次白名单过滤，避免任何人用非法 id 跳出插件目录。 */
+    
     private static String safeDirectoryName(String pluginId)
     {
         if (pluginId == null || pluginId.isBlank())
@@ -1035,7 +1035,7 @@ public final class PluginManager implements PluginRuntime
         return name.isEmpty() ? "unknown" : name;
     }
 
-    /** 插件回调运行期抛异常：停掉该插件回调、标记 FAILED（只报一次），配置项保留。 */
+    
     void failRuntime(PluginContextImpl context, Throwable throwable, String step)
     {
         PluginRecord record = this.findByContext(context);
@@ -1098,11 +1098,11 @@ public final class PluginManager implements PluginRuntime
         return this.pluginConfigDirectory(pluginId);
     }
 
-    /**
-     * 保存所有已加载插件（含已禁用的）各自的 config.json。
-     *
-     * <p>由 {@code XTweakConfigHandler.save()} 在主配置写完后调用；插件配置不写进主配置。</p>
-     */
+    
+
+
+
+
     public synchronized void savePluginConfigs()
     {
         if (this.initialized == false || this.configDirectory == null)
@@ -1121,7 +1121,7 @@ public final class PluginManager implements PluginRuntime
         }
     }
 
-    /** 该配置项是否由某个插件注册（主配置读写时跳过它们，插件配置由插件自己的文件负责）。 */
+    
     public synchronized boolean isPluginOption(IConfigBase option)
     {
         if (option == null || this.initialized == false)
@@ -1181,8 +1181,8 @@ public final class PluginManager implements PluginRuntime
                     continue;
                 }
 
-                // 含 mixin 的 jar 也允许导入：复制到插件目录后由 reloadHotPlugins 的扫描阶段
-                // 尝试运行期注入（tryPrepare）；注入失败的 jar 会保留在目录里并标记 FAILED。
+                
+                
                 try
                 {
                     HotPluginLoader.readDescriptor(source);
@@ -1214,7 +1214,7 @@ public final class PluginManager implements PluginRuntime
 
                 if (this.findHotRecordByJar(target) != null)
                 {
-                    // 同名已加载：复制后强制卸载 + 重新读取描述符 + 重新加载。
+                    
                     forceReload.add(target);
                 }
             }
@@ -1238,8 +1238,8 @@ public final class PluginManager implements PluginRuntime
 
         int failedImports = 0;
 
-        // 导入的 jar 已在插件目录里，mixin jar 的运行期注入也由扫描阶段尝试；
-        // 这里只把扫描/加载失败的结果回报给拖拽导入方，避免"导入成功但插件没起来"的错觉。
+        
+        
         for (Path target : importedTargets)
         {
             PluginRecord record = this.findHotRecordByJar(target);
@@ -1294,7 +1294,7 @@ public final class PluginManager implements PluginRuntime
         return true;
     }
 
-    /** 插件目录实时监视回调（客户端线程）：对变化的 jar 做强制重载 / 删除卸载 / 新增扫描。 */
+    
     void onHotPluginsDirectoryChanged(Set<String> fileNames)
     {
         if (this.initialized == false || this.pluginsDirectory == null
@@ -1333,8 +1333,8 @@ public final class PluginManager implements PluginRuntime
 
                 if (record != null)
                 {
-                    // 我们自己的导入 / 部署刚刚写过这个 jar 时，监视器也会收到事件：
-                    // 身份没变就说明内容没变，直接跳过，避免"导入一次 → 立刻热重载一次"。
+                    
+                    
                     String stamp = jarStamp(jar);
 
                     if (stamp != null && stamp.equals(record.jarStamp))
@@ -1353,10 +1353,10 @@ public final class PluginManager implements PluginRuntime
         }
     }
 
-    /**
-     * 强制重载单个热加载插件：先卸载（回调 / HUD / 配置项 / 类加载器），
-     * 再重新读取描述符并（若启用）重新加载。id 变化时同步更新顺序表。
-     */
+    
+
+
+
     private void hardReloadHotPlugin(PluginRecord record)
     {
         if (record == null || record.jarPath == null)
@@ -1373,15 +1373,15 @@ public final class PluginManager implements PluginRuntime
 
         try
         {
-            // 上次就是失败的（例如玩家在目标类已加载后热加插件）：jar 换成新文件后允许重试注入；
-            // 注入失败时配置已逐份回滚，重试不会重复注册。
+            
+            
             if (HotPluginLoader.hasMixinConfiguration(jar)
                     && (wasFailed == false || HotPluginLoader.retryMixin(jar) == false))
             {
                 record.plugin = null;
                 record.context = null;
                 record.state = PluginState.FAILED;
-                // jar 身份（路径 + 大小 + mtime）变化后运行期注入结果失效；mixin 配置不能安全替换。
+                
                 record.error = "含 mixin 的插件 jar 已变化，mixin 配置不能热替换，请重启游戏后生效";
                 XtweakLog.warn(TAG, oldId, "插件 jar 已变化且含 mixin，已拒绝热加载：{}", record.error);
                 this.touch();
@@ -1439,7 +1439,7 @@ public final class PluginManager implements PluginRuntime
         this.touch();
     }
 
-    /** 热加载 jar 的身份；文件不存在时返回 null。 */
+    
     private static String jarStamp(Path jar)
     {
         if (jar == null)
@@ -1473,7 +1473,7 @@ public final class PluginManager implements PluginRuntime
         return null;
     }
 
-    /** 从全局表里摘掉插件注册的配置项与 HUD 元素（热重载 / 删除 jar 时用）。 */
+    
     private void releaseRegistrations(PluginRecord record)
     {
         PluginContextImpl context = record == null ? null : record.context;
@@ -1628,7 +1628,7 @@ public final class PluginManager implements PluginRuntime
                 : throwable.getClass().getSimpleName() + ": " + message;
     }
 
-    /** 一条插件记录（含运行期可变状态）；对外只暴露 {@link PluginHandle} 不可变快照。 */
+    
     private static final class PluginRecord
     {
         private final PluginDescriptor descriptor;
@@ -1642,7 +1642,7 @@ public final class PluginManager implements PluginRuntime
         private PluginState state = PluginState.DISCOVERED;
         private boolean enabled;
         private String error;
-        /** jar 身份（大小 + mtime）；热加载时用来去重监视器的自触发事件。 */
+        
         private String jarStamp;
 
         private PluginRecord(PluginCandidate candidate)

@@ -99,9 +99,9 @@ public final class NativeSeedMap
             }
             catch (UnsatisfiedLinkError alreadyLoaded)
             {
-                // 热重载会换一个 URLClassLoader，而同一个路径的原生库已经被旧类加载器加载：
-                // JVM 会报 "Native Library ... already loaded in another classloader"。
-                // 复制成独立文件（不同路径 = Windows 允许再映射一份）再加载，新实例即可继续用。
+                
+                
+                
                 if (isAlreadyLoadedError(alreadyLoaded) == false)
                 {
                     throw alreadyLoaded;
@@ -143,7 +143,7 @@ public final class NativeSeedMap
         return message != null && (message.contains("already loaded") || message.contains("另一"));
     }
 
-    /** 热重载后给新类加载器准备一份独立文件名的 dll 副本（同名库会被 JVM 拒绝）。 */
+    
     private static Path copyForNewClassLoader(Path dll) throws Exception
     {
         String name = dll.getFileName().toString();

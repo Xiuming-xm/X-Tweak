@@ -22,15 +22,15 @@ public final class TestProjects
             "fastQuit",
             "lanServux",
             "stackDeobfuscator",
-            // 移动
+            
             "creativeNoBlockCollision",
             "shallowSwimming",
-            // 轻自动化
+            
             "elytraDurability",
             "containerFill",
-            // 显示
+            
             "bookshelfPreview",
-            // 性能（内置实验功能）
+            
             "itemInstancing",
             "asyncParticles"
     );

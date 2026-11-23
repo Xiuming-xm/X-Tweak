@@ -6,7 +6,7 @@ import java.nio.file.Path;
 
 import net.fabricmc.loader.api.FabricLoader;
 
-/** 首次启动免责声明状态：同意后写一个标记文件，之后不再显示。 */
+
 public final class DisclaimerGate
 {
     private static Boolean accepted;

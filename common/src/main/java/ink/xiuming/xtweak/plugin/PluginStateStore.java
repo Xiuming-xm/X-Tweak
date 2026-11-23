@@ -17,18 +17,18 @@ import com.google.gson.JsonParser;
 
 import ink.xiuming.xtweak.feature.XtweakLog;
 
-/**
- * 插件启用状态与顺序文件 {@code <config>/xtweak/plugin-states.json} 的读写。
- *
- * <p>格式：{@code { "version": 2, "states": { "<插件id>": true }, "order": ["<插件id>", ...] }}。
- * 写入使用"临时文件 + move"原子替换，避免游戏崩溃时留下半截 JSON。</p>
- */
+
+
+
+
+
+
 final class PluginStateStore
 {
     private static final String TAG = "插件";
     private static final int FORMAT_VERSION = 2;
 
-    /** 一次读出的完整快照。 */
+    
     record Snapshot(Map<String, Boolean> states, List<String> order)
     {
     }

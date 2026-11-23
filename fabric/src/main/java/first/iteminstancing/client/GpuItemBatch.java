@@ -87,7 +87,7 @@ final class GpuItemBatch implements AutoCloseable {
         int[] captured = entityBatch ? ItemInstancing.IRIS.capture(null) : null;
         try {
             SubmitNodeCollector collector = (SubmitNodeCollector) Proxy.newProxyInstance(SubmitNodeCollector.class.getClassLoader(), new Class<?>[]{SubmitNodeCollector.class}, (proxy, method, args) -> {
-                // 生产环境方法名为 intermediary 名，按签名识别 order 与 submitItem
+                
                 var parameters = method.getParameterTypes();
                 if (parameters.length == 1 && parameters[0] == int.class && method.getReturnType().isInstance(proxy)) return proxy;
                 if (parameters.length != 9 || parameters[7] != RenderType.class || parameters[6] != List.class
@@ -105,7 +105,7 @@ final class GpuItemBatch implements AutoCloseable {
                 for (BakedQuad quad : (List<BakedQuad>) args[6]) {
                     var sprite = quad.sprite();
                     if (!sprites.contains(sprite)) sprites.add(sprite);
-                    // 原版普通物品使用带混合的半透明图集，仅二值透明度贴图可按镂空实例化
+                    
                     if (translucent && !renderer.opaqueSprites.computeIfAbsent(sprite.contents(), contents -> {
                         var image = contents.originalImage;
                         boolean binary = true;
@@ -184,7 +184,7 @@ final class GpuItemBatch implements AutoCloseable {
         data.putLong(offset + 136, 0);
     }
 
-    // Negative z stores a compact 3D offset; nonnegative z stores the flat-item layer.
+    
     void addEntity(float x, float y, float z, float age, float phase, int light, boolean bob, boolean spread, int copies, float rate, int outlineColor) {
         dirty = true;
         ensureCapacity(copies);

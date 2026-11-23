@@ -10,10 +10,10 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * 特殊移动逻辑 —— 空中变向（空中加速）、连跳（落地保留水平速度）、冲刺。
- * 全部为客户端移动预测，不改碰撞 / 不受服务器侧移动限制（原版服务器按位置包接受）。
- */
+
+
+
+
 public final class SpecialMovement
 {
     private static final int DASH_DURATION = 4;
@@ -161,7 +161,7 @@ public final class SpecialMovement
         return new Vec3(x, y, z).normalize();
     }
 
-    /** travel 之前：记录速度，并在此刻做空中加速。 */
+    
     public static void preTravel(LocalPlayer player)
     {
         if (isEnabled(player) == false || player.isInWater() || player.isInLava()
@@ -243,7 +243,7 @@ public final class SpecialMovement
         player.setDeltaMovement(newX, velocity.y, newZ);
     }
 
-    /** travel 之后：连跳速度保留 / 蹲跳加成 / 硬上限。 */
+    
     public static void postTravel(LocalPlayer player)
     {
         final Vec3 pre = preTravelVelocity;
@@ -263,8 +263,8 @@ public final class SpecialMovement
         final double preSpeed = horizontalSpeed(pre);
         double postSpeed = horizontalSpeed(post);
 
-        // 撞墙：原版沿墙滑动会把速度方向改成侧向，如果此时再把速度补回去，
-        // 体感就是“撞墙后向侧边弹得更快”。这里改为损失一部分水平速度，并且不补。
+        
+        
         if (player.horizontalCollision)
         {
             final double speed = horizontalSpeed(post);
@@ -278,8 +278,8 @@ public final class SpecialMovement
             return;
         }
 
-        // 连跳开启时，把垂直于输入方向的残余速度慢慢收敛掉：
-        // 冲刺跳、台阶、碰撞等带来的微小侧向速度原本会被“补速度”一直保留，表现为莫名向侧边移动。
+        
+        
         if (PersonalConfig.SpecialMovement.BUNNY_HOP.getBooleanValue())
         {
             dampLateral(player);
@@ -287,7 +287,7 @@ public final class SpecialMovement
             postSpeed = horizontalSpeed(post);
         }
 
-        // 连跳：把摩擦损失的速度补回来。落地但没有按住跳跃键时不要补，否则会在地板上滑行。
+        
         final boolean holdingJump = net.minecraft.client.Minecraft.getInstance().options.keyJump.isDown();
         final boolean canRestore = PersonalConfig.SpecialMovement.BUNNY_HOP.getBooleanValue()
                 && (player.onGround() == false || holdingJump);
@@ -327,7 +327,7 @@ public final class SpecialMovement
 
                 if (wish != null)
                 {
-                    // 硬变向：连跳补速度时把水平速度对齐到输入方向，侧向残余不会累积。
+                    
                     player.setDeltaMovement(wish.x * target, velocity.y, wish.z * target);
                 }
                 else if (Math.abs(target - current) > 1.0E-3D)
@@ -349,7 +349,7 @@ public final class SpecialMovement
         }
     }
 
-    /** 空中跳跃（多段跳）。 */
+    
     private static void handleMultiJump(Minecraft minecraft, LocalPlayer player)
     {
         final boolean jumpDown = minecraft.options.keyJump.isDown();
@@ -367,7 +367,7 @@ public final class SpecialMovement
         if (airborne == false || wasAirborneLastTick == false || player.isInWater() || player.isInLava()
                 || player.getAbilities().flying || player.isFallFlying() || dashActive)
         {
-            // wasAirborneLastTick == false：这一下是刚刚起跳的地面跳，不能在同一 tick 再补一次空中跳。
+            
             return;
         }
 
@@ -385,7 +385,7 @@ public final class SpecialMovement
         player.resetFallDistance();
     }
 
-    /** 当前输入对应的世界水平单位向量；没有输入时返回 null。 */
+    
     private static Vec3 wishDirection(LocalPlayer player)
     {
         final Vec2 move = player.input.getMoveVector();
@@ -408,7 +408,7 @@ public final class SpecialMovement
         return new Vec3(wishX / wishLength, 0.0D, wishZ / wishLength);
     }
 
-    /** 把垂直于输入方向的水平速度按比例收敛，避免连跳把侧向残余速度一直保留。 */
+    
     private static void dampLateral(LocalPlayer player)
     {
         final Vec3 wish = wishDirection(player);

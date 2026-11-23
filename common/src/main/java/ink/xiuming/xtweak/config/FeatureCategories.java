@@ -40,7 +40,7 @@ public final class FeatureCategories
 
     private static final Map<Category, List<String>> BY_CATEGORY = build();
 
-    /** 运行期通过 registerOptionName 登记过的配置项名（插件配置项）：validate 自查时据此豁免。 */
+    
     private static final java.util.Set<String> REGISTERED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private FeatureCategories()
@@ -253,7 +253,7 @@ public final class FeatureCategories
 
          map.put(Category.ALL, ImmutableList.copyOf(allIds));
 
-         // 运行期需要给分类表追加插件配置项，这里统一转成可变 List；ALL 也在其中，注册时同步追加。
+         
          Map<Category, List<String>> mutable = new LinkedHashMap<>();
 
          for (Map.Entry<Category, ImmutableList<String>> entry : map.entrySet())
@@ -276,12 +276,12 @@ public final class FeatureCategories
         return ImmutableList.copyOf(BY_CATEGORY.keySet());
     }
 
-    /**
-     * 运行期登记一个配置项名到分类表（插件注册配置项时调用）。
-     *
-     * <p>注册时立即写进对应分类（并把非 ALL 分类项同步追加进 ALL），
-     * 因此 {@link #validate()} 不会把插件配置项当成"分类表里找不到"。</p>
-     */
+    
+
+
+
+
+
     public static synchronized void registerOptionName(Category category, String name)
     {
         if (category == null || name == null || name.isBlank())

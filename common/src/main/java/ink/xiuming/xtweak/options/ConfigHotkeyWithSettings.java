@@ -8,7 +8,7 @@ import fi.dy.masa.malilib.config.IConfigBase;
 import fi.dy.masa.malilib.config.options.ConfigHotkey;
 import fi.dy.masa.malilib.hotkeys.KeybindSettings;
 
-/** 带子配置的编辑模式热键：子项在原生界面里缩进显示，可折叠。 */
+
 public class ConfigHotkeyWithSettings extends ConfigHotkey implements IConfigWithSettings
 {
     private final ImmutableList<IConfigBase> subSettings;

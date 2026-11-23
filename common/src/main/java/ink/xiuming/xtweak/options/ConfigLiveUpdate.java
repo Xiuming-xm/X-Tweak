@@ -123,14 +123,14 @@ public final class ConfigLiveUpdate
         pending = true;
     }
 
-    /** 标记一次“不是玩家点击，而是代码被动修改配置”的变化。 */
+    
     public static void markPassiveChanged()
     {
         passive = true;
         markChanged();
     }
 
-    /** 读取并清空被动修改标记（只有配置界面需要消费）。 */
+    
     public static boolean consumePassiveChanged()
     {
         final boolean value = passive;

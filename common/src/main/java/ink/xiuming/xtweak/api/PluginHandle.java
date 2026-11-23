@@ -1,10 +1,10 @@
 package ink.xiuming.xtweak.api;
 
-/**
- * 插件管理器（游戏内界面）看到的一条插件记录：元数据 + 运行期状态快照。
- *
- * <p>该对象不可变；状态变化后由 {@link XtweakPlugins#handles()} 返回新的快照。</p>
- */
+
+
+
+
+
 public record PluginHandle(
         PluginDescriptor descriptor,
         PluginSource source,

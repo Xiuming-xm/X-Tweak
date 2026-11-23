@@ -10,7 +10,7 @@ import ink.xiuming.xtweak.config.XTweakConfigs;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Player;
 
-/** Player 自己覆写了 getSpeed，游泳加速必须注入在这里才会对玩家生效。 */
+
 @Mixin(Player.class)
 public abstract class PlayerSwimSpeedMixin
 {

@@ -10,17 +10,17 @@ import fi.dy.masa.malilib.config.options.ConfigInteger;
 
 import ink.xiuming.xtweak.options.ConfigBooleanHotkeyedWithSettings;
 
-/**
- * 粒子网络背景的配置项。
- *
- * <p>总开关 {@link #ENABLED} 注册到 X-Tweak 配置界面（通用分类），其余设置作为它的
- * 「子设置」展开；插件独立配置（{@code plugins/xtweak_particle_network/config.json}）
- * 会递归保存子设置，所以只注册总开关即可。</p>
- *
- * <p>显示名 / 说明全部走插件自带语言文件（{@code assets/xtweak/lang/*.json}），
- * 由 {@code HotPluginLanguage} 在插件加载后并入当前语言表；配置名（JSON 键）保持稳定，
- * 改显示文字不会丢配置。</p>
- */
+
+
+
+
+
+
+
+
+
+
+
 public final class ParticleNetworkConfigs
 {
     public static final ConfigInteger DENSITY = cfg(new ConfigInteger("particleNetworkDensity", 90, 10, 260, ""));
@@ -46,7 +46,7 @@ public final class ParticleNetworkConfigs
     public static final ConfigBoolean MOUSE_INFLUENCE = cfg(new ConfigBoolean(
             "particleNetworkMouseInfluence", true, ""));
 
-    /** 其他 Malilib 配置页是否也画粒子背景。 */
+    
     public static final ConfigBoolean APPLY_ALL_MALILIB = cfg(new ConfigBoolean(
             "particleNetworkApplyAllMalilib", true, ""));
 
@@ -61,7 +61,7 @@ public final class ParticleNetworkConfigs
             LINE_COLOR,
             PARTICLE_COLOR);
 
-    /** 功能总开关；由插件在 onLoad 里注册到配置界面。 */
+    
     public static final ConfigBooleanHotkeyedWithSettings ENABLED = cfg(new ConfigBooleanHotkeyedWithSettings(
             "particleNetwork", false, "", SETTINGS, ""));
 
@@ -69,7 +69,7 @@ public final class ParticleNetworkConfigs
     {
     }
 
-    /** 套上 {@code xtweak.config} 翻译前缀，文本由插件语言文件提供。 */
+    
     private static <T extends IConfigBase> T cfg(T option)
     {
         if (option instanceof ConfigBase<?> base)

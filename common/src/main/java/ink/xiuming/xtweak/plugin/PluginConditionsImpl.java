@@ -10,13 +10,13 @@ import ink.xiuming.xtweak.api.PluginConditions;
 import ink.xiuming.xtweak.options.ModRequirements;
 import ink.xiuming.xtweak.requirements.FeatureRequirements;
 
-/**
- * 用 {@link FeatureRequirements.Spec} 实现的插件条件声明。
- *
- * <p>声明时立即在 FeatureRequirements 里建 Spec，后续链式方法把条件填进去；
- * 插件配置项提交注册后由 {@link PluginManager} 调 {@code FeatureRequirements.attach(option)}
- * 完成可用性注册与 Tooltip 刷新。</p>
- */
+
+
+
+
+
+
+
 final class PluginConditionsImpl implements PluginConditions
 {
     private final IConfigBase option;

@@ -12,7 +12,7 @@ import ink.xiuming.xtweak.util.MouseButtons;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 
-/** 每帧轮询鼠标，给其他 Malilib 配置页做和原生一致的拖动排序预览。 */
+
 @Mixin(Screen.class)
 public abstract class CrossModRenderMixin
 {
@@ -33,7 +33,7 @@ public abstract class CrossModRenderMixin
             return;
         }
 
-        // 对方页面可能吞掉热键事件，这里直接轮询编辑模式热键的 GLFW 按键边沿。
+        
         long window = net.minecraft.client.Minecraft.getInstance().getWindow().handle();
         boolean down = false;
 
@@ -65,8 +65,8 @@ public abstract class CrossModRenderMixin
 
         this.xtweak$hotkeyWasDown = down;
 
-        // 右键统一在这里按帧处理：既能覆盖对方页面吞点击的情况，
-        // 也能按"是否正好在某一行上"区分选项菜单与空白菜单。
+        
+        
         boolean rightDown = org.lwjgl.glfw.GLFW.glfwGetMouseButton(window,
                 org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
 

@@ -14,13 +14,13 @@ import ink.xiuming.xtweak.api.XtweakPlugin;
 import ink.xiuming.xtweak.api.XtweakPlugins;
 import ink.xiuming.xtweak.feature.XtweakLog;
 
-/**
- * Fabric 模组通道（通道 A）：通过入口点 {@code xtweak:plugin} 收集普通 Fabric 模组插件。
- *
- * <p>元数据取 {@code container.getProvider().getMetadata()}（id / name / version），
- * 主类由 Fabric Loader 负责加载（插件自带 mixin / 资源也能正常工作）。
- * 入口点实例只有在插件真正启用时才 {@code getEntrypoint()}，避免禁用插件被提前实例化。</p>
- */
+
+
+
+
+
+
+
 final class FabricPluginLoader
 {
     private static final String TAG = "插件";

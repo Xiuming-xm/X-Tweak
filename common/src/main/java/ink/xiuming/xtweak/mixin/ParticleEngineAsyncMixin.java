@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import java.util.Map;
 import java.util.function.BiConsumer;
 
-/** 把 ParticleEngine.tick() 里按渲染类型串行的 tickParticles 改成可并行的版本。 */
+
 @Mixin(ParticleEngine.class)
 public abstract class ParticleEngineAsyncMixin
 {

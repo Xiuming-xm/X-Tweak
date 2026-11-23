@@ -291,7 +291,7 @@ public class PersonalConfig
                 "")
                 .apply("xtweak.config");
 
-        /** 平滑滚动：开关本身带展开，子项是平滑程度。 */
+        
         public static final ConfigBooleanWithSettings SMOOTH_ENABLED = new ConfigBooleanWithSettings(
                 "malilibSmoothScrollEnabled", true,
                 ImmutableList.<IConfigBase>of(SMOOTHNESS),
@@ -313,37 +313,37 @@ public class PersonalConfig
                 "")
                 .apply("xtweak.config");
 
-        /** 拖动滚动松手后的惯性。 */
+        
         public static final ConfigBoolean DRAG_INERTIA = new ConfigBoolean(
                 "malilibDragInertia", true,
                 "")
                 .apply("xtweak.config");
 
-        /** 惯性强度：减速时间常数(毫秒)。越大滑得越远。 */
+        
         public static final ConfigDouble DRAG_INERTIA_STRENGTH = new ConfigDouble(
                 "malilibDragInertiaStrength", 220.0D, 40.0D, 600.0D,
                 "")
                 .apply("xtweak.config");
 
-        /** 惯性速度上限(格/毫秒)。 */
+        
         public static final ConfigDouble DRAG_INERTIA_MAX = new ConfigDouble(
                 "malilibDragInertiaMaxSpeed", 0.5D, 0.05D, 2.0D,
                 "")
                 .apply("xtweak.config");
 
-        /** 低于这个预计滑行距离就不触发惯性。 */
+        
         public static final ConfigDouble DRAG_INERTIA_MIN = new ConfigDouble(
                 "malilibDragInertiaMinDistance", 2.0D, 0.0D, 40.0D,
                 "")
                 .apply("xtweak.config");
 
-        /** 惯性的减速曲线：横轴是滑行进度，纵轴是已滑行距离比例。 */
+        
         public static final ConfigCurve DRAG_INERTIA_CURVE = new ConfigCurve(
                 "malilibDragInertiaCurve",
                 "",
                 ink.xiuming.xtweak.math.Curve.defaultUiEase()).apply("xtweak.config");
 
-        /** 拖动滚动：开关 + 它自己的惯性参数，惯性不再是平级项。 */
+        
         public static final ConfigBooleanWithSettings DRAG_SCROLL = new ConfigBooleanWithSettings(
                 "malilibDragScroll", true,
                 ImmutableList.<IConfigBase>of(DRAG_INERTIA, DRAG_INERTIA_STRENGTH, DRAG_INERTIA_MAX,
@@ -351,7 +351,7 @@ public class PersonalConfig
                 "")
                 .apply("xtweak.config");
 
-        /** 滚动修改：总开关 + 平滑滚动 / 拖动滚动 / 滚动位置记忆。 */
+        
         public static final ConfigBooleanWithSettings SCROLL_MODS = new ConfigBooleanWithSettings(
                 "malilibScroll", true,
                 ImmutableList.<IConfigBase>of(SMOOTH_ENABLED, DRAG_SCROLL, SCROLL_MEMORY),
@@ -1954,7 +1954,7 @@ public class PersonalConfig
         static
         {
             ConfigVisibility.register(PICK_POINT, PistonForceBreak::isCornerMode);
-            // 选区统一走「按键框选」：旧的「设为玩家位置」按钮不再出现在界面上（数值仍保留以便兼容旧存档）。
+            
             ConfigVisibility.register(SET_CORNER_1, () -> false);
             ConfigVisibility.register(SET_CORNER_2, () -> false);
             ConfigVisibility.register(CORNER_1X, PistonForceBreak::isCornerMode);
@@ -2067,14 +2067,14 @@ public class PersonalConfig
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(LOG_LEVEL);
     }
 
-    /**
-     * 隐藏的开发者模式开关：永远不在配置界面显示，只能靠标题连点 5 次切换。
-     * 放在 PersonalConfig 里是为了让它跟其他个人设置一起持久化。
-     */
+    
+
+
+
     public static final fi.dy.masa.malilib.config.options.ConfigBoolean DEVELOPER_MODE =
             new fi.dy.masa.malilib.config.options.ConfigBoolean("developerMode", false, "");
 
-    /** 配置界面的内部布局状态：隐藏项、顺序、自定义显示名与 Tooltip。 */
+    
     public static class UiLayout
     {
         public static final ConfigStringList TAB_ORDER = new ConfigStringList(
@@ -2107,7 +2107,7 @@ public class PersonalConfig
                 ImmutableList.of(),
                 "").apply("xtweak.config");
 
-        /** 跨模组编辑模式的排列/改名/Tooltip/隐藏，编码成 page\u0001kind\u0001key\u0001value。 */
+        
         public static final ConfigStringList CROSS_MOD_LAYOUT = new ConfigStringList(
                 "crossModLayout",
                 ImmutableList.of(),

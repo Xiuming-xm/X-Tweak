@@ -4,10 +4,10 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 
-/**
- * 人称相机修改 —— 第三人称相机无视方块碰撞，保持固定距离。
- * 按住滚轮调整热键滚动滚轮，可以临时拉近/拉远。
- */
+
+
+
+
 public final class CameraDistance
 {
     private static double scrollDistance = -1.0D;
@@ -16,7 +16,7 @@ public final class CameraDistance
     {
     }
 
-    /** 当前希望使用的第三人称距离（格）；无效时返回 -1。 */
+    
     public static double currentDistance()
     {
         if (scrollDistance >= 0.0D)
@@ -42,10 +42,10 @@ public final class CameraDistance
         return scrollDistance >= 0.0D;
     }
 
-    /**
-     * 滚轮调整：必须开启功能与「滚轮调整距离」，并且按住该配置的热键。
-     * 返回 true 表示本次滚轮已被相机距离消费。
-     */
+    
+
+
+
     public static boolean onScroll(double scrollDelta)
     {
         if (ink.xiuming.xtweak.config.XTweakConfigs.Features.CAMERA_DISTANCE.getBooleanValue() == false)
@@ -87,14 +87,14 @@ public final class CameraDistance
 
         final CameraType configured = minecraft.options.getCameraType();
 
-        // 选项层先判一次，避免第一人称下按住热键滚轮仍然改到第三人称距离。
+        
         if (configured == null || configured.isFirstPerson())
         {
             return false;
         }
 
-        // 再以实际渲染相机的类型兜底：F5 切换那一瞬间选项和相机可能不同步，
-        // 此时宁可这次滚轮不生效，也不要写进一个之后才生效的怪异距离。
+        
+        
         if (minecraft.gameRenderer != null)
         {
             final Camera camera = minecraft.gameRenderer.getMainCamera();

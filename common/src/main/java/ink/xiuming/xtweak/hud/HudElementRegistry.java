@@ -24,11 +24,11 @@ public final class HudElementRegistry
         ELEMENTS.put(element.getId(), element);
     }
 
-    /**
-     * 注销一个 HUD 元素（插件卸载 / 热重载时用）。
-     *
-     * <p>按 id 移除；重复注销、id 不存在都不会报错，兼容"多次注册同一 id"（register 会用后者覆盖前者）。</p>
-     */
+    
+
+
+
+
     public static void unregister(String id)
     {
         if (id == null || id.isEmpty())
@@ -39,7 +39,7 @@ public final class HudElementRegistry
         ELEMENTS.remove(id);
     }
 
-    /** 注销指定元素；等价于 {@link #unregister(String)} 传它的 id。 */
+    
     public static void unregister(HudElement element)
     {
         if (element != null)

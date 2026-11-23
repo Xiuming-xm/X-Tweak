@@ -48,7 +48,7 @@ public class XTweakConfigHandler implements IConfigHandler
         }
     }
 
-    /** 插件注册配置项后由插件内核调用；实例尚未创建时静默跳过。 */
+    
     public static void reloadPluginOptionsNow()
     {
         XTweakConfigHandler handler = instance;
@@ -59,14 +59,14 @@ public class XTweakConfigHandler implements IConfigHandler
         }
     }
 
-    /**
-     * 重新读取 {@code config/xtweak.json} 里 FeatureCategories 功能表的值。
-     *
-     * <p>malilib 的配置读取可能早于插件加载，插件注册的配置项会错过那一次读取。
-     * 插件配置现在独立存放在 {@code config/xtweak/plugins/<id>/config.json}，本方法会跳过
-     * 插件配置项（由插件内核在加载时负责），只重读普通功能项的旧值，不重跑版本迁移、
-     * 不重打启动横幅。</p>
-     */
+    
+
+
+
+
+
+
+
     public void reloadPluginOptions()
     {
         FeatureGuard.run("插件配置", "重新读取", () ->
@@ -139,7 +139,7 @@ public class XTweakConfigHandler implements IConfigHandler
         FeatureGuard.run("配置读取", groupName, () -> this.readOptions(obj, options));
     }
 
-    /** 该配置项是否属于插件（主配置不写、不读；插件自己的 config.json 负责）。 */
+    
     private static boolean isPluginOption(IConfigBase config)
     {
         try
@@ -208,10 +208,10 @@ public class XTweakConfigHandler implements IConfigHandler
         return config.getName();
     }
 
-    /**
-     * 记录/对比配置版本：模组版本变化或存在未知配置项时输出日志，
-     * 方便升级后确认哪些旧配置已经失效（未知配置项会被忽略，不再生效）。
-     */
+    
+
+
+
     private void reportConfigVersion(JsonObject obj)
     {
         final String current = XtweakLog.modVersion();
@@ -289,7 +289,7 @@ public class XTweakConfigHandler implements IConfigHandler
     {
         for (IConfigBase config : options)
         {
-            // 插件配置项的值由插件加载流程从插件自己的 config.json 读取，这里跳过避免旧值覆盖。
+            
             if (isPluginOption(config))
             {
                 continue;
@@ -300,7 +300,7 @@ public class XTweakConfigHandler implements IConfigHandler
                 String name = cfg.getName();
                 JsonElement value = obj.get(name);
 
-                // 旧版本键名（改名前的 xtweak.json）：新键缺失时读旧键，保存时自然写成新键。
+                
                 if (value == null)
                 {
                     String legacy = LegacyConfigNames.resolve(name);
@@ -414,7 +414,7 @@ public class XTweakConfigHandler implements IConfigHandler
 
         JsonUtils.writeJsonToFile(root, configFile);
 
-        // 插件配置独立存放：主配置写完后，再按插件把各自的 config.json 写一遍。
+        
         try
         {
             PluginManager.INSTANCE.savePluginConfigs();
@@ -430,7 +430,7 @@ public class XTweakConfigHandler implements IConfigHandler
     {
         for (IConfigBase config : options)
         {
-            // 插件配置不写进主配置（旧版本留下的插件键会在本次保存时自然消失）。
+            
             if (isPluginOption(config))
             {
                 continue;

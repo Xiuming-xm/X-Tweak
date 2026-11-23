@@ -17,14 +17,14 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
 
-/**
- * 从玩家背包里的潜影盒取物。
- *
- * <p>客户端不能直接改服务端的 ItemStack CONTAINER 组件，所以这里走
- * 「快捷潜影盒（QuickShulker）打开真实容器 → 快速移动一格 → 关闭」的服务端同步路径。
- * 状态机跨 tick 运行：找盒 → 发包开盒 → 等容器 → QUICK_MOVE → 关盒。
- * 一次只取一格；目标物品用完会自动扫描下一盒，不会因为某一盒空了就停。</p>
- */
+
+
+
+
+
+
+
+
 public final class ShulkerExtraction
 {
     private static final int OPEN_TIMEOUT = 80;
@@ -93,21 +93,21 @@ public final class ShulkerExtraction
         return state != State.IDLE;
     }
 
-    /**
-     * 是否正在取物，或刚失败/刚成功后的短暂冷却。
-     *
-     * <p>LPCTools 在 search 返回 -1 时会立刻调用 disableTool；如果这里只判断
-     * {@link #isBusy()}，冷却期间工具会被永久停用，表现就是“取一两次后不再取”。</p>
-     */
+    
+
+
+
+
+
     public static boolean isBusyOrCoolingDown()
     {
         return state != State.IDLE || tick < cooldownUntil;
     }
 
-    /**
-     * 是否应该提前补货：当前玩家背包里该物品总量 ≤「预填充阈值」。
-     * 取完一组后记录当时的数量，避免 16 个一组的物品刚取完又立刻重复触发。
-     */
+    
+
+
+
     public static boolean shouldPreSupply(Predicate<ItemStack> test)
     {
         if (test == null || SupplySettings.shulkerEnabled() == false)
@@ -126,8 +126,8 @@ public final class ShulkerExtraction
         int total = countMatching(player, stack -> stack.getMaxStackSize() > 1 && test.test(stack));
         int threshold = SupplySettings.effectiveShulkerPreSupplyThreshold(total);
 
-        // 手里还有一叠材料时不要为了“预填充”反复开盒；开盒期间 LPCTools
-        // 的流体清理会被打断，反而比手动拿一整叠慢。等手里这叠快用完再补。
+        
+        
         if (handTargetCount(player, test) > HAND_PRE_SUPPLY_TRIGGER)
         {
             return false;
@@ -220,7 +220,7 @@ public final class ShulkerExtraction
         return total;
     }
 
-    /** 取物期间玩家手里是否已经有同一种目标物品；有的话 LPCTools 可以继续清理。 */
+    
     public static boolean playerHasTargetInHand()
     {
         if (target.isEmpty())
@@ -240,24 +240,24 @@ public final class ShulkerExtraction
                 || ItemStack.isSameItemSameComponents(player.getOffhandItem(), target);
     }
 
-    /**
-     * 服务端为“我们从潜影盒取物”发来的开屏包是否应该被静默接管。
-     *
-     * <p>QuickShulker 的真实开盒流程会走原版 {@code ClientPacketListener#handleOpenScreen}，
-     * 客户端会自动弹出 {@code ShulkerBoxScreen}。自动农夫/LPCTools 在后台运行时不能弹 UI，
-     * 否则会打断玩家、也会让界面生命周期和自动点击互相干扰。这里只在**确实是我们发起**
-     * 的取物期间接管，并且只接管潜影盒菜单类型，玩家自己开的箱子仍然正常显示。</p>
-     */
+    
+
+
+
+
+
+
+
     public static boolean shouldStealthOpen(MenuType<?> type)
     {
         return type == MenuType.SHULKER_BOX
                 && (state == State.OPENING || state == State.AWAITING_MENU);
     }
 
-    /**
-     * 静默接管一个潜影盒菜单。调用方已经手工建好客户端菜单镜像，
-     * 这里只更新状态，不再依赖 {@code Minecraft.screen}。
-     */
+    
+
+
+
     public static void onStealthMenuOpened(int containerId)
     {
         ownsMenu = true;
@@ -268,13 +268,13 @@ public final class ShulkerExtraction
         timer = 0;
     }
 
-    /** 静默接管失败（客户端无法构造菜单镜像）时走统一收尾，不要卡在等待界面。 */
+    
     public static void onStealthOpenFailed(String reason)
     {
         abort(reason);
     }
 
-    /** 兜底：如果某个界面路径仍然尝试显示我们的潜影盒菜单，就取消它。 */
+    
     public static boolean shouldSuppressScreen(int containerId)
     {
         return state != State.IDLE && ownsMenu && containerId >= 0
@@ -286,12 +286,12 @@ public final class ShulkerExtraction
         return lastReason;
     }
 
-    /**
-     * 只查询潜影盒里有没有可以取出的目标物品，不打开容器、不排队。
-     *
-     * <p>给自动农商的“材料是否可用”预检查用：不能只看主背包/快捷栏，
-     * 否则种子/食物/可可豆只在潜影盒里时会直接判定缺货，永远不再触发取物。</p>
-     */
+    
+
+
+
+
+
     public static ItemStack findAvailable(Predicate<ItemStack> test)
     {
         if (test == null || SupplySettings.shulkerEnabled() == false
@@ -313,11 +313,11 @@ public final class ShulkerExtraction
         return candidate == null ? ItemStack.EMPTY : candidate.inside().copy();
     }
 
-    /**
-     * 尝试从潜影盒取一件满足条件的物品。
-     *
-     * @return true 表示「已经排上队」或「正在取」，调用方应把本轮当成 pending，不能当成缺货
-     */
+    
+
+
+
+
     public static boolean request(Predicate<ItemStack> test)
     {
         if (test == null || SupplySettings.shulkerEnabled() == false || QuickShulkerBridge.available() == false)
@@ -325,7 +325,7 @@ public final class ShulkerExtraction
             return false;
         }
 
-        // 只有真正需要从潜影盒取物时才注册 tick；默认关闭时完全不产生 tick 开销
+        
         install();
 
         Minecraft minecraft = Minecraft.getInstance();
@@ -338,18 +338,18 @@ public final class ShulkerExtraction
 
         if (state != State.IDLE)
         {
-            // 已经有一件在取：让调用方继续等，不要把它报成缺货
+            
             return true;
         }
 
-        // 上一轮多组取物还没走完时，外部请求只负责等，不能打断后续组数。
+        
         if (followUpTest != null)
         {
             return true;
         }
 
-        // 上一次如果没来得及把我们的潜影盒界面关掉，这里先收尾；
-        // 否则后续所有请求都会因为“界面被占用”被拒绝，看起来像只取了一两次就停了。
+        
+        
         if (ownsMenu)
         {
             if (player.containerMenu != null && player.containerMenu != player.inventoryMenu)
@@ -371,20 +371,20 @@ public final class ShulkerExtraction
 
         if (tick < cooldownUntil)
         {
-            // 冷却期间如果目标物品还在某个潜影盒里，就告诉调用方“还在处理”，
-            // 别让 LPCTools 把工具当成缺货直接停用。
+            
+            
             return findCandidate(player, test) != null;
         }
 
-        // 上一次取物成功后，背包里至少已经有当时那么多目标物品；
-        // 在消耗掉之前不再重复开盒。LPCTools 的 search 在某些容器状态下会
-        // 连续返回 -1，没有这层保护就会一组一组把整个背包塞满。
+        
+        
+        
         if (alreadySupplied(player, test))
         {
             return true;
         }
 
-        // 新请求优先于上一轮预填充的后续组数，避免两个调用方同时排队。
+        
         followUpTest = null;
         followUpStacks = 0;
 
@@ -466,7 +466,7 @@ public final class ShulkerExtraction
         Inventory inventory = player.getInventory();
         Candidate best = null;
 
-        // 只扫描主背包 + 快捷栏；装备槽/副手不扫描，避免和换手逻辑打架
+        
         for (int inv = 0; inv < 36; ++inv)
         {
             ItemStack shulker = inventory.getItem(inv);
@@ -550,7 +550,7 @@ public final class ShulkerExtraction
         return -1;
     }
 
-    /** PlayerInventory 下标 → ShulkerBoxMenu 里该玩家背包槽的下标。 */
+    
     private static int playerInvToShulkerMenuSlot(int invIndex)
     {
         if (invIndex >= 0 && invIndex <= 8)
@@ -578,7 +578,7 @@ public final class ShulkerExtraction
         return before != after && (before == null || before.equals(after) == false);
     }
 
-    /** ShulkerBoxMenu 的玩家背包槽下标 → PlayerInventory 下标。 */
+    
     private static int menuSlotToInv(int menuSlot)
     {
         if (menuSlot >= 54 && menuSlot <= 62)
@@ -594,10 +594,10 @@ public final class ShulkerExtraction
         return -1;
     }
 
-    /**
-     * 服务端槽位包确认：只有服务端真的把源槽清空/目标槽填入，才算取物成功。
-     * 这些方法由 {@code ShulkerStealthMixin} 在客户端网络包处理时调用。
-     */
+    
+
+
+
     public static void onServerSlot(int containerId, int slot, ItemStack stack)
     {
         if (state != State.CLOSING || containerId < 0
@@ -611,8 +611,8 @@ public final class ShulkerExtraction
             serverSourceCleared = true;
         }
 
-        // 盒子物品本身的组件变了 = 服务端确实把盒内物品搬走了。
-        // 这个包客户端无法预测，不会被“客户端已同步”跳过，是比源槽/目标槽更可靠的确认。
+        
+        
         if (slot == shulkerBoxMenuSlot && boxContentsChanged(stack))
         {
             serverSourceCleared = true;
@@ -653,7 +653,7 @@ public final class ShulkerExtraction
         }
     }
 
-    /** 服务端没有确认时，把客户端预测写进背包的假物品回滚掉。 */
+    
     private static void rollbackPrediction(LocalPlayer player)
     {
         if (player == null || serverSourceCleared || serverDestinationFilled)
@@ -759,9 +759,9 @@ public final class ShulkerExtraction
                         timer = 0;
                     }
 
-                    // 菜单刚出现时服务端的 ContainerSetContent / stateId 可能还没同步完。
-                    // 立刻点第一下会被服务端按“状态不一致”丢掉，客户端却已经预测成功，
-                    // 随后关闭菜单就表现为“点击后背包里没有目标物品”。先等 2 tick。
+                    
+                    
+                    
                     if (timer < MENU_SETTLE_TICKS)
                     {
                         ++timer;
@@ -796,9 +796,9 @@ public final class ShulkerExtraction
                     serverSourceCleared = false;
                     serverDestinationFilled = false;
 
-                    // 只用 PICKUP×2：QuickShulker 的盒内取物是“槽 ↔ 指针”的精确搬运。
-                    // 旧的 QUICK_MOVE 回退在两端各自推导落点，客户端以为取到了、服务端没搬，
-                    // 正是“取一组就停/后面一直说背包里没有目标物品”的来源之一。
+                    
+                    
+                    
                     minecraft.gameMode.handleInventoryMouseClick(menu.containerId, source, 0,
                             ClickType.PICKUP, player);
 
@@ -817,8 +817,8 @@ public final class ShulkerExtraction
                         return;
                     }
 
-                    // 不要在同一 tick 里点完立刻关容器：服务端要先处理两次点击，
-                    // 否则第二只潜影盒开始容易出现“关了但东西没到背包”的错位。
+                    
+                    
                     state = State.CLOSING;
                     timer = 0;
                 }
@@ -829,9 +829,9 @@ public final class ShulkerExtraction
             }
             case CLOSING ->
             {
-                // 只认服务端发回来的槽位更新，不认客户端预测。
-                // 客户端预测会在服务端拒绝点击时仍显示“物品已在背包里”，即假物品；
-                // 如果此时关闭菜单，后续自动农夫/LPCTools 会一直把假物品当成真的。
+                
+                
+                
                 boolean confirmed = serverSourceCleared || serverDestinationFilled;
 
                 if (confirmed == false)
@@ -845,7 +845,7 @@ public final class ShulkerExtraction
                     return;
                 }
 
-                // 点击后先等几 tick 再关，给服务端处理两次点击和同步盒内组件的时间
+                
                 if (timer < CLOSE_AFTER_TICKS)
                 {
                     ++timer;
@@ -869,9 +869,9 @@ public final class ShulkerExtraction
                 {
                     if (timer == CLOSE_AFTER_TICKS)
                     {
-                        // 服务端已经确认取物，客户端也拿到了物品。此时不必再等服务端
-                        // 回“关闭菜单”的包：主动发关闭并复位本地菜单，立即收尾。
-                        // 之前要等 containerMenu 变回 inventoryMenu，会多出 1~2 秒停顿。
+                        
+                        
+                        
                         boolean gotItem = containsTarget(player);
                         forceCloseOwnedMenu();
 
@@ -893,9 +893,9 @@ public final class ShulkerExtraction
 
     private static int findDestination(ShulkerBoxMenu menu, ItemStack wanted)
     {
-        // ShulkerBoxMenu: 0~26 潜影盒，27~53 主背包，54~62 快捷栏。
-        // 优先当前选中的快捷栏槽：取出来会直接拿在手上，LPCTools 在开盒期间
-        // 仍能判定“手里有目标物品”，不会因为空手把流体清理整段暂停。
+        
+        
+        
         LocalPlayer player = Minecraft.getInstance().player;
 
         if (player != null)
@@ -909,8 +909,8 @@ public final class ShulkerExtraction
             }
         }
 
-        // 其次任意快捷栏空位，最后主背包；只选能“完整放下这一组”的目标，
-        // 避免点完第二下光标还留着一半，导致后续状态错位。
+        
+        
         int hotbar = findSlotWithRoom(menu, 54, 63, wanted);
 
         if (hotbar >= 0)
@@ -925,7 +925,7 @@ public final class ShulkerExtraction
     {
         int end = Math.min(to, menu.slots.size());
 
-        // 先找空槽，再找同物品且有足够空间的堆
+        
         for (int i = from; i < end; ++i)
         {
             if (menu.slots.get(i).getItem().isEmpty())
@@ -950,7 +950,7 @@ public final class ShulkerExtraction
 
     private static int findMenuSlot(ShulkerBoxMenu menu, ItemStack wanted)
     {
-        // 只从潜影盒自己的 0~26 格取；别把玩家背包里已有的物品当成来源
+        
         for (int i = 0; i < 27 && i < menu.slots.size(); ++i)
         {
             ItemStack stack = menu.slots.get(i).getItem();
@@ -1015,14 +1015,14 @@ public final class ShulkerExtraction
         XtweakLog.info("全局取物", "潜影盒", "{}", lastReason);
     }
 
-    /**
-     * 强制收尾我们自己打开的潜影盒菜单。
-     *
-     * <p>QuickShulker 的菜单关闭有时只复位了屏幕、服务端/客户端 currentScreenHandler
-     * 还挂着，后续 request 会一直以为“界面被占用”而拒绝，表现就是取一两组后必须
-     * 手动再开一次潜影盒才恢复。这里按 UniTerm 的处理方式主动发关闭包并复位本地菜单；
-     * 只处理确认属于本功能的菜单，绝不碰玩家自己开的容器。</p>
-     */
+    
+
+
+
+
+
+
+
     private static void forceCloseOwnedMenu()
     {
         Minecraft minecraft = Minecraft.getInstance();
@@ -1039,8 +1039,8 @@ public final class ShulkerExtraction
         boolean liveIsPlayerMenu = live == null || live == player.inventoryMenu;
         int liveId = liveIsPlayerMenu ? -1 : live.containerId;
 
-        // 客户端 currentScreenHandler 可能已经被复位成背包菜单，但服务端还挂着
-        // 上一次开的盒菜单。所以即使 live 是背包菜单，也要用 lastMenuId 补发关闭包。
+        
+        
         int closeId = liveIsPlayerMenu ? lastMenuId : liveId;
         boolean ours = ownsMenu
                 || (expectedMenuId >= 0 && liveId == expectedMenuId)
@@ -1113,7 +1113,7 @@ public final class ShulkerExtraction
     {
     }
 
-    /** 通过反射调用 QuickShulker，避免把 QuickShulker 变成硬依赖。 */
+    
     private static final class QuickShulkerBridge
     {
         private static boolean checked;

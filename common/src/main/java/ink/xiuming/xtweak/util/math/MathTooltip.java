@@ -7,13 +7,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
-/**
- * 带公式的 Tooltip 绘制。
- *
- * <p>所有行共用一条基线：文本段的上/下缘固定为 7/2（与 MC 字体一致），公式盒用自己的
- * ascent/descent；行高 = max(上缘) + max(下缘)。这样文本和公式不会因为各自的"居中"而错位，
- * 行与行之间也不会重叠。</p>
- */
+
+
+
+
+
+
+
 public final class MathTooltip
 {
     private static final int BACKGROUND = 0xF0100010;
@@ -21,7 +21,7 @@ public final class MathTooltip
     private static final int BORDER_DARK = 0x5028007F;
     private static final int TEXT_COLOR = 0xFFFFFFFF;
 
-    /** 与 MathLayout 一致：MC 字体基线以上 7px、以下 2px。 */
+    
     private static final int TEXT_ASCENT = 7;
     private static final int TEXT_DESCENT = 2;
 
@@ -35,7 +35,7 @@ public final class MathTooltip
 
     public static boolean containsMath(String text)
     {
-        // 只要有成对的 $（或 $$）就交给公式渲染：解析失败时那条公式会原样显示，不会丢内容
+        
         return text != null && text.indexOf('$') >= 0 && text.indexOf('$', text.indexOf('$') + 1) > text.indexOf('$');
     }
 
@@ -64,7 +64,7 @@ public final class MathTooltip
         {
             List<Segment> segments = parseSegments(font, raw == null ? "" : raw, true);
 
-            // 公式比可用宽度还宽时整体等比缩小，而不是画到 tooltip 外面去
+            
             for (int i = 0; i < segments.size(); i++)
             {
                 final Segment segment = segments.get(i);
@@ -113,7 +113,7 @@ public final class MathTooltip
 
         for (Line line : lines)
         {
-            // 文本和公式都从同一条基线画：文本上缘 = 基线 - 7，公式盒 = 基线
+            
             final int baseline = cursorY + line.ascent;
             int cursorX = x;
 
@@ -135,12 +135,12 @@ public final class MathTooltip
         }
     }
 
-    /**
-     * 把被换行拆开的公式重新拼回来。
-     *
-     * <p>配置 tooltip 是按行交给渲染的，而 $$...$$ 块（尤其是 aligned 方程组）本身跨行；
-     * 不合并的话每一行都是"半个公式"，解析必然失败。</p>
-     */
+    
+
+
+
+
+
     private static List<String> mergeMathLines(List<String> rawLines)
     {
         final List<String> merged = new ArrayList<>();
@@ -178,7 +178,7 @@ public final class MathTooltip
         return merged;
     }
 
-    /** 扫描 $$ 与 $，判断文本末尾是否还停在公式里。 */
+    
     private static boolean insideMath(String text)
     {
         boolean block = false;
@@ -205,7 +205,7 @@ public final class MathTooltip
         return block || inline;
     }
 
-    /** 把一行拆成"文本段 / 公式段"，支持 $...$ 与 $$...$$。 */
+    
     private static List<Segment> parseSegments(Font font, String raw, boolean layout)
     {
         final List<Segment> segments = new ArrayList<>();
@@ -267,7 +267,7 @@ public final class MathTooltip
         return segments;
     }
 
-    /** 逐词换行；公式段整体不拆。 */
+    
     private static List<Line> wrap(Font font, List<Segment> segments, int maxWidth)
     {
         final List<Line> lines = new ArrayList<>();
@@ -290,7 +290,7 @@ public final class MathTooltip
                 continue;
             }
 
-            // 文本按空格拆词，保证换行后仍然可读
+            
             final String[] words = segment.text.split(" ", -1);
 
             for (int i = 0; i < words.length; i++)

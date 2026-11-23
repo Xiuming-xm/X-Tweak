@@ -8,7 +8,7 @@ public final class PbRegionReaders
     public static final String LITEMATICA_READER_CLASS =
             "ink.xiuming.xtweak.feature.piston.PbLitematicaRegionReader";
 
-    /** 读取器只依赖无状态构造；缓存实例，避免每次取选区都 Class.forName + newInstance。 */
+    
     private static final Map<String, PbRegionSource> CACHE = new ConcurrentHashMap<>();
 
     private PbRegionReaders()

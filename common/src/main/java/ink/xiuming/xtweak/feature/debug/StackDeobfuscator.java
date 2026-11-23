@@ -37,9 +37,9 @@ public final class StackDeobfuscator
 
     public static boolean isEnabled()
     {
-        // 启动早期崩溃时配置还没加载，此时如果直接返回 false，
-        // 崩溃报告里的 class_xxx 就永远不会被还原。默认按开启处理，
-        // 配置真正加载后再尊重用户的开关。
+        
+        
+        
         if (ConfigGate.isConfigReady() == false)
         {
             return true;
@@ -62,9 +62,9 @@ public final class StackDeobfuscator
             return report;
         }
 
-        // 启动早期崩溃时配置/日志系统还没初始化，绝不能在这里调用 XtweakLog：
-        // 那会提前触发 PersonalConfig 的静态初始化，进而访问尚未 bootstrap 的 registry。
-        // 此时只做纯文本映射，不记录日志、不走 FeatureGuard。
+        
+        
+        
         if (ConfigGate.isConfigReady() == false)
         {
             try

@@ -14,16 +14,16 @@ import ink.xiuming.xtweak.config.PersonalConfig;
 import ink.xiuming.xtweak.config.XTweakConfigs;
 import ink.xiuming.xtweak.config.XTweakConfigHandler;
 
-/**
- * 配置界面的布局状态：隐藏项、自定义顺序、自定义显示名与 Tooltip。
- * 顺序与隐藏只在确认时写入配置；预览状态保存在内存里，关闭界面即丢弃。
- */
+
+
+
+
 public final class ConfigUiLayout
 {
     private static final char SEP = '\u0001';
     private static final String TOP = "";
 
-    /** 模组默认排序：配置里没有自定义顺序时使用（新装/清空顺序后生效）。 */
+    
     private static final String[] DEFAULT_ORDER = {
             SEP + "configProfiles",
             SEP + "plugins",
@@ -287,7 +287,7 @@ public final class ConfigUiLayout
 
             String name = config.getName();
 
-            // 插件禁用后重新启用时，同名项可能已经登记过：跳过，避免 BY_NAME / SIBLINGS 出现重复。
+            
             if (BY_NAME.containsKey(name))
             {
                 continue;
@@ -304,12 +304,12 @@ public final class ConfigUiLayout
         }
     }
 
-    /**
-     * 运行期登记新的配置项（插件注册配置项时调用）。
-     *
-     * <p>布局已经建立时立即登记进 BY_NAME / PARENT / SIBLINGS（parent 用空串，即顶层）；
-     * 尚未建立时不需要处理：ensureBuilt 会把功能表里已有的项全部登记进去。</p>
-     */
+    
+
+
+
+
+
     public static void registerDynamic(Iterable<? extends IConfigBase> options)
     {
         if (built == false || options == null)
@@ -320,12 +320,12 @@ public final class ConfigUiLayout
         register(options, TOP);
     }
 
-    /**
-     * 运行期移除配置项登记（插件卸载 / 注册回滚时用）。
-     *
-     * <p>禁用插件不调用这里：禁用只把配置项从功能表摘除，界面登记保留，重新启用时直接复用。
-     * 卸载时旧实例会随类加载器一起废弃，必须清掉登记，否则新实例同名无法重新登记。</p>
-     */
+    
+
+
+
+
+
     public static void unregisterDynamic(Iterable<? extends IConfigBase> options)
     {
         if (options == null)
@@ -399,7 +399,7 @@ public final class ConfigUiLayout
 
         for (String entry : PersonalConfig.UiLayout.HIDDEN_IDS.getStrings())
         {
-            // 兜底：即使旧配置或手动编辑把“显示隐藏项目”写进了隐藏列表，也永远不让它真正隐藏。
+            
             if (entry != null && entry.isEmpty() == false && entry.equals(hidingLockedName) == false)
             {
                 HIDDEN.add(ink.xiuming.xtweak.config.LegacyConfigNames.resolve(entry));
@@ -491,7 +491,7 @@ public final class ConfigUiLayout
         return XTweakConfigs.Features.SHOW_HIDDEN.getBooleanValue();
     }
 
-    /** “显示隐藏项目”是找回其他隐藏项的唯一入口，禁止被隐藏，否则会造成界面锁死。 */
+    
     public static boolean isHidingLocked(IConfigBase config)
     {
         return config != null && XTweakConfigs.Features.SHOW_HIDDEN.getName().equals(config.getName());
@@ -517,7 +517,7 @@ public final class ConfigUiLayout
         HIDDEN.clear();
         HIDDEN.addAll(next);
 
-        // 编辑模式下只改内存，点「保存位置」才算数；取消时 reload() 会恢复。
+        
         if (editMode == false)
         {
             persistHidden();
@@ -601,21 +601,21 @@ public final class ConfigUiLayout
         }
     }
 
-    /** 分类（顶部分页）的自定义显示名；返回 null 表示用默认翻译。 */
+    
     public static String customTabName(String tabKey)
     {
         ensureBuilt();
         return tabKey == null ? null : CUSTOM_TAB_NAMES.get(tabKey);
     }
 
-    /** 分类的自定义 Tooltip；返回 null 表示没有。 */
+    
     public static String customTabTooltip(String tabKey)
     {
         ensureBuilt();
         return tabKey == null ? null : CUSTOM_TAB_TOOLTIPS.get(tabKey);
     }
 
-    /** 修改分类显示名 / Tooltip；空名会退回默认翻译，空 Tooltip 表示不显示。 */
+    
     public static void setCustomTabText(String tabKey, String name, String tooltip)
     {
         if (tabKey == null || tabKey.isBlank())
@@ -720,7 +720,7 @@ private static void persistHidden()
         return editMode;
     }
 
-    /** 进入编辑模式：不绑定某个选项，任何可见选项都可以拖动。 */
+    
     public static void startEditMode()
     {
         ensureBuilt();
@@ -753,7 +753,7 @@ private static void persistHidden()
         dragging = null;
     }
 
-    /** 把当前拖动目标放进预览顺序，不写配置。 */
+    
     public static boolean moveTo(IConfigBase target)
     {
         ensureBuilt();
@@ -810,7 +810,7 @@ private static void persistHidden()
         ORDER.put(parent, names);
     }
 
-    /** 确认位置：把预览顺序写入配置。 */
+    
     public static void confirmEditMode()
     {
         ensureBuilt();
@@ -833,7 +833,7 @@ private static void persistHidden()
         PersonalConfig.UiLayout.ORDER_IDS.setStrings(serialized);
         PersonalConfig.UiLayout.ORDER_IDS.setModified();
 
-        // 编辑模式里的隐藏 / 改名 / Tooltip / 分类名同样是"预览"，确认时一起写入。
+        
         persistHidden();
         persistCustomText();
         persistCustomTabText();
@@ -842,7 +842,7 @@ private static void persistHidden()
         dragging = null;
     }
 
-    /** 取消编辑：丢弃预览，恢复已保存顺序。 */
+    
     public static void cancelEditMode()
     {
         editMode = false;
@@ -856,7 +856,7 @@ private static void persistHidden()
         reload();
     }
 
-    /** 导入 / 切换配置档案后，重新读取布局配置，避免界面继续使用旧缓存。 */
+    
     public static void reloadFromConfig()
     {
         if (built)

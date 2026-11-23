@@ -19,12 +19,12 @@ import net.minecraft.core.particles.ParticleOptions;
 
 import java.util.Map;
 
-/**
- * 粒子软上限：超过预算后不再创建远处粒子（近处特效始终保留）。
- *
- * 性能：粒子总数每个游戏 tick 只统计一次（预算判定允许滞后一个 tick），
- * 避免每次粒子生成都全量遍历所有 ParticleGroup。
- */
+
+
+
+
+
+
 @Mixin(ParticleEngine.class)
 public abstract class ParticleBudgetMixin
 {

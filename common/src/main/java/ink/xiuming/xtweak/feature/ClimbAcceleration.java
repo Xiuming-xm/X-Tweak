@@ -39,7 +39,7 @@ public final class ClimbAcceleration
         return climbingUp ? Math.min(current + 1, RAMP_TICKS) : 0;
     }
 
-    /** 按住 Shift 在可攀爬方块上下爬（由「攀爬逻辑修改」的 Shift 下滑接管）时累计下滑加速。 */
+    
     public static int advanceClimbDownTicks(int current, boolean climbingDown)
     {
         return climbingDown ? Math.min(current + 1, RAMP_TICKS) : 0;
@@ -62,10 +62,10 @@ public final class ClimbAcceleration
         return Math.max(vanillaY, want);
     }
 
-    /**
-     * 下滑加速 —— 与上爬共用倍率 / 上限 / 3 秒爬满的曲线，基准是原版自由下滑的终端速度 0.15。
-     * 只在「攀爬逻辑修改」的 Shift 下滑生效；关闭自动挂住时玩家松开按键自由下滑，不额外加速。
-     */
+    
+
+
+
     public static double acceleratedDownY(int climbDownTicks, double vanillaY)
     {
         if (climbDownTicks <= 0)

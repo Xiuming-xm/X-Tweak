@@ -67,7 +67,7 @@ public abstract class LivingEntityClimbMixin
                 changed = true;
             }
 
-            // 攀爬逻辑修改：先决定「挂住 / Shift 下滑」的竖直分量（默认下滑 = 原版 0.15 格/tick）。
+            
             boolean descending = false;
             boolean hangApplies = LadderAutoHang.appliesTo(player);
 
@@ -86,7 +86,7 @@ public abstract class LivingEntityClimbMixin
                 }
             }
 
-            // 攀爬加速：上爬与下滑共用一条 3 秒加速曲线；下滑只在 Shift 下滑（自动挂住接管）时启用。
+            
             if (ClimbAcceleration.isEnabled())
             {
                 boolean climbingUp = descending == false && ClimbAcceleration.isActivelyClimbingUp(player, this.jumping);
@@ -117,8 +117,8 @@ public abstract class LivingEntityClimbMixin
             }
         }
 
-        // 禁用漂移动量：排在所有攀爬功能之后（优先级最高），且发生在 move() 之前，
-        // 所以松开方向键当 tick 就停住。默认 keep = 0，按子设置可以保留一部分残留。
+        
+        
         if (NoDriftMomentum.appliesTo(player, this.jumping) && NoDriftMomentum.hasHorizontalInput(player) == false)
         {
             double keep = NoDriftMomentum.retention();

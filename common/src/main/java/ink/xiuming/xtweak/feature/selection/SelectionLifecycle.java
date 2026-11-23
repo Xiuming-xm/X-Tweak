@@ -5,10 +5,10 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
-/**
- * 选区失效统一策略：换世界（连接对象变了）/ 换维度都在这里判断。
- * 每个功能持有一个实例，poll 返回需要清空的原因，返回 null 表示选区仍然有效。
- */
+
+
+
+
 public final class SelectionLifecycle
 {
     private ClientPacketListener lastConnection;

@@ -67,7 +67,7 @@ public final class DropStyleManager
         return XTweakConfigs.Features.ITEM_ENTITY_STYLE.getBooleanValue();
     }
 
-    /** 关闭「掉落物形式」时返回 null，表示不对掉落物做任何样式处理。 */
+    
     public static ConfigEnums.DropStyleMode getMode()
     {
         if (isEnabled() == false)
@@ -82,14 +82,14 @@ public final class DropStyleManager
                 : ConfigEnums.DropStyleMode.PHYSICS;
     }
 
-    /** 物理模式（含合并实例）：两者都用同一套物理姿态，区别在是否交给实例化管线合批。 */
+    
     public static boolean isPhysicsMode()
     {
         ConfigEnums.DropStyleMode mode = getMode();
         return mode == ConfigEnums.DropStyleMode.PHYSICS || mode == ConfigEnums.DropStyleMode.PHYSICS_MERGED;
     }
 
-    /** 合并实例模式：物理姿态 + 实例化合批。 */
+    
     public static boolean isMergedPhysicsMode()
     {
         return getMode() == ConfigEnums.DropStyleMode.PHYSICS_MERGED;

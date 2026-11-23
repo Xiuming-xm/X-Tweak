@@ -12,9 +12,9 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * 在本地玩家的 travel 前后接 Quake / Celeste 移动逻辑（空中加速、连跳速度保留、硬上限）。
- */
+
+
+
 @Mixin(LivingEntity.class)
 public abstract class SpecialMovementMixin
 {

@@ -4,10 +4,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
-/**
- * 选区几何真源：所有框选方式（准星两点 / 玩家角点 / 投影多盒 / 半径）最终都折算成它。
- * 只做纯几何，不持有渲染或配置状态。
- */
+
+
+
+
 public record SelectionBox(ResourceKey<Level> dimension, BlockPos min, BlockPos max)
 {
     public static SelectionBox fromPoints(ResourceKey<Level> dimension, BlockPos a, BlockPos b)

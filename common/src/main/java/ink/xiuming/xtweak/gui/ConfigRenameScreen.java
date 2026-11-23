@@ -10,7 +10,7 @@ import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-/** 在游戏内修改单个配置项的显示名与 Tooltip。 */
+
 public final class ConfigRenameScreen extends Screen
 {
     private final Screen parent;

@@ -22,7 +22,7 @@ public abstract class LevelRendererMixin {
                                  org.joml.Matrix4f projection, org.joml.Matrix4f culling, com.mojang.blaze3d.buffers.GpuBufferSlice fog, org.joml.Vector4f fogColor, boolean worldFog, CallbackInfo ci) {
         ItemInstancing.RENDERER.viewRotation.set(view);
         ItemInstancing.RENDERER.projection.set(projection);
-        // Fabric 版 Iris 在主通道提取实体之前渲染光影阴影，帧状态需在此提前初始化；视锥按原版 prepareCullFrustum 构造
+        
         Frustum frustum = new Frustum(view, culling);
         frustum.prepare(camera.position().x, camera.position().y, camera.position().z);
         ItemInstancing.RENDERER.beginFrame(camera, frustum, delta.getGameTimeDeltaPartialTick(false));

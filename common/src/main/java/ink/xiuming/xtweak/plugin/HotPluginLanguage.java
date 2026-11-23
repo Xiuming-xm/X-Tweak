@@ -29,23 +29,23 @@ import net.minecraft.locale.Language;
 
 import ink.xiuming.xtweak.feature.XtweakLog;
 
-/**
- * 热加载插件的语言文件合并。
- *
- * <p>Fabric 模组插件的语言文件由资源包在启动时加载；热加载插件是运行期才出现的 jar，
- * 资源包扫描早已结束，所以它的 {@code assets/<命名空间>/lang/*.json} 不会自动生效，
- * 界面里会直接显示原始键名。这里把插件 jar 里的语言条目补进当前
- * {@link net.minecraft.client.resources.language.ClientLanguage} 的 {@code storage} 表，
- * 让 {@code Component.translatable} 能查到。</p>
- *
- * <p>资源重载会重建 {@code Language} 实例（之前的注入会丢），所以这里记住注入过的 jar，
- * 检测到实例变化后自动重新合并。</p>
- *
- * <p><b>为什么以前一条合并日志都没有：</b>原版的语言表是 {@code Map.copyOf()} 生成的
- * <b>不可变</b>表，{@code putIfAbsent} 会抛 {@code UnsupportedOperationException}，而那个异常
- * 被逐条的 {@code catch (Throwable)} 吞掉了，于是 merged 恒为 0，连日志都不会打。
- * 现在先探测可写性，不可写就把 {@code Language} 里那个 Map 字段替换成可变副本再合并。</p>
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 public final class HotPluginLanguage
 {
     private static final String TAG = "插件";
@@ -53,7 +53,7 @@ public final class HotPluginLanguage
     private static final Queue<Pending> PENDING = new ConcurrentLinkedQueue<>();
     private static final Set<String> MERGED = ConcurrentHashMap.newKeySet();
     private static final List<Path> KNOWN = new CopyOnWriteArrayList<>();
-    /** 每个插件 jar 上次合并进来的键：jar 热更新时先摘掉旧键，保证改名/改文案能立刻生效。 */
+    
     private static final Map<String, java.util.Set<String>> KEYS_BY_JAR = new ConcurrentHashMap<>();
     private static volatile Object lastLanguage;
     private static volatile boolean storageUnavailable;
@@ -63,7 +63,7 @@ public final class HotPluginLanguage
     {
     }
 
-    /** 插件加载成功后调用：把 jar 排进"待合并语言文件"队列。 */
+    
     public static void enqueue(Path jar)
     {
         if (jar == null)
@@ -93,14 +93,14 @@ public final class HotPluginLanguage
         apply();
     }
 
-    /** 主线程 tick：语言实例准备好 / 资源重载后补合并。 */
+    
     public static synchronized void tick()
     {
         Language language = currentLanguage();
 
         if (language != null && lastLanguage != null && lastLanguage != language)
         {
-            // 资源重载换了 Language 实例，旧注入丢失：全部重新合并一次。
+            
             MERGED.clear();
 
             for (Path jar : KNOWN)
@@ -186,7 +186,7 @@ public final class HotPluginLanguage
         }
     }
 
-    /** 插件卸载 / jar 被删时调用：把该 jar 提供过的翻译键从当前语言表摘掉。 */
+    
     public static synchronized void unload(Path jar)
     {
         if (jar == null)
@@ -196,7 +196,7 @@ public final class HotPluginLanguage
 
         final java.util.Set<String> keys = KEYS_BY_JAR.remove(jarKey(jar));
 
-        // 卸载后重新启用时必须允许再合并一次，否则 MERGED 里还留着记录，插件文本会退回显示英文键。
+        
         MERGED.remove(identity(jar));
         PENDING.removeIf(pending -> pending.jar().equals(jar));
 
@@ -223,7 +223,7 @@ public final class HotPluginLanguage
         }
     }
 
-    /** 语言热更新后让已打开的配置界面重读名字 / 重建列表。 */
+    
     private static void refreshOpenConfigGui()
     {
         try
@@ -258,7 +258,7 @@ public final class HotPluginLanguage
 
         final java.util.Set<String> currentKeys = new HashSet<>();
         final String localeFile = locale.toLowerCase(Locale.ROOT) + ".json";
-        // 插件里的中文是作者原文：当前语言没有对应文件时用中文兜底，避免退化成键名。
+        
         final String fallbackFile = "zh_cn.json";
 
         try (ZipFile zip = new ZipFile(jar.toFile()))
@@ -295,7 +295,7 @@ public final class HotPluginLanguage
                 }
             }
 
-            // 当前语言优先；putIfAbsent 保证先到的键不会被兜底文件覆盖。
+            
             for (ZipEntry entry : preferred)
             {
                 count += mergeEntry(zip, entry, storage, currentKeys);
@@ -354,7 +354,7 @@ public final class HotPluginLanguage
                     continue;
                 }
 
-                // 已存在的键优先：插件不覆盖主模组 / 其它插件已经提供的翻译。
+                
                 if (storage.putIfAbsent(key, value) == null)
                 {
                     count++;
@@ -376,14 +376,14 @@ public final class HotPluginLanguage
         }
     }
 
-    /**
-     * 找到当前 {@code Language} 实例里真正存翻译的 {@code Map} 字段。
-     *
-     * <p><b>不能按字段名找</b>：生产环境里 Minecraft 类被 remap 成 intermediary，
-     * `storage` 这个字段在运行时叫 `field_xxxx`，反射按名字取必然失败（这就是上一版
-     * "无法访问 ClientLanguage.storage" 的原因）。这里改成按类型找：取该类层级里
-     * 唯一的非静态 {@code Map} 字段。</p>
-     */
+    
+
+
+
+
+
+
+
     @SuppressWarnings("unchecked")
     private static Storage storageOf(Language language)
     {
@@ -425,11 +425,11 @@ public final class HotPluginLanguage
         return null;
     }
 
-    /**
-     * 拿到可写的语言表。原版用 {@code Map.copyOf()} 建表（不可变），这里检测到写不进去
-     * 就换成 {@link LinkedHashMap} 副本并写回 {@code Language} 的字段（{@code Language}
-     * 的查询方法每次读的都是该字段，所以替换后对整条翻译链路生效）。
-     */
+    
+
+
+
+
     private static Map<String, String> writableStorage(Language language, Storage storage)
     {
         final Map<String, String> map = storage.map();
@@ -442,7 +442,7 @@ public final class HotPluginLanguage
         }
         catch (UnsupportedOperationException ignored)
         {
-            // 预期：不可变表，走下面的副本替换。
+            
         }
         catch (Throwable throwable)
         {

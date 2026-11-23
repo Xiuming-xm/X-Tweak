@@ -438,7 +438,7 @@ public final class AreaFill
         return value instanceof SelectionMode mode ? mode : SelectionMode.BUILTIN;
     }
 
-    /** 投影选区模式：把 Litematica 当前选区的包围盒灌进自带选区，后续流程完全复用。 */
+    
     private static boolean importLitematicaSelection()
     {
         if (PbCompat.hasLitematica() == false)

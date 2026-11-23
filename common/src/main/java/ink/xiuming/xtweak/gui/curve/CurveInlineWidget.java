@@ -15,7 +15,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import fi.dy.masa.malilib.gui.widgets.WidgetBase;
 
-/** 内嵌在配置行里的曲线编辑器：约占 3 行高度，可折叠。 */
+
 public class CurveInlineWidget extends WidgetBase
 {
     private static final int COLOR_BG = 0xFF181818;
@@ -102,13 +102,13 @@ public class CurveInlineWidget extends WidgetBase
         final Curve curve = new Curve(this.points);
         float px = Float.NaN;
         float py = Float.NaN;
-        // 采样密度跟着控件像素宽度走：太稀会看到折线，太密会产生大量长度 <1px 的碎段。
+        
         final int steps = Math.max(32, Math.min(240, this.graphW * 2));
 
         for (int i = 0; i <= steps; i++)
         {
             final double x = i / (double) steps;
-            // 用浮点屏幕坐标画线：整数坐标 + 逐像素直线会形成像素台阶（波浪感）。
+            
             final float sx = this.graphX + (float) (x * this.graphW);
             final float sy = this.graphY + this.graphH - (float) (curve.evaluate(x) * this.graphH);
 
@@ -152,10 +152,10 @@ public class CurveInlineWidget extends WidgetBase
         ctx.fill(right - 1, top, right, bottom, color);
     }
 
-    /**
-     * 一次 fill 画一条任意角度的直线（旋转矩形），并在两侧各叠一条半透明细线做柔化，
-     * 减少 1px 斜线在无抗锯齿 GUI 里的“像素台阶”观感。
-     */
+    
+
+
+
     private void drawLine(GuiContext ctx, float x0, float y0, float x1, float y1, int thickness, int color)
     {
         float dx = x1 - x0;
@@ -213,10 +213,10 @@ public class CurveInlineWidget extends WidgetBase
                 (this.graphY + this.graphH - screenY) / (double) this.graphH));
     }
 
-    /**
-     * 拖动兜底：内嵌控件的 onMouseDragged/onMouseReleased 不一定会被 malilib 的列表派发到，
-     * 所以每帧用当前鼠标位置 + 左键状态直接移动选中的节点，保证「按住节点拖动」一定生效。
-     */
+    
+
+
+
     private void updateDragFromMouse(int mouseX, int mouseY)
     {
         final Minecraft minecraft = Minecraft.getInstance();

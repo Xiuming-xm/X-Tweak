@@ -4,12 +4,12 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * 客户端保存的“服务端最后一次确认过的玩家背包内容”。
- *
- * <p>用于识别客户端预测造成的假物品：例如服务端已经消耗/拒绝，但客户端还显示有一个。
- * 只记录服务端槽位包真正下发过的槽；没收到过的槽继续使用客户端值，避免影响正常逻辑。</p>
- */
+
+
+
+
+
+
 public final class ServerInventoryState
 {
     private static final int SIZE = 41;
@@ -51,7 +51,7 @@ public final class ServerInventoryState
         KNOWN[index] = true;
     }
 
-    /** 读取服务端确认值；未知槽回退到客户端当前值。 */
+    
     public static ItemStack get(Player player, Inventory inventory, int index)
     {
         if (player == null || inventory == null || index < 0 || index >= SIZE

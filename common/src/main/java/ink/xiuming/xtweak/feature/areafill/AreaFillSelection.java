@@ -5,9 +5,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
-/**
- * 范围填充的两点选区。几何计算全部委托给 SelectionBox，这里只负责取点状态机。
- */
+
+
+
 public final class AreaFillSelection
 {
     private BlockPos point1;
@@ -45,7 +45,7 @@ public final class AreaFillSelection
         return this.point1 != null && this.point2 != null;
     }
 
-    /** 当前选区几何；只有 1 个点时返回单格盒，没有点时返回 null。 */
+    
     public SelectionBox box()
     {
         if (this.point1 == null)

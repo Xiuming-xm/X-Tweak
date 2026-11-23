@@ -22,7 +22,7 @@ import ink.xiuming.xtweak.gui.XTweakConfigGui;
 import ink.xiuming.xtweak.options.CrossModEdit;
 import net.minecraft.client.Minecraft;
 
-/** 给跨模组编辑模式提供"鼠标 Y → 配置行"和"当前行名列表"，并处理排序/隐藏。 */
+
 @Mixin(value = WidgetListConfigOptions.class, remap = false)
 public abstract class CrossModListMixin
         extends WidgetListConfigOptionsBase<GuiConfigsBase.ConfigOptionWrapper, WidgetConfigOption>
@@ -33,7 +33,7 @@ public abstract class CrossModListMixin
         super(x, y, width, height, configWidth);
     }
 
-    /** 排序 + 隐藏：在所有 Malilib 配置列表真正取条目时处理，覆盖对方页面。 */
+    
     @Inject(method = "getAllEntries", at = @At("RETURN"), require = 0, cancellable = true)
     private void xtweak$crossModEntries(CallbackInfoReturnable<Collection<GuiConfigsBase.ConfigOptionWrapper>> cir)
     {
@@ -86,7 +86,7 @@ public abstract class CrossModListMixin
         cir.setReturnValue(visible);
     }
 
-    /** 搜索增强：其他模组的 malilib 页面也把显示名 / Tooltip / 备注纳入匹配。 */
+    
     @Inject(method = "getEntryStringsForFilter", at = @At("RETURN"), require = 0, cancellable = true)
     private void xtweak$searchEnhance(GuiConfigsBase.ConfigOptionWrapper entry,
             org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<List<String>> cir)
@@ -171,8 +171,8 @@ public abstract class CrossModListMixin
                 return widget.getEntry().getConfig();
             }
 
-            // 鼠标拖到列表上下边缘（最后一行的下方 / 第一行的上方）时，
-            // 原生也会把目标吸到最近的一行，否则永远无法拖到最后一行。
+            
+            
             double center = (top + bottom) * 0.5D;
             double distance = Math.abs(mouseY - center);
 
@@ -198,7 +198,7 @@ public abstract class CrossModListMixin
                 continue;
             }
 
-            // 行宽会一直铺到列表右边，真正的选项区域到最右侧子控件（重置按钮）为止。
+            
             int right = widget.getX();
 
             try
@@ -269,7 +269,7 @@ public abstract class CrossModListMixin
         {
             if (mouseY >= widget.getY() && mouseY < widget.getY() + widget.getHeight())
             {
-                // 只在行左侧标签区起拖，避免按住按钮/输入框时误触发排序
+                
                 return mouseX >= widget.getX()
                         && mouseX < widget.getX() + Math.max(120, widget.getWidth() / 2);
             }

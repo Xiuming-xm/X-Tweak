@@ -16,20 +16,20 @@ import net.fabricmc.loader.api.FabricLoader;
 
 import ink.xiuming.xtweak.feature.XtweakLog;
 
-/**
- * 阶段 B：自 attach 一个极小 javaagent，拿到 {@link java.lang.instrument.Instrumentation}，
- * 从而可以对<b>已加载</b>的类做 retransform。
- *
- * <p>为什么需要子进程：HotSpot 不允许进程 attach 自己，所以用
- * {@code java -cp 本jar AttachHelper <pid> <agent-jar>} 起一个短命子进程，由它
- * {@code VirtualMachine.attach(pid).loadAgent(agentJar)}，加载完立刻退出。</p>
- *
- * <p><b>必须诚实说明的限制</b>：JVM 规范规定 retransform 不能新增/删除字段或方法。
- * Mixin 的 {@code @Inject} / {@code @Redirect} / {@code @ModifyArg} 都会给目标类新增
- * handler 方法，所以对已经加载的普通类仍然会失败（只有 JBR 的
- * {@code -XX:+AllowEnhancedClassRedefinition} 或只改方法体的注入才可能成功）。
- * 失败原因会被翻译成"需要重启"回报给插件状态，绝不假装成功。</p>
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 public final class HotMixinAgent
 {
     private static final String TAG = "插件";
@@ -49,7 +49,7 @@ public final class HotMixinAgent
     {
     }
 
-    /** 安装运行期注入器（幂等）。任何失败都只记录、不抛异常。 */
+    
     public static synchronized boolean ensure()
     {
         if (installed)
@@ -79,7 +79,7 @@ public final class HotMixinAgent
             step = "释放注入器到 config/xtweak/agent";
             Path agentJar = writeAgentJar(agentBytes);
 
-            // 如果已经用 -javaagent 预挂过，agentmain 已经执行、Bridge 已存在，直接复用，省掉 attach。
+            
             Class<?> preinstalled = findBridge();
 
             if (preinstalled != null)
@@ -122,11 +122,11 @@ public final class HotMixinAgent
         }
     }
 
-    /**
-     * 对一批已加载类做 retransform。
-     *
-     * @return 失败原因；{@code null} 表示全部成功
-     */
+    
+
+
+
+
     public static String retransform(Class<?>[] classes, BiFunction<String, byte[], byte[]> transformer)
     {
         if (classes == null || classes.length == 0)
@@ -157,7 +157,7 @@ public final class HotMixinAgent
         }
     }
 
-    /** 注入器当前状态（日志用）。 */
+    
     public static String status()
     {
         if (installed)
@@ -173,7 +173,7 @@ public final class HotMixinAgent
         return "运行期注入器尚未尝试";
     }
 
-    /** 当前 JVM 是否开了增强重定义（JBR）：决定"已加载类"能否补织入。 */
+    
     public static boolean enhancedRedefinition()
     {
         try
@@ -194,7 +194,7 @@ public final class HotMixinAgent
         return false;
     }
 
-    /** 把 JVM/Mixin 的英文报错翻译成插件状态里能给玩家看的中文。 */
+    
     static String translate(Throwable throwable)
     {
         String message = MixinRuntimeAccess.describeThrowable(throwable);
@@ -263,8 +263,8 @@ public final class HotMixinAgent
             throw new IllegalStateException("读不到 java.home，无法启动 attach 辅助进程");
         }
 
-        // Windows 优先用 javaw，避免 attach 辅助进程闪一下控制台窗口；
-        // 它同样支持 stdout/stderr 管道，失败信息不会丢。
+        
+        
         String[] candidates = isWindows()
                 ? new String[] { "javaw.exe", "java.exe" }
                 : new String[] { "java" };

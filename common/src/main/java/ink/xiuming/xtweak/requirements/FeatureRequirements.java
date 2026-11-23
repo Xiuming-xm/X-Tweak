@@ -28,17 +28,17 @@ public final class FeatureRequirements
 
     public static final String RESET = "§r";
 
-    /** 条件区块的起始标记；固定使用灰色，方便从旧 tooltip 中识别并重新生成。 */
+    
     private static final String CONDITION_HEADER = "\n" + GRAY + "条件：";
 
-    /** 旧版本写入过的无色区块，读取旧配置/旧说明时仍要能剥离。 */
+    
     private static final String LEGACY_CONDITION_HEADER = "\n条件：";
 
     public record ModNeed(String modId, String displayName)
     {
     }
 
-    /** 一个模组的最低版本要求（当前只支持“大于等于”）。 */
+    
     public record ModVersionNeed(String modId, String displayName, String minVersion)
     {
         public String displayRequirement()
@@ -47,7 +47,7 @@ public final class FeatureRequirements
         }
     }
 
-    /** 与本功能互斥的另一个 X-Tweak 功能。 */
+    
     public record FeatureConflict(String featureId, String displayName, java.util.function.BooleanSupplier active)
     {
     }
@@ -58,30 +58,30 @@ public final class FeatureRequirements
 
     public static final class Spec
     {
-        /** 任意一组满足其中一个模组即可；组内是“或”的关系。 */
+        
         public final List<List<ModNeed>> modGroups = new ArrayList<>();
 
-        /** 同一功能要求全部安装的模组；显示为 [模组a, 模组b]，不再拆成多行“需求模组”。 */
+        
         public final List<ModNeed> allRequiredMods = new ArrayList<>();
 
-        /** 每个模组单独的最低版本要求。 */
+        
         public final List<ModVersionNeed> modVersions = new ArrayList<>();
 
-        /** 安装了其中任意一个模组就会与本功能冲突。 */
+        
         public final List<ModNeed> incompatibleMods = new ArrayList<>();
 
-        /** 另一个 X-Tweak 功能开启时与本功能冲突。 */
+        
         public final List<FeatureConflict> incompatibleFeatures = new ArrayList<>();
 
         public final List<Check> checks = new ArrayList<>();
 
-        /** 需求游戏版本（Minecraft）。 */
+        
         public String minVersion;
         public String versionDisplay;
 
         public java.util.function.BooleanSupplier versionOverride;
 
-        /** 需求系统版本（例如 Windows 10 / Java 21）；由 SystemVersion 比较。 */
+        
         public String minSystemVersion;
         public String systemVersionDisplay;
 
@@ -430,13 +430,13 @@ public final class FeatureRequirements
         return builder.toString();
     }
 
-    /**
-     * 生成追加在 tooltip 末尾的条件区块。
-     *
-     * <p>条件本身按“需求游戏版本、需求系统版本、需求模组版本、需求模组、
-     * 不兼容模组、不兼容功能”的顺序逐行追加；标签和分隔符统一灰色，
-     * 满足要求显示绿色，不满足显示红色。</p>
-     */
+    
+
+
+
+
+
+
     public static String conditionBlock(Spec spec)
     {
         if (spec == null)
@@ -551,13 +551,13 @@ public final class FeatureRequirements
 
         if (customName != null)
         {
-            // 自定义显示名已经由 ConfigIndent 连同缩进/隐藏灰色一起写入，这里不要覆盖。
+            
             return;
         }
 
         if (ConfigUiLayout.isHidden(config))
         {
-            // 隐藏项打开“显示隐藏选项”时由 ConfigIndent 写成灰色，这里不要覆盖。
+            
             return;
         }
 
@@ -589,9 +589,9 @@ public final class FeatureRequirements
         boolean satisfied = unmet(spec).isEmpty();
         String testPrefix = ink.xiuming.xtweak.options.TestProjects.labelPrefix(config);
 
-        // ConfigIndent 已经把「缩进空格 + 颜色前缀 + 名字」写进 translatedName；
-        // 本方法在控件创建时还会再设置一次标题，这里只替换颜色前缀，必须保留缩进，
-        // 否则像「潜影盒内取物」这种既有需求条件、又是 GLOBAL_SUPPLY 子项的配置会顶格显示。
+        
+        
+        
         String decorated = config.getTranslatedName();
 
         if (decorated == null || decorated.isEmpty())
@@ -701,7 +701,7 @@ public final class FeatureRequirements
 
         if (base == null || base.isEmpty())
         {
-            // 条件区块以换行开始；没有正文时去掉开头换行，避免 tooltip 顶部空一行
+            
             return block.startsWith("\n") ? block.substring(1) : block;
         }
 
@@ -847,7 +847,7 @@ public final class FeatureRequirements
         }
     }
 
-    /** 必装模组：每个模组都必须存在，所以每个单独成一组（组间是“与”的关系）。 */
+    
     public static String modConditionBlock(String... modIds)
     {
         if (modIds == null || modIds.length == 0)
@@ -866,7 +866,7 @@ public final class FeatureRequirements
         return conditionBlock(spec);
     }
 
-    /** 冲突模组提示：安装了任意一个就不再推荐/自动禁用本功能。 */
+    
     public static String conflictBlock(String... modIds)
     {
         if (modIds == null || modIds.length == 0)
@@ -911,7 +911,7 @@ public final class FeatureRequirements
         }
     }
 
-    /** 全局取物/联动功能的 tooltip 条件。 */
+    
     public static void registerSupply()
     {
         try
@@ -935,13 +935,13 @@ public final class FeatureRequirements
         }
     }
 
-    /**
-     * 给单个配置项挂上条件：注册可用性 / 强制关闭动作，并刷新名称颜色与 Tooltip。
-     *
-     * <p>内置功能由 {@link #install()} 统一调用；插件注册配置项后由插件内核单独调用。</p>
-     *
-     * @param config 已经声明过条件（SPECS 里有同名 Spec）的配置项；没有声明时直接返回
-     */
+    
+
+
+
+
+
+
     public static void attach(IConfigBase config)
     {
         if (config == null)
@@ -986,11 +986,11 @@ public final class FeatureRequirements
         }
     }
 
-    /**
-     * 客户端启动早期（世界尚未加载）配置可能还没读入，
-     * 此时 refresh 会顺带提前建立 ConfigUiLayout，把已保存的隐藏项 / 顺序丢掉；
-     * 配置界面创建控件时还会再调用一次 refresh，所以这里先跳过是安全的。
-     */
+    
+
+
+
+
     private static boolean canRefreshTooltipNow()
     {
         try

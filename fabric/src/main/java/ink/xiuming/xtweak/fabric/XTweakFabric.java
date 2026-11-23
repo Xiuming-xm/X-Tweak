@@ -12,7 +12,7 @@ public class XTweakFabric implements ClientModInitializer
 
         XTweak.initClient();
 
-        // 插件回调统一入口：common 模块不能依赖 Fabric API 事件，所以在 fabric 侧注册一次。
+        
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
                 client -> ink.xiuming.xtweak.plugin.PluginManager.INSTANCE.onClientTick(client));
 
@@ -27,7 +27,7 @@ public class XTweakFabric implements ClientModInitializer
         try
         {
             new first.iteminstancing.ItemInstancing().onInitializeClient();
-            // 立即同步一次，避免首帧实例化模块仍用默认 enabled=true 接管掉落物。
+            
             ink.xiuming.xtweak.fabric.compat.ItemInstancingBridge.onClientTick();
         }
         catch (Throwable throwable)
@@ -60,7 +60,7 @@ public class XTweakFabric implements ClientModInitializer
             ink.xiuming.xtweak.feature.XtweakLog.warn("投影预览", "注册", "注册失败，本次会话跳过: {}", throwable.toString());
         }
 
-        // 冲突模组：存在 EntityCulling / 留白 时，遮挡剔除强制关闭（即使配置里已经启用）。
+        
         if (ink.xiuming.xtweak.options.ModRequirements.areAnyLoaded("entityculling", "liubai"))
         {
             ink.xiuming.xtweak.config.PersonalConfig.EntityRenderOptimization.OCCLUSION.setBooleanValue(false);

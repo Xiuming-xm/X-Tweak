@@ -24,7 +24,7 @@ public abstract class MinecraftSetScreenMixin
             return;
         }
 
-        // 兜底：潜影盒取物的静默菜单不允许任何路径再渲染成界面。
+        
         if (screen instanceof AbstractContainerScreen<?> containerScreen
                 && containerScreen.getMenu() != null
                 && ShulkerExtraction.shouldSuppressScreen(containerScreen.getMenu().containerId))

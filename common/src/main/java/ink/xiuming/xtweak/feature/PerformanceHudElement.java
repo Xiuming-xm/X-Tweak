@@ -26,7 +26,7 @@ public final class PerformanceHudElement implements HudElement
     private static final int TEXT_COLOR = 0xFFE6E6E6;
     private static final int TITLE_COLOR = 0xFF9ACFE8;
 
-    /** 行内容缓存：measure()/render() 每帧各调一次 lines()，但内容只有 FPS/统计/配置会变。 */
+    
     private static final long CACHE_NANOS = 100_000_000L;
     private static long cachedAtNanos;
     private static long cachedRevision = Long.MIN_VALUE;

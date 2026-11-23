@@ -5,12 +5,12 @@ import java.util.Random;
 import net.minecraft.client.gui.GuiGraphics;
 import org.joml.Matrix3x2fStack;
 
-/**
- * 单个配置界面的粒子网络状态。
- *
- * <p>性能约束：所有粒子数据放在基本类型数组里，只在数量 / 尺寸变化时分配；
- * 每帧没有对象分配、没有集合遍历、没有 Boxing；距离比较用平方，避免每对粒子开方。</p>
- */
+
+
+
+
+
+
 final class ParticleField
 {
     private static final int MAX_LINES = 260;
@@ -174,8 +174,8 @@ final class ParticleField
 
         if (influence)
         {
-            // 鼠标附近被激活的粒子「彼此」连线（不是连到鼠标），激活越强线越亮。
-            // 半径内都算“附近”：连线距离取 最大连线距离 与 鼠标半径 的较大者，避免激活区被截断。
+            
+            
             float mouseLink = Math.max(link, radius);
             float mouseLinkSq = mouseLink * mouseLink;
             int mouseLines = 0;
@@ -301,14 +301,14 @@ final class ParticleField
         }
     }
 
-    /**
-     * 画一条线：把 1px 矩形旋转到线段角度，一次 fill 完成。
-     *
-     * <p>旧实现沿线段逐像素 fill（一条 110px 的线最多 64 次 fill，260 条线每帧 ≈1.6 万次），
-     * GUI 每次 fill 都会创建一个渲染状态对象，直接把帧率打到个位数，而且斜线还是像素台阶。
-     * 现在每条线只有 1 次 fill：顶点带亚像素坐标 + 旋转变换，斜线是连续平滑的，
-     * 260 条线 + 90 个粒子 ≈ 350 次 fill/帧。</p>
-     */
+    
+
+
+
+
+
+
+
     private static void drawLine(GuiGraphics graphics, float x1, float y1, float x2, float y2, int argb)
     {
         float dx = x2 - x1;

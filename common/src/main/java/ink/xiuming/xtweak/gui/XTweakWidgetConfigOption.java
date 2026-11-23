@@ -48,10 +48,10 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
         this.listWidget = listWidget;
     }
 
-    /**
-     * 本行是否压着可交互控件（按钮/输入框/曲线图等），用于拖动滚动避开可交互区域。
-     * 纯文本 label 不算，否则整行都没法拖了。
-     */
+    
+
+
+
     public boolean isMouseOverInteractive(int mouseX, int mouseY)
     {
         for (WidgetBase widget : this.subWidgets)
@@ -73,8 +73,8 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
 
         String safetyName = config.getConfigGuiDisplayName();
 
-        // 兜底：如果标题仍为空/原始配置名（热加载插件配置最容易被 malilib 回退成英文名），
-        // 这里直接用对象自带的中文 prettyName 修一次，保证界面不会显示 particleNetwork 这类内部名。
+        
+        
         if (safetyName == null || safetyName.isBlank() || safetyName.equals(config.getName()))
         {
             config.setTranslatedName(ink.xiuming.xtweak.options.ConfigNames.resolve(config));
@@ -145,7 +145,7 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
 
         super.addConfigOption(x, y, labelWidth + space, Math.max(40, configWidth - space), config);
 
-        // 炫彩标题：父类已经建好普通标签，这里把它换成逐帧变色的版本（找不到就叠一层）。
+        
         if (isRainbowRow(config))
         {
             this.replaceLabelWithRainbow(x, y, labelWidth + space, config.getConfigGuiDisplayName());
@@ -197,14 +197,14 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
             return this.clickFavoritesButton(click, doubleClick) || this.clickExpansionArrow(click, doubleClick);
         }
 
-        // 展开箭头也在行内，必须优先处理：否则点箭头会被下面的"整行触发"特判吃掉，
-        // 直接执行 action（触发崩溃测试的箭头点了就崩溃就是这样来的）。
+        
+        
         if (click.button() == 0 && this.clickExpansionArrow(click, doubleClick))
         {
             return true;
         }
 
-        // 调试项：整行左键都能触发，避免按钮被列表的点击处理吃掉
+        
         if (this.wrapper.getConfig() instanceof ConfigActionButton actionButton
                 && "crashTest".equals(actionButton.getName())
                 && click.button() == 0)
@@ -216,7 +216,7 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
         return super.onMouseClicked(click, doubleClick);
     }
 
-    /** 右键落在本行控件最右侧之外的整段空白时，用于打开全局移动菜单。 */
+    
     public boolean isBlankRightOfControls(double mouseX, double mouseY)
     {
         if (mouseX < this.getX() || mouseX >= this.getX() + this.getWidth()
@@ -346,8 +346,8 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
         int controlsX = x + labelWidth + LABEL_GAP;
         int gap = 6;
         boolean valueDisabled = ink.xiuming.xtweak.options.ConfigAvailability.isDisabled(value);
-        // 预填充阈值只需要一个纯数字输入框：不要滑块/文本框切换按钮，
-        // 数值框直接占满到控件区右边缘，和高级快捷键行的右边缘对齐。
+        
+        
         boolean plainValue = value == ink.xiuming.xtweak.config.XTweakConfigs.Features.SHULKER_PRE_SUPPLY_THRESHOLD;
         int toggleWidth = valueDisabled || plainValue ? 0 : 22;
         int modeWidth = this.modeWidthOf(mode, configWidth);
@@ -596,7 +596,7 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
         this.addExpansionButton(x, y, labelWidth, group);
     }
 
-    /** 每帧重算颜色的标签：用于调试项的炫彩标题。 */
+    
     private static final class RainbowLabel extends fi.dy.masa.malilib.gui.widgets.WidgetLabel
     {
         RainbowLabel(int x, int y, int width, int height, String text)
@@ -627,7 +627,7 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
                 {
                     final int codePoint = line.codePointAt(j);
                     final String glyph = new String(Character.toChars(codePoint));
-                    // 每个字错开一点色相，形成横向渐变；色相本身随时间流动
+                    
                     final float hue = (baseHue + index * 0.035F) % 1.0F;
                     final int color = 0xFF000000
                             | net.minecraft.util.Mth.hsvToRgb(hue, 0.85F, 1.0F);
@@ -641,7 +641,7 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
         }
     }
 
-    /** 需要炫彩标题的调试项：崩溃测试、注入自检、高亮测试，以及它们展开后的子项。 */
+    
     private static boolean isRainbowRow(IConfigBase config)
     {
         if (config == null)
@@ -656,7 +656,7 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
                 || name.startsWith("blockHighlight");
     }
 
-    /** 把父类刚加的行标题换成炫彩标签；位置/宽度沿用原标签，找不到就按行坐标叠加。 */
+    
     private void replaceLabelWithRainbow(int x, int y, int width, String text)
     {
         int labelX = x;
@@ -725,7 +725,7 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
             this.addExpansionButton(x, y, labelWidth, button);
         }
 
-        // 动作按钮行不经过父类 addConfigOption，收藏夹的 ★ 按钮要自己补上，位置与普通行一致。
+        
         if (ink.xiuming.xtweak.options.ConfigFavorites.isEnabled()
                 && Minecraft.getInstance().screen instanceof GuiConfigsBase gui
                 && gui instanceof ink.xiuming.xtweak.gui.IFavoritesScreen favoritesScreen
@@ -775,8 +775,8 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
 
         this.addButton(button, (btn, mouseButton) ->
         {
-            // 展开：立刻改布局，新行由"揭示"长出来。
-            // 折叠：先播折叠动画（子项还在列表里，从下往上被裁掉、下方行同步上移），结束后再真正收起。
+            
+            
             if (group.isExpanded() && this.listWidget != null && this.listWidget.beginCollapse(group))
             {
                 return;
@@ -784,7 +784,7 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
 
             group.toggleExpanded();
 
-            // 可见行集合变了：允许这次刷新补行位移动画
+            
             SmoothMotion.markStructureChange(SmoothMotion.CHANGE_EXPAND);
 
             if (this.parent != null)
@@ -809,12 +809,12 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
         double offsetX = 0.0D;
         double offsetY = 0.0D;
 
-        // 动画查询整体兜底：动画状态出任何问题都退回"正常绘制"，绝不让界面因为动画崩掉。
+        
         try
         {
             if (name != null && SmoothMotion.enabled())
             {
-                // -1 = 不裁剪；0 = 还没轮到出场（整行不画）；>0 = 只露出这么多像素（逐渐长出来）
+                
                 clipHeight = SmoothMotion.rowClip(name);
 
                 if (clipHeight != 0)
@@ -838,13 +838,13 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
 
         if (clipHeight > 0)
         {
-            // 裁剪到"行顶往下 clipHeight 像素"：内容随着扫掠线一点点露出来，不会先整块出现再平移
+            
             context.enableScissor(this.getX(), this.getY(),
                     this.getX() + this.getWidth(), this.getY() + clipHeight);
         }
 
-        // 裁剪必须配对关掉：一旦 super.render 抛异常而没有 disableScissor，
-        // 后面所有绘制都会被裁到这一行里，界面看起来就是"卡死"。
+        
+        
         try
         {
             if (offsetX == 0.0D && offsetY == 0.0D)
@@ -853,7 +853,7 @@ public class XTweakWidgetConfigOption extends WidgetConfigOption
             }
             else
             {
-                // 位移只改渲染位置，布局与命中判定仍是新位置。
+                
                 final org.joml.Matrix3x2fStack pose = context.pose();
                 pose.pushMatrix();
                 pose.translate((float) offsetX, (float) offsetY);

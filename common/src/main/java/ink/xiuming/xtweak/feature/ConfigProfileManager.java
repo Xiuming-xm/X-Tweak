@@ -23,10 +23,10 @@ import ink.xiuming.xtweak.config.XTweakConfigHandler;
 import ink.xiuming.xtweak.config.XTweakConfigs;
 import ink.xiuming.xtweak.options.IConfigWithSettings;
 
-/**
- * 配置档案：把 X-Tweak 全部配置（含热键）存成 profiles/&lt;名字&gt;.json，
- * 支持切换、导出到 exports/、从 imports/ 导入。
- */
+
+
+
+
 public final class ConfigProfileManager
 {
     private static final String EXPANDED_KEY = "expandedGroups";
@@ -149,11 +149,11 @@ public final class ConfigProfileManager
         return true;
     }
 
-    /**
-     * 按选择导出：基础配置始终包含；勾选的插件把各自的 {@code config.json} 里的 options 嵌进档案。
-     *
-     * @param pluginIds 允许为 null（表示只导出基础配置）
-     */
+    
+
+
+
+
     public static boolean exportWithSelection(String rawName, java.util.Set<String> pluginIds)
     {
         return exportWithSelection(rawName, pluginIds, true);
@@ -184,13 +184,13 @@ public final class ConfigProfileManager
         }
     }
 
-    /** 档案文件的完整路径。 */
+    
     public static Path profileFile(String name)
     {
         return profilesDirectory().resolve(name + ".json");
     }
 
-    /** 用系统文件管理器打开档案文件夹（仅 Windows 走 explorer；失败静默）。 */
+    
     public static void openProfilesDirectory()
     {
         try
@@ -392,7 +392,7 @@ public final class ConfigProfileManager
         }
     }
 
-    /** 把档案里嵌的插件配置写回各插件自己的 config.json，然后重新加载热加载插件让值生效。 */
+    
     private static void applyPluginConfigs(JsonObject object)
     {
         if (object == null || object.has(PLUGIN_CONFIGS_KEY) == false

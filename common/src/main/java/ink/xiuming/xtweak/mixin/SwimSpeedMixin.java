@@ -10,7 +10,7 @@ import ink.xiuming.xtweak.config.XTweakConfigs;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.LivingEntity;
 
-/** 游泳加速：水中疾跑时对移动速度做一次性倍率（不逐 tick 叠乘，避免越游越快）。 */
+
 @Mixin(LivingEntity.class)
 public abstract class SwimSpeedMixin
 {

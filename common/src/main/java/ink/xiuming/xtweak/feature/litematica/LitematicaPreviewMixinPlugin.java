@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 import ink.xiuming.xtweak.options.ModRequirements;
 
-/** Litematica 可选依赖：没装就整套预览 mixin 不加载。 */
+
 public final class LitematicaPreviewMixinPlugin implements IMixinConfigPlugin
 {
     @Override

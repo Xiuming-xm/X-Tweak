@@ -11,7 +11,7 @@ import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import static org.lwjgl.opengl.GL33.*;
 
-// 独立绘制后恢复原生状态，避免干扰新版 RenderPipeline 的状态缓存。
+
 final class GpuFrame implements AutoCloseable {
     private final MemoryStack memory = MemoryStack.stackPush();
     private final int program = glGetInteger(GL_CURRENT_PROGRAM);
@@ -44,7 +44,7 @@ final class GpuFrame implements AutoCloseable {
         this(target, null, null, shared);
     }
 
-    /** 自定义颜色/深度附件：描边通道用（颜色=描边目标，深度=主渲染目标）。 */
+    
     GpuFrame(int target, com.mojang.blaze3d.pipeline.RenderTarget colorTarget, com.mojang.blaze3d.textures.GpuTexture depthTexture) {
         this(target, colorTarget, depthTexture, false);
     }

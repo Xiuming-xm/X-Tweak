@@ -119,7 +119,7 @@ public final class ModRequirements
         return KNOWN_NAMES.getOrDefault(modId, modId);
     }
 
-    /** 读取模组声明的版本号；模组不存在或读取失败时返回 null。 */
+    
     public static String getVersion(String modId)
     {
         try
@@ -135,10 +135,10 @@ public final class ModRequirements
         }
     }
 
-    /**
-     * 判断模组版本是否至少达到要求。版本字符串按 Fabric Loader 的版本语义比较，
-     * 例如 {@code 0.5.4}、{@code 1.3-beta.3+260517} 都可以直接写。
-     */
+    
+
+
+
     public static boolean isVersionAtLeast(String modId, String minVersion)
     {
         if (modId == null || minVersion == null || minVersion.isEmpty())

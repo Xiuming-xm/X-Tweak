@@ -20,7 +20,7 @@ public final class RenderDetailBudget
     {
     }
 
-    /** 配置变化（revision 变更）时才重新读取，避免每个实体每帧重复取配置。 */
+    
     private static void refreshConfig()
     {
         final long revision = ConfigLiveUpdate.revision();
@@ -72,9 +72,9 @@ public final class RenderDetailBudget
         }
     }
 
-    /**
-     * 粒子软上限：粒子总数超过配置值后，只放弃远处（>8 格）的新粒子，近处特效不受影响。
-     */
+    
+
+
     public static boolean shouldSkipParticle(int liveParticleCount, double x, double y, double z)
     {
         refreshConfig();

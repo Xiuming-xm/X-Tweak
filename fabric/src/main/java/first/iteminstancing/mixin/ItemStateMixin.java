@@ -17,9 +17,9 @@ import java.util.List;
 public abstract class ItemStateMixin implements ItemBatchRenderer.ItemStateAccess {
     @Shadow private ItemDisplayContext displayContext;
 
-    // 注意：@Unique 字段不要写初始化器。字段初始化器要靠 Mixin 把它合并进目标类构造器，
-    // 这条链路失效时（例如编译参数变化）字段就是 null，物品栏第一帧会 NPE。
-    // 这里改成惰性创建，构造器里不再有任何字段初始化代码。
+    
+    
+    
     @Unique private ItemStack imo$stack;
     @Unique private List<Object> imo$identity;
 

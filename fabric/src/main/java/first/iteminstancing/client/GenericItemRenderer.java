@@ -22,7 +22,7 @@ import java.util.Map;
 
 import static org.lwjgl.opengl.GL43.*;
 
-// 在原生物品通道内合批，保留提交者提供的姿态与光照。
+
 public final class GenericItemRenderer {
     private final Map<Key, GpuItemBatch> meshes = new HashMap<>();
     private final Matrix4f identity = new Matrix4f();
@@ -100,7 +100,7 @@ public final class GenericItemRenderer {
         } finally { ItemInstancing.IRIS.restore(captured); }
     }
 
-    // 过滤可实例化的提交，其余交还原版物品特性渲染。
+    
     public List<SubmitNodeStorage.ItemSubmit> collect(List<SubmitNodeStorage.ItemSubmit> submits) {
         List<SubmitNodeStorage.ItemSubmit> remaining = submits;
         if (active) {

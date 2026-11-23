@@ -68,7 +68,7 @@ public final class PistonForceBreak
         return cornerSelectionSet && hasMeaningfulCorners();
     }
 
-    /** 六个坐标全是 0 说明从来没框过（旧版本默认值），不能当成一个位于原点的单格选区。 */
+    
     private static boolean hasMeaningfulCorners()
     {
         return PersonalConfig.PistonForceBreak.CORNER_1X.getIntegerValue() != 0
@@ -194,7 +194,7 @@ public final class PistonForceBreak
     }
 
 
-    /** 按键框选：第一次写角点 1，第二次写角点 2；只在按键框选模式下生效。 */
+    
     private static boolean pickPointFromCrosshair()
     {
         if (XTweakConfigs.Features.PISTON_FORCE_BREAK.getBooleanValue() == false)

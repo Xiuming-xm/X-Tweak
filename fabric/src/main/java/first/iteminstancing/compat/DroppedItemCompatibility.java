@@ -8,8 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-// 其他模组在原版 ItemEntityRenderer 中改写掉落物（静止、平放、精确模型、隐藏）时，掉落物专用管线让位：
-// 掉落物交还原版渲染器以保留这些效果，生成的标准物品提交仍由通用管线实例化。只读取对方自己的开关，关闭后自动恢复。
+
+
 public final class DroppedItemCompatibility {
     private final List<Check> checks = new ArrayList<>();
     private boolean initialized;
@@ -53,7 +53,7 @@ public final class DroppedItemCompatibility {
         if (loader.isModLoaded("meteor-client")) meteor();
     }
 
-    // malilib 配置项（ConfigBoolean、ConfigBooleanHotkeyed 等）统一提供 getBooleanValue()
+    
     private void option(String name, String owner, String field) {
         try {
             Object option = Class.forName(owner).getField(field).get(null);

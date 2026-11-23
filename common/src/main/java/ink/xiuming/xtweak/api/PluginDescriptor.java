@@ -2,12 +2,12 @@ package ink.xiuming.xtweak.api;
 
 import java.util.List;
 
-/**
- * 插件的静态元数据。
- *
- * <p>热加载插件来自 jar 根目录的 {@code xtweak-plugin.json}；Fabric 模组插件来自
- * {@code fabric.mod.json} 的元数据（id / name / version），主类来自 {@code xtweak:plugin} 入口点。</p>
- */
+
+
+
+
+
+
 public final class PluginDescriptor
 {
     private final String id;

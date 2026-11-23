@@ -59,8 +59,8 @@ public abstract class ConfigFavoritesListMixin
             return;
         }
 
-        // 编辑模式下不按收藏置顶重排，保持用户正在调整的原始位置；
-        // 保存/退出编辑后重新构建列表时再恢复收藏置顶。
+        
+        
         if (ink.xiuming.xtweak.options.ConfigUiLayout.isEditMode()
                 || ink.xiuming.xtweak.options.CrossModEdit.isEditing())
         {

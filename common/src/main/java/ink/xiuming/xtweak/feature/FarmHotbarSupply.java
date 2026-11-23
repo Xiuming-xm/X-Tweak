@@ -1165,8 +1165,8 @@ public final class FarmHotbarSupply
         Inventory inventory = player.getInventory();
         ItemStack selectedStack = inventory.getSelectedItem();
 
-        // 防止 F 键风格换手把“装有物品的潜影盒”当成目标物品塞进副手。
-        // 正常路径只会选到种子/骨粉等目标物；这里只是最后一道保险。
+        
+        
         if (selectedStack.getItem() instanceof BlockItem blockItem
                 && blockItem.getBlock() instanceof ShulkerBoxBlock)
         {

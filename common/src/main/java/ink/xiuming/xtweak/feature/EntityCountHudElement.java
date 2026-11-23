@@ -21,7 +21,7 @@ public final class EntityCountHudElement implements HudElement
     private static final int PADDING = 3;
     private static final int LINE_HEIGHT = 11;
 
-    /** HUD 行表缓存：快照对象（5 tick 一换）或显示配置变化时才重建，measure/render 共用。 */
+    
     private static List<Line> cachedLines;
     private static EntityCountTracker.Snapshot cachedSnapshot;
     private static int cachedMaxRows = Integer.MIN_VALUE;

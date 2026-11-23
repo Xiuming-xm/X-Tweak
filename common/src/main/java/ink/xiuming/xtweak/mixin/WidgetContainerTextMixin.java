@@ -12,7 +12,7 @@ import ink.xiuming.xtweak.options.CrossModEdit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 
-/** 有模组自己重写 addConfigOption 手工建标签（如投影容器填充机），这里统一替换名字文本。 */
+
 @Mixin(value = WidgetContainer.class, remap = false)
 public abstract class WidgetContainerTextMixin
 {

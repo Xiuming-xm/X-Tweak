@@ -34,11 +34,11 @@ public final class ItemBatchRenderer {
     private final Int2ObjectOpenHashMap<List<GpuItemBatch>> buckets = new Int2ObjectOpenHashMap<>();
     private final IdentityHashMap<Class<?>, Boolean> dynamicFoil = new IdentityHashMap<>();
     final IdentityHashMap<net.minecraft.client.renderer.texture.SpriteContents, Boolean> opaqueSprites = new IdentityHashMap<>();
-    // Item.isFoil 的运行时名称（生产环境为 intermediary 名）
+    
     private final String isFoilName = net.fabricmc.loader.api.FabricLoader.getInstance().getMappingResolver()
             .mapMethodName("intermediary", "net.minecraft.class_1792", "method_7886", "(Lnet/minecraft/class_1799;)Z");
     private final Set<net.minecraft.world.item.Item> rejectedItems = Collections.newSetFromMap(new IdentityHashMap<>());
-    // 1.21.11 的 CameraRenderState 不含矩阵与雾参数，由 LevelRendererMixin 与 FogRendererMixin 每帧记录
+    
     public final Matrix4f viewRotation = new Matrix4f(), projection = new Matrix4f();
     public final org.joml.Vector4f fogColor = new org.joml.Vector4f();
     public float fogStart, fogEnd, renderFogStart, renderFogEnd;
@@ -92,7 +92,7 @@ public final class ItemBatchRenderer {
             irisGeneration = ItemInstancing.IRIS.generation;
         }
         var minecraft = Minecraft.getInstance();
-        // 其他模组改写原版掉落物渲染时让位，保留其效果
+        
         boolean requested = ItemInstancing.CONFIG.optimizeDroppedItems.get() && !ItemInstancing.DROPPED.overridden();
         boolean physical = requested && ItemInstancing.CONFIG.physicalDroppedItems.get();
         if (physics != physical || dedicated != requested) { clear(); physics = physical; dedicated = requested; }
@@ -243,8 +243,8 @@ public final class ItemBatchRenderer {
             updatedEntities++;
             boolean submitted = false;
             if (item.isRemoved()) continue;
-            // 发光掉落物不再交还原版：drawFrame 先画放大壳、再画本体，只留一圈描边。
-            // 只有描边程序不可用、或 Iris 接管了渲染时才退回原版通路。
+            
+            
             boolean glowing = item.isCurrentlyGlowing() || item.hasGlowingTag() || minecraft.shouldEntityAppearGlowing(item);
             if (item.getItem().hasFoil() || (glowing && (ItemInstancing.IRIS.active() || glowFailed))) {
                 updateRemainingItems.add(item);
@@ -425,13 +425,13 @@ public final class ItemBatchRenderer {
         }
     }
 
-    // 拆成小方法：Java 的 C2 编译器在编译原先单个嵌套循环、多层 try-with-resources 的 flush 时会崩溃。
+    
     public void flush(CameraRenderState state) {
         if (active) {
             if (ItemInstancing.IRIS.active()) {
                 drawIris(viewRotation, state.pos, false);
             } else if (instances > 0 || shadows != null && shadows.count > 0) {
-                // 没有实例和阴影时跳过状态保存与帧缓冲切换
+                
                 drawFrame(state);
             }
             active = false;
@@ -439,19 +439,19 @@ public final class ItemBatchRenderer {
         }
     }
 
-    /** 没有队伍时原版描边是白色；直接取 getTeamColor() 会拿到 0，画出来是黑色等于没画。 */
+    
     private static int outlineTint(ItemEntity item) {
         int color = item.getTeamColor();
         return 0xFF000000 | (color == 0 ? 0xFFFFFF : color & 0xFFFFFF);
     }
 
-    /**
-     * 发光实例的放大壳：在主通道"画本体之前"先画。
-     *
-     * <p>壳放大 1.06 倍、不透明、写深度；紧接着画的本体深度更小，会把壳的内部整块覆盖掉，
-     * 于是屏幕上只剩贴着模型的一圈队伍色描边（就是原版发光的效果），而不是一片白板。
-     * 所有批次的壳都先画完，再统一画本体，所以跨批次也不会互相涂白。</p>
-     */
+    
+
+
+
+
+
+
     private void drawGlowShell(GpuItemBatch batch, CameraRenderState state) {
         if (glowFailed || glowProgram == 0) return;
         batch.upload();
@@ -472,7 +472,7 @@ public final class ItemBatchRenderer {
         drawCalls++;
     }
 
-    /** 与「实体渲染优化-遮挡剔除」互斥：遮挡剔除要考 shouldRender 判定，跳过它就等于让遮挡剔除失效。 */
+    
     private static boolean skipVisibilityChecks() {
         return ItemInstancing.CONFIG.skipVisibilityChecks.get()
                 && !ink.xiuming.xtweak.feature.EntityOcclusionCulling.isOcclusionActive();
@@ -480,7 +480,7 @@ public final class ItemBatchRenderer {
 
     private void drawFrame(CameraRenderState state) {
         try (GpuFrame gpuFrame = new GpuFrame(framebuffer)) {
-            // 第一遍：所有发光批次的放大壳（不透明、写深度），本体随后会盖掉内部。
+            
             glEnable(GL_DEPTH_TEST);
             glDepthFunc(GL_LEQUAL);
             glDepthMask(true);
@@ -496,7 +496,7 @@ public final class ItemBatchRenderer {
                 }
             }
             if (anyGlow) {
-                // 主体通道自己会重设这些状态，这里只是保证壳不留下混合/深度写关闭的残留。
+                
                 glDisable(GL_BLEND);
             }
             for (var bucket : buckets.values()) {

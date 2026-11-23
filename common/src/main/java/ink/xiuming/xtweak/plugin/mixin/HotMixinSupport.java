@@ -35,23 +35,23 @@ import org.spongepowered.asm.service.MixinService;
 
 import ink.xiuming.xtweak.feature.XtweakLog;
 
-/**
- * 热加载插件（{@code config/xtweak/plugins/*.jar}）的运行期 mixin 注入——阶段 A：无 javaagent。
- *
- * <p>做法：把插件 jar 挂到 Knot 的类路径上（{@link FabricLauncher#addToClassPath(Path, String...)}，
- * 失败时回退反射 {@code KnotClassLoader.addUrlFwd(URL)}），让 Mixin 能看到 jar 里的
- * {@code *.mixins.json} 与 mixin 类；再用 Mixin 0.8.7 的公开入口
- * {@code Mixins.addConfiguration(name, source)} 注册配置；最后反射调用
- * {@code MixinProcessor.select(MixinEnvironment)} 让它立刻解析并准备（prepare）这份新配置。
- * 之后"首次加载"的目标类会正常织入。</p>
- *
- * <p><b>阶段 B</b>：对于"配置注册前就已经加载"的目标类，会尝试自 attach 一个内置的
- * 极小 javaagent（{@link HotMixinAgent}）拿到 {@code Instrumentation} 做 retransform。
- * 必须诚实说明 JVM 的硬限制：retransform 不允许新增/删除字段或方法，而 Mixin 的
- * {@code @Inject}/{@code @Redirect} 一般都要新增 handler 方法，因此普通 HotSpot 上这类
- * 补织入会失败（JBR 的 {@code -XX:+AllowEnhancedClassRedefinition} 才放开部分限制）。
- * 失败的类会以 {@link HotMixinResult.Status#PARTIAL} + "重启后生效" 明确报告，绝不假装成功。</p>
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 public final class HotMixinSupport
 {
     private static final String TAG = "插件";
@@ -59,17 +59,17 @@ public final class HotMixinSupport
     private static final String FABRIC_MIXINS_KEY = "mixins";
     private static final String MIXIN_CONFIG_SUFFIX = ".mixins.json";
 
-    /** 同一 jar（路径 + 大小 + mtime）一次会话内只尝试注入一次，避免重复注册配置。 */
+    
     private static final Map<String, HotMixinResult> PREPARED = new ConcurrentHashMap<>();
 
     private HotMixinSupport()
     {
     }
 
-    /**
-     * 尝试为一个热加载 jar 做运行期 mixin 注入。线程安全、幂等，任何异常都转成
-     * {@link HotMixinResult.Status#FAILED}，绝不向上抛。
-     */
+    
+
+
+
     public static synchronized HotMixinResult tryPrepare(Path jar)
     {
         if (jar == null)
@@ -114,14 +114,14 @@ public final class HotMixinSupport
         return result;
     }
 
-    /** 该 jar 是否已经在本次会话成功注入 mixin（含"部分生效"）。 */
+    
     public static boolean isPrepared(Path jar)
     {
         HotMixinResult result = lastResult(jar);
         return result != null && result.usable();
     }
 
-    /** 该 jar 最近一次注入结果；没尝试过返回 null。 */
+    
     public static HotMixinResult lastResult(Path jar)
     {
         if (jar == null)
@@ -132,7 +132,7 @@ public final class HotMixinSupport
         return PREPARED.get(identity(jar));
     }
 
-    /** 插件管理器显示用的中文状态说明；不需要说明时返回 null。 */
+    
     public static String statusNote(Path jar)
     {
         HotMixinResult result = lastResult(jar);
@@ -145,11 +145,11 @@ public final class HotMixinSupport
         return result.describe();
     }
 
-    /**
-     * 扫描 jar 里的 mixin 配置文件名：
-     * jar 根目录的任意 {@code *.mixins.json}，加上 {@code fabric.mod.json} 的 {@code mixins} 字段中
-     * 确实存在于 jar 内的配置（允许子目录）。读不出来返回空列表。
-     */
+    
+
+
+
+
     public static List<String> mixinConfigNames(Path jar)
     {
         Set<String> names = new LinkedHashSet<>();
@@ -242,7 +242,7 @@ public final class HotMixinSupport
             return HotMixinResult.failed("检查 Mixin 运行期", describe(throwable));
         }
 
-        // 已经生效过（重复扫描 / 同一配置换了文件名）：直接复用状态，绝不重复注册导致重复织入。
+        
         Map<String, Set<String>> activeTargets = MixinRuntimeAccess.activeConfigTargets(processor);
 
         if (configNames.stream().allMatch(activeTargets::containsKey))
@@ -303,7 +303,7 @@ public final class HotMixinSupport
             {
                 MixinRuntimeAccess.register(configName, source, environment);
 
-                // MixinProcessor.applyMixins 是 synchronized(this)，同步 processor 可避开类转换线程的竞态。
+                
                 synchronized (processor)
                 {
                     MixinRuntimeAccess.select(processor, environment);
@@ -314,8 +314,8 @@ public final class HotMixinSupport
                     throw new IllegalStateException("配置未被 Mixin 选中（selector / 环境不匹配，或 required 前置未满足）");
                 }
 
-                // 注意：required=false 的配置在目标类"加载过早"时，Mixin 只记一条 error 就继续，
-                // 配置照样算生效，但目标类上没有任何 mixin。必须用 hasMixinsFor 逐个目标核实。
+                
+                
                 if (MixinRuntimeAccess.applicableTargets(processor, configName).isEmpty())
                 {
                     throw new IllegalStateException("配置已注册，但没有任何可织入的 mixin"
@@ -326,14 +326,14 @@ public final class HotMixinSupport
             }
             catch (Throwable throwable)
             {
-                // 单个配置失败（最常见：目标类在本会话已经加载）不能拖垮整个插件。
+                
                 String reason = describeConfigFailure(throwable);
                 boolean recovered = false;
 
                 if (isTargetAlreadyLoaded(throwable))
                 {
-                    // required=true 的配置会因"目标类已加载"整份被拒。先改成宽松模式重新 prepare：
-                    // 未加载的目标照常织入，已加载的目标稍后由阶段 B 尝试 retransform。
+                    
+                    
                     Config config = MixinRuntimeAccess.findRegisteredConfig(configName);
 
                     if (config != null)
@@ -371,7 +371,7 @@ public final class HotMixinSupport
                 }
                 else
                 {
-                    // 只回滚这一份配置，继续尝试下一个配置。
+                    
                     MixinRuntimeAccess.rollback(processor, environment, List.of(configName));
                     skipped.add(configName);
                     skipReasons.add(reason);
@@ -433,13 +433,13 @@ public final class HotMixinSupport
 
     private static final Set<String> AGENT_APPLIED = ConcurrentHashMap.newKeySet();
 
-    /**
-     * 阶段 B：对已经加载的目标类做一次 retransform 补织入。
-     *
-     * <p>成功率取决于 JVM：普通 HotSpot 不允许 retransform 新增方法，Mixin 的
-     * {@code @Inject} 这类注入一定失败；JBR + {@code -XX:+AllowEnhancedClassRedefinition}
-     * 或"只改方法体"的注入才可能成功。失败原因会写入日志并由调用方转成 PARTIAL。</p>
-     */
+    
+
+
+
+
+
+
     private static List<String> recoverLoadedTargets(List<String> loaded, MixinEnvironment environment,
             IMixinTransformer transformer)
     {
@@ -525,7 +525,7 @@ public final class HotMixinSupport
         return message.contains("MixinTargetAlreadyLoadedException") || message.contains("loaded too early");
     }
 
-    /** 把"目标类已加载"这种预期内的失败翻译成人话，其它失败保留原始原因便于排查。 */
+    
     private static String describeConfigFailure(Throwable throwable)
     {
         String message = describe(throwable);
@@ -583,7 +583,7 @@ public final class HotMixinSupport
             }
         }
 
-        // 回退：KnotClassLoader 是 package-private，反射 addUrlFwd(URL)。
+        
         ClassLoader loader = HotMixinSupport.class.getClassLoader();
 
         if (loader == null)

@@ -9,18 +9,18 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 
-/**
- * 轻量富文本：给配置/分类的 Tooltip 增加格式支持（零依赖，纯文本 → 样式）。
- *
- * <ul>
- *   <li>换行：真实换行，或字面量 {@code \n}</li>
- *   <li>粗体 {@code **文本**}、斜体 {@code *文本*}、下划线 {@code __文本__}、删除线 {@code ~~文本~~}</li>
- *   <li>颜色 {@code <color=#RRGGBB>文本</color>} 或 {@code <color=red>文本</color>}</li>
- *   <li>公式 {@code $...$} / {@code $$...$$}：常用 LaTeX 子集 → Unicode 数学符号，
- *       例如 {@code $x^2 + \frac{a}{b}$} → {@code x² + a/b}（不是完整 LaTeX 排版引擎）</li>
- * </ul>
- * 未闭合的样式作用于本行剩余文本。
- */
+
+
+
+
+
+
+
+
+
+
+
+
 public final class RichText
 {
     private static final String DIGITS = "0123456789+-=()abcdefghijklmnoprstuvwxyz";
@@ -31,7 +31,7 @@ public final class RichText
     {
     }
 
-    /** 给只接受 String 的旧接口用（malilib 的 IConfigInfoProvider）：输出 § 格式码。 */
+    
     public static String toLegacy(String text)
     {
         if (text == null || text.isEmpty())
@@ -68,7 +68,7 @@ public final class RichText
         return out.toString();
     }
 
-    /** 给 Component 接口用（GuiGraphics#setTooltipForNextFrame）。 */
+    
     public static Component toComponent(String text)
     {
         if (text == null || text.isEmpty())
@@ -145,7 +145,7 @@ public final class RichText
 
                 if (end > i)
                 {
-                    // 公式保留 $...$ 原文：由 MathTooltip 在绘制时排版（Unicode 近似已废弃）
+                    
                     buffer.append(text, i, end + 1);
                     i = end;
                     continue;
@@ -296,7 +296,7 @@ public final class RichText
         }
     }
 
-    /** 没有样式的纯文本不加 §r，避免普通 Tooltip 出现多余格式码。 */
+    
     private static boolean hasStyle(Style style)
     {
         return Boolean.TRUE.equals(style.isBold())
@@ -369,7 +369,7 @@ public final class RichText
         };
     }
 
-    // ---------- LaTeX 子集 → Unicode ----------
+    
 
     private static String mathToUnicode(String expr)
     {

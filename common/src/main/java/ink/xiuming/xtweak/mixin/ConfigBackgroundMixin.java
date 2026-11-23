@@ -10,7 +10,7 @@ import fi.dy.masa.malilib.gui.GuiConfigsBase;
 import fi.dy.masa.malilib.render.GuiContext;
 import ink.xiuming.xtweak.gui.ConfigScreenBackgrounds;
 
-/** 让插件注册的配置界面背景（粒子网络等）也覆盖其他 Malilib 配置页。 */
+
 @Mixin(value = GuiBase.class, remap = false)
 public abstract class ConfigBackgroundMixin
 {

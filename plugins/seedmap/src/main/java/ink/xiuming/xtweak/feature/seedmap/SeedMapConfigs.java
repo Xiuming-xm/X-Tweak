@@ -17,16 +17,16 @@ import ink.xiuming.xtweak.options.ConfigBooleanHotkeyedWithSettings;
 import ink.xiuming.xtweak.options.ConfigCompanion;
 import ink.xiuming.xtweak.options.ConfigVisibility;
 
-/**
- * 种子地图插件的配置项。
- *
- * <p>从主模组的 {@code PersonalConfig.SeedMap} 整块搬过来，配置名、默认值不变，
- * 因此旧 {@code config/xtweak.json} 里的 {@code seedMap*} 值仍然生效。</p>
- *
- * <p>显示名 / 说明全部走插件自带语言文件（{@code assets/xtweak/lang/*.json}）：
- * {@code apply("xtweak.config")} 会把 name / prettyName / comment 改写成翻译键，
- * 由 {@code HotPluginLanguage} 在插件加载后把条目并入当前语言表。</p>
- */
+
+
+
+
+
+
+
+
+
+
 public final class SeedMapConfigs
 {
     public static final ConfigString SEED = cfg(new ConfigString("seedMapSeed", "", ""));
@@ -95,7 +95,7 @@ public final class SeedMapConfigs
             STRUCTURE_FILTER_MODE,
             STRUCTURES);
 
-    /** 功能总开关；由插件在 onLoad 里注册到 X-Tweak 配置界面（联动分类）。 */
+    
     public static final ConfigBooleanHotkeyedWithSettings SEED_MAP = cfg(new ConfigBooleanHotkeyedWithSettings(
             "seedMap", false, "", OPTIONS, ""));
 
@@ -103,10 +103,10 @@ public final class SeedMapConfigs
     {
     }
 
-    /**
-     * 套上 {@code xtweak.config} 翻译前缀：name / prettyName / comment 变成
-     * {@code xtweak.config.*.<配置名>}，由插件语言文件提供文本。
-     */
+    
+
+
+
     private static <T extends IConfigBase> T cfg(T option)
     {
         if (option instanceof ConfigBase<?> base)

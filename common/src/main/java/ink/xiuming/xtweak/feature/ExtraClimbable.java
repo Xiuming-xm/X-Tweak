@@ -31,10 +31,10 @@ public final class ExtraClimbable
 
     private static final double MAX_CLIMB_SPEED = 0.5D;
 
-    /** 脚底离方块顶小于这个值就直接翻上去（翻越是一次位置修正，不靠物理连跳）。 */
+    
     private static final double MANTLE_GAP = 0.65D;
 
-    /** 翻越时朝方块方向的水平位移：把人的中心挪到方块上方（按主轴对齐，避免斜着跳）。 */
+    
     private static final double[] MANTLE_SHIFTS = { 0.36D, 0.28D, 0.20D };
 
     private static final int MANTLE_COOLDOWN_TICKS = 6;
@@ -93,9 +93,9 @@ public final class ExtraClimbable
         double speed = Mth.clamp(PersonalConfig.ExtraClimbable.SPEED.getDoubleValue(), 0.0D, MAX_CLIMB_SPEED);
         double gap = target.topY() - player.getY();
 
-        // 翻越上沿：1.5 格高的栅栏 / 墙靠"每 tick 加一点 y"永远差最后半格（顶面一到就没有水平碰撞，
-        // 而 move() 先结算 Y 再结算 X/Z，落脚瞬间又被侧面挡回）。这里直接做一次带水平偏移的位置修正，
-        // 把人放到方块顶面之上、并把中心朝方块方向挪一点，之后自然落到方块顶上。
+        
+        
+        
         if (mantleCooldown == 0 && gap > -0.15D && gap <= MANTLE_GAP && tryMantle(player, target))
         {
             mantleCooldown = MANTLE_COOLDOWN_TICKS;
@@ -110,7 +110,7 @@ public final class ExtraClimbable
             delta = player.getDeltaMovement();
         }
 
-        // 与「攀爬逻辑修改」联动：开启后额外攀爬方块也享受自动挂住 / Shift 下滑。
+        
         if (LadderAutoHang.isEnabled() && LadderAutoHang.linksExtraClimbable())
         {
             double linkedY = LadderAutoHang.extraClimbableY(player, delta.y);
@@ -121,7 +121,7 @@ public final class ExtraClimbable
             }
         }
 
-        // 「禁用漂移动量」：额外攀爬方块同样要在松开方向键时压掉水平残留。
+        
         NoDriftMomentum.applyToExtraClimbable(player);
     }
 
@@ -155,7 +155,7 @@ public final class ExtraClimbable
         return false;
     }
 
-    /** 翻越方向：优先用玩家的移动输入方向（世界坐标）并吸附到最近的横轴，避免斜着乱跳。 */
+    
     private static double[] mantleDirection(LocalPlayer player, HugTarget target)
     {
         double dirX = target.pushX();
@@ -205,7 +205,7 @@ public final class ExtraClimbable
         return player.onClimbable() == false;
     }
 
-    /** 找到当前贴着 / 撞着的可攀爬方块，返回它碰撞箱的顶面高度与"向方块中心"的水平方向。 */
+    
     private static HugTarget findHugTarget(LocalPlayer player, boolean allTypes)
     {
         Set<Block> whitelist = allTypes ? null : whitelist();

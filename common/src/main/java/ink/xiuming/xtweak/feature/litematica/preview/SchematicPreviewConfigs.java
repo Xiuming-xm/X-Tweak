@@ -6,10 +6,10 @@ import fi.dy.masa.malilib.config.options.ConfigInteger;
 import fi.dy.masa.malilib.config.options.ConfigOptionList;
 import ink.xiuming.xtweak.config.XTweakConfigs;
 
-/**
- * 配置适配层：原模组（SchematicPreview 0.0.17, DimasKama）的配置项在这里全部改指向
- * X-Tweak「投影增强 - 投影预览」的折叠子项，移植过来的类不用改动任何一行配置引用。
- */
+
+
+
+
 public final class SchematicPreviewConfigs
 {
     public static final SchematicPreviewConfigs INSTANCE = new SchematicPreviewConfigs();

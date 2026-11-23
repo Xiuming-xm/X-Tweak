@@ -3,12 +3,12 @@ package ink.xiuming.xtweak.feature.seedmap;
 import fi.dy.masa.malilib.config.IConfigOptionListEntry;
 import fi.dy.masa.malilib.util.StringUtils;
 
-/**
- * 结构生成版本（插件私有，不再依赖主模组 ConfigEnums）。
- *
- * <p>索引与原生库的版本表一致：{@code SeedMapEngine.versionTable()} 返回的下标 0~3
- * 分别对应 1.21.5 / 1.21.6 / 1.21.9 / 1.21.11；AUTO 表示跟随客户端版本。</p>
- */
+
+
+
+
+
+
 public enum SeedMapVersion implements IConfigOptionListEntry
 {
     AUTO("auto", "xtweak.config.value.seedMapVersion.auto", "跟随客户端", -1),

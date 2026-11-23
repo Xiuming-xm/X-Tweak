@@ -6,15 +6,15 @@ import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
-/**
- * 把节点树排成可绘制的盒子树。
- *
- * <p>盒子只用「宽 / 基线上方 / 基线下方」三个量与一个 draw 表达，所以根号、分式、上下标、
- * 矩阵、自动放大括号都能放进同一套坐标系里组合；绘制时以基线为原点，方便和文本行对齐。</p>
- */
+
+
+
+
+
+
 public final class MathLayout
 {
-    /** MC 默认字体的上/下缘（像素），与 Font 的行高 9 对齐。 */
+    
     public static final int ASCENT = 7;
     public static final int DESCENT = 2;
 
@@ -95,7 +95,7 @@ public final class MathLayout
         return glyph(font, "?");
     }
 
-    // ---------- 基本盒子 ----------
+    
 
     private static Box glyph(Font font, String text)
     {
@@ -104,7 +104,7 @@ public final class MathLayout
             return new Simple(0, 0, 0);
         }
 
-        // ∇ 不在 Minecraft 自带字库里（会画成方块），这里直接画一个空心倒三角
+        
         if (text.equals("\u2207"))
         {
             return nabla();
@@ -122,7 +122,7 @@ public final class MathLayout
         };
     }
 
-    /** 手绘 ∇（U+2207）：字库里没有这个字形，画出来才稳定。 */
+    
     private static Box nabla()
     {
         final int width = 7;
@@ -136,10 +136,10 @@ public final class MathLayout
                 final int left = Math.round(x);
                 final int base = Math.round(y);
 
-                // 顶边
+                
                 graphics.fill(left, base - height, left + width, base - height + 1, color);
 
-                // 两条斜边
+                
                 for (int row = 1; row < height; row++)
                 {
                     final int inset = Math.round((width - 1) * 0.5F * row / (float) (height - 1));
@@ -151,7 +151,7 @@ public final class MathLayout
         };
     }
 
-    /** \hat 之类：正文照常，记号压在正文上方居中。 */
+    
     private static Box accent(Font font, MathFormula.Accent node)
     {
         final Box body = layout(font, node.body());
@@ -278,7 +278,7 @@ public final class MathLayout
         };
     }
 
-    /** \sum_{i=1}^{n}：上下限放在符号正上/正下，而不是挤在右侧。 */
+    
     private static Box limits(Font font, MathFormula.Script node)
     {
         final Box base = layout(font, node.base());
@@ -305,7 +305,7 @@ public final class MathLayout
                 if (supBox != null)
                 {
                     graphics.pose().pushMatrix();
-                    // 基线 = 上限盒子的底边刚好贴在符号顶上，不能再用它自己的高度抬高一次
+                    
                     graphics.pose().translate(x + (width - supWidth) / 2.0F,
                             y - base.ascent() - 2 - Math.round(supBox.descent() * SCRIPT_SCALE));
                     graphics.pose().scale(SCRIPT_SCALE, SCRIPT_SCALE);
@@ -377,7 +377,7 @@ public final class MathLayout
         };
     }
 
-    /** \left( ... \right)：括号按内容高度纵向拉伸，水平宽度不变。 */
+    
     private static Box delimit(Font font, MathFormula.Delim node)
     {
         final Box body = layout(font, node.body());
@@ -402,7 +402,7 @@ public final class MathLayout
         };
     }
 
-    /** 把单个括号字形纵向拉伸到目标高度。 */
+    
     private static Box stretched(Font font, String glyph, int targetHeight)
     {
         if (glyph == null || glyph.isEmpty())
@@ -486,11 +486,11 @@ public final class MathLayout
         final int gridWidth = contentWidth;
 
         final int width = left.width() + contentWidth + right.width();
-        // 整个块的基线取第一行的基线：方程组挂在文本行上时不会整体下沉
+        
         final int ascent = Math.max(rowAscents.length > 0 ? rowAscents[0] : ASCENT, ASCENT);
         final int descent = Math.max(contentHeight - ascent, DESCENT);
 
-        // 括号相对整块垂直居中：块的竖向中心相对基线是 (descent - ascent) / 2
+        
         final int baselineShift = Math.round(((descent - ascent) - (left.descent() - left.ascent())) / 2.0F);
 
         return new Simple(width, ascent, descent)
@@ -516,7 +516,7 @@ public final class MathLayout
                     for (int c = 0; c < grid.get(r).size(); c++)
                     {
                         final Box box = grid.get(r).get(c);
-                        // aligned：偶数列右对齐到 & 处、奇数列左对齐 —— 等号才会对齐
+                        
                         final boolean rightAligned = node.aligned() && c % 2 == 0;
                         final boolean leftAligned = node.aligned() && c % 2 == 1;
                         final float cellX = rightAligned ? cursorX + columnWidths[c] - box.width()
@@ -533,7 +533,7 @@ public final class MathLayout
         };
     }
 
-    /** 整体等比缩小（宽度超限时用）。 */
+    
     public static Box scaled(Box inner, float factor)
     {
         if (factor >= 1.0F || factor <= 0.0F)

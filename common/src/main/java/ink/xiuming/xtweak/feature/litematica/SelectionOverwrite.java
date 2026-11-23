@@ -17,10 +17,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * 选区覆盖投影：把世界里框选的区域写回已加载的 litematic。
- * <p>为安全起见不覆盖原文件，而是另存为 {@code <原名>-edited-<时间戳>.litematic}。</p>
- */
+
+
+
+
 public final class SelectionOverwrite
 {
     private SelectionOverwrite()

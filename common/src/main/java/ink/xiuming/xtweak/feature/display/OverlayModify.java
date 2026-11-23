@@ -13,7 +13,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.util.Mth;
 
-/** 覆盖层修改：火焰高度/透明度、南瓜遮罩透明度。 */
+
 public final class OverlayModify
 {
     private OverlayModify()
@@ -60,10 +60,10 @@ public final class OverlayModify
         return Mth.clamp((float) PersonalConfig.OverlayModify.PUMPKIN_OPACITY.getDoubleValue(), 0.0F, 1.0F);
     }
 
-    /**
-     * 原版 renderFire 的自定义版本：用同一个 fireScreenEffect 渲染类型，
-     * 通过 PoseStack 的 Y 缩放调整高度，顶点颜色调整透明度。
-     */
+    
+
+
+
     public static void renderFire(PoseStack poseStack, MultiBufferSource bufferSource, TextureAtlasSprite sprite)
     {
         VertexConsumer buffer = bufferSource.getBuffer(RenderTypes.fireScreenEffect(sprite.atlasLocation()));
@@ -78,7 +78,7 @@ public final class OverlayModify
         {
             poseStack.pushPose();
             poseStack.translate((float) (-(i * 2 - 1)) * 0.24F, -0.3F, 0.0F);
-            // “高度”做整体平移，不做 Y 轴压缩/拉伸，避免火焰被拉扁。
+            
             poseStack.translate(0.0F, (height - 1.0F) * 0.5F, 0.0F);
             poseStack.mulPose(Axis.YP.rotationDegrees((float) (i * 2 - 1) * 10.0F));
 

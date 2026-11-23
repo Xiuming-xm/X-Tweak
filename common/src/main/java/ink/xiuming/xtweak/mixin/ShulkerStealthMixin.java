@@ -18,14 +18,14 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * 让自动潜影盒取物完全在后台完成，不弹出潜影盒界面。
- *
- * <p>参考 UniTerm 的隐形菜单做法：拦截服务端开屏包，跳过原版
- * {@code HandledScreens.open(...)}，只手工建立 {@code player.containerMenu} 镜像。
- * 之后的点击、槽位同步都作用在这个镜像菜单上；关闭时由 {@link ShulkerExtraction}
- * 发关闭包并复位菜单。玩家自己开的容器不会被拦截。</p>
- */
+
+
+
+
+
+
+
+
 @Mixin(ClientPacketListener.class)
 public abstract class ShulkerStealthMixin
 {
@@ -56,7 +56,7 @@ public abstract class ShulkerStealthMixin
         }
         catch (Throwable t)
         {
-            // 构造失败也不能把 UI 漏给玩家；直接取消原版开屏，让状态机走失败收尾。
+            
             ci.cancel();
             XtweakLog.warn("全局取物", "潜影盒", "静默接管盒菜单失败：{}", t.toString());
             ShulkerExtraction.onStealthOpenFailed("静默接管盒菜单失败：" + t);

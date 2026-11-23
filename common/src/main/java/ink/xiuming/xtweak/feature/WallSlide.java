@@ -14,23 +14,23 @@ import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * 滑墙 —— 空中贴住竖直墙面时吸住并允许沿墙面水平移动（不向上爬）。
- * 水平速度按“格/秒”配置，并用平滑曲线逼近目标速度。
- * 可选的滑墙跳跃：垂直起跳，并可额外朝墙外方向给一个水平冲量（两面墙之间往返）。
- */
+
+
+
+
+
 public final class WallSlide
 {
     private static final double WALL_PROBE = 0.08D;
 
-    /** 已经贴住墙之后允许的保持距离，避免视角/输入造成一帧脱离。 */
+    
     private static final double WALL_STICK_PROBE = 0.30D;
 
     private static final double SIDE_JUMP_SPEED = 0.45D;
 
     private static final double TICKS_PER_SECOND = 20.0D;
 
-    /** 速度平滑的时间常数（tick）；约 5 tick 走完大部分差值。 */
+    
     private static final double SMOOTH_RESPONSE_TICKS = 5.0D;
 
     private static boolean active;
@@ -78,7 +78,7 @@ public final class WallSlide
             return;
         }
 
-        // 全类型攀爬会把所有方块都当成可攀爬方块，与滑墙的墙面检测直接冲突。
+        
         if (PersonalConfig.ExtraClimbable.ALL_TYPES.getBooleanValue())
         {
             PersonalConfig.ExtraClimbable.ALL_TYPES.setBooleanValue(false);
@@ -87,7 +87,7 @@ public final class WallSlide
         }
     }
 
-    /** travel 之前调用；返回 true 表示本 tick 由滑墙接管移动。 */
+    
     public static boolean preTravel(LocalPlayer player)
     {
         final Minecraft minecraft = Minecraft.getInstance();
@@ -113,7 +113,7 @@ public final class WallSlide
 
         Direction wall = findWall(player);
 
-        // 已经吸附时，用更宽的探测保持住；避免一帧输入/视角变化就掉下去。
+        
         if (wall == null && active && wallNormal != null && wallNear(player, wallNormal))
         {
             wall = wallNormal;
@@ -126,7 +126,7 @@ public final class WallSlide
             return false;
         }
 
-        // 滑墙跳之后，只有在还没离开起跳墙且仍在上升时才暂时不重新吸附。
+        
         if (justWallJumped)
         {
             if (player.getDeltaMovement().y <= 0.02D || wall != jumpedFromWall)
@@ -160,7 +160,7 @@ public final class WallSlide
             appliedNoGravity = true;
         }
 
-        // 空格键：始终起跳；开关只决定是侧跳还是原地垂直跳。
+        
         if (jumpDown && lastJumpDown == false)
         {
             wallJump(player);
@@ -209,7 +209,7 @@ public final class WallSlide
 
             if (PersonalConfig.SpecialMovement.WALL_SIDE_JUMP_KEEP.getBooleanValue())
             {
-                // 保留沿墙方向速度，再叠加向墙外的冲量；否则侧跳会把沿墙速度清空。
+                
                 final double normal = x * nx + z * nz;
                 x = x - normal * nx - nx * SIDE_JUMP_SPEED;
                 z = z - normal * nz - nz * SIDE_JUMP_SPEED;
@@ -222,7 +222,7 @@ public final class WallSlide
         }
         else
         {
-            // 关闭时原地垂直起跳，不带水平速度；到最高点后会重新吸附。
+            
             x = 0.0D;
             z = 0.0D;
         }
@@ -241,7 +241,7 @@ public final class WallSlide
         transitionDirection = null;
     }
 
-    /** 把输入里的法向分量去掉，避免按 W 朝墙外时把玩家从墙上推走。 */
+    
     public static Vec3 projectTravelInput(LocalPlayer player, Vec3 travelVector)
     {
         if (active == false || wallNormal == null || player == null || travelVector == null)
@@ -256,7 +256,7 @@ public final class WallSlide
         return new Vec3(travelVector.x - normal * nx, travelVector.y, travelVector.z - normal * nz);
     }
 
-    /** travel 之前先去掉朝墙/离墙的法向速度，只保留沿墙分量。 */
+    
     private static void stickToWall(LocalPlayer player, Direction wall)
     {
         final Vec3 delta = player.getDeltaMovement();
@@ -268,7 +268,7 @@ public final class WallSlide
         player.setDeltaMovement(delta.x - normal * nx, 0.0D, delta.z - normal * nz);
     }
 
-    /** travel 之后按“格/秒”目标和平滑曲线修正沿墙水平速度。 */
+    
     public static void postTravel(LocalPlayer player)
     {
         if (wallJumpedThisTick && player != null)
@@ -310,8 +310,8 @@ public final class WallSlide
             }
         }
 
-        // 视角垂直墙面时没有切向输入；如果仍在按方向键，就沿当前滑行方向继续，
-        // 避免“视角越朝墙里越慢”。真正松开方向键时才减速。
+        
+        
         if (tangent == null)
         {
             final double length = Math.sqrt(x * x + z * z);
@@ -377,7 +377,7 @@ public final class WallSlide
 
         player.setDeltaMovement(x, 0.0D, z);
 
-        // 双保险：即使其它逻辑在 travel 中往 y/法向加了速度，也压回贴墙位置。
+        
         if (player.getY() > wallY + 1.0E-4D)
         {
             player.setPos(player.getX(), wallY, player.getZ());
@@ -425,13 +425,13 @@ public final class WallSlide
         return active;
     }
 
-    /** 滑墙跳后的短暂保护：避免连跳硬变向把横向冲量改掉。 */
+    
     public static boolean isProtectingJump()
     {
         return jumpProtection;
     }
 
-    /** 滑墙开启且玩家在空中时，额外攀爬不要再把玩家往上送。 */
+    
     public static boolean suppressesExtraClimb(LocalPlayer player)
     {
         return player != null
@@ -517,7 +517,7 @@ public final class WallSlide
         return player.level().noCollision(player, probe) == false;
     }
 
-    /** 20 格/秒 = 1 格/tick；滑墙的目标水平速度。 */
+    
     private static double wallSpeed()
     {
         final double blocksPerSecond = Math.max(10.0D,
@@ -525,7 +525,7 @@ public final class WallSlide
         return blocksPerSecond / TICKS_PER_SECOND;
     }
 
-    /** 贴着地面走路时，即使 onGround 状态有延迟也不要进入滑墙。 */
+    
     private static boolean isNearGround(LocalPlayer player)
     {
         final AABB box = player.getBoundingBox();

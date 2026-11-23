@@ -5,12 +5,12 @@ import ink.xiuming.xtweak.config.XTweakConfigs;
 import ink.xiuming.xtweak.feature.DropStyleManager;
 import ink.xiuming.xtweak.feature.XtweakLog;
 
-/**
- * 物品实例化渲染的开关接线（测试功能）。
- *
- * <p>开启「掉落物形式」时，实例化模块必须让位，否则会接管掉落物、忽略 X-Tweak 的样式。
- * 关闭掉落物形式时恢复实例化自己的掉落物管线；如果其它模组改写了掉落物渲染，DroppedItemCompatibility 会自动让位。
- */
+
+
+
+
+
+
 public final class ItemInstancingBridge
 {
     private static Boolean lastEnabled;
@@ -45,7 +45,7 @@ public final class ItemInstancingBridge
     {
         final boolean feature = XTweakConfigs.Features.ITEM_INSTANCING.getBooleanValue();
         final boolean dropStyle = XTweakConfigs.Features.ITEM_ENTITY_STYLE.getBooleanValue();
-        // 掉落物形式开启时仍保留通用实例化，只关闭掉落物专用管线（见类注释）。
+        
         final boolean enabled = feature;
 
         if (lastEnabled == null || lastEnabled.booleanValue() != enabled)
@@ -57,7 +57,7 @@ public final class ItemInstancingBridge
                     ItemInstancing.CONFIG.physicalDroppedItems.get());
         }
 
-        // 掉落物归属：实例化开启后默认接管掉落物；「物理掉落物[合并实例]」模式额外启用物理姿态
+        
         final boolean mergedMode = ink.xiuming.xtweak.feature.DropStyleManager.isMergedPhysicsMode();
         final boolean ownDrops = enabled && (dropStyle ? mergedMode : true);
         final boolean physicsDrops = ownDrops && mergedMode;

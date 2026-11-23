@@ -15,17 +15,17 @@ import fi.dy.masa.malilib.util.JsonUtils;
 import ink.xiuming.xtweak.feature.XtweakLog;
 import ink.xiuming.xtweak.options.IConfigWithSettings;
 
-/**
- * 单个插件的独立配置存储（{@code <config>/xtweak/plugins/<id>/config.json}）。
- *
- * <p>文件格式：{@code {"version":1,"options":{"<配置名>":<该配置项的值>}}}。</p>
- *
- * <p>插件注册的配置项不再写进主 {@code xtweak.json}：禁用插件不会干扰主配置，
- * 重装回来也能直接读回自己目录里的值。首次使用独立存储时会从主配置做一次性迁移，
- * 老版本写在 {@code xtweak.json} 里的插件配置值不会丢。</p>
- *
- * <p>所有 IO / 解析异常都只记 WARN，绝不向外抛，避免影响主配置保存与客户端启动。</p>
- */
+
+
+
+
+
+
+
+
+
+
+
 final class PluginConfigStore
 {
     private static final String TAG = "插件";
@@ -46,11 +46,11 @@ final class PluginConfigStore
         return this.directory.resolve(FILE_NAME);
     }
 
-    /**
-     * 读取插件自己的配置并应用到已注册配置项。
-     *
-     * @return true 表示文件存在且成功读取；false 表示文件缺失 / 损坏，调用方应尝试迁移
-     */
+    
+
+
+
+
     boolean load(List<IConfigBase> options)
     {
         Path file = this.file();
@@ -96,14 +96,14 @@ final class PluginConfigStore
         }
     }
 
-    /**
-     * 一次性迁移：把旧配置里与新插件配置项同名的值搬进本插件配置，随后立即写出本插件的 config.json。
-     *
-     * <p>多个来源按参数顺序合并，先读到的优先（主配置优先、备份只补主配置里已缺失的旧值），
-     * 这样老版本写在 {@code xtweak.json} 里的插件配置不会因为升级 / 先禁用后启用而丢失。</p>
-     *
-     * @return 实际迁移到的配置项数量
-     */
+    
+
+
+
+
+
+
+
     int migrate(List<IConfigBase> options, Path... sources)
     {
         int migrated = 0;
@@ -159,7 +159,7 @@ final class PluginConfigStore
         return migrated;
     }
 
-    /** 把配置项当前值写进插件自己的 config.json；失败只记 WARN。 */
+    
     void save(List<IConfigBase> options)
     {
         if (options == null || options.isEmpty())

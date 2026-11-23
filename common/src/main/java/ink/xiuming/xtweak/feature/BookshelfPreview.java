@@ -22,15 +22,15 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * 雕纹书架内容预览 —— 准星对准雕纹书架时，显示「瞄着的那个槽位」里的书。
- *
- * <p>数据来源：原版不会把雕纹书架的内容同步给客户端（{@code BlockEntity#getUpdateTag} 默认返回空，
- * 且 setItem 只更新 6 个占用布尔值），所以多人原生服务器上客户端拿不到书本内容。
- * 单人 / 局域网主机可以从集成服务端的方块实体实时读取；客户端方块实体本身若带有内容
- * （单人、以及部分服务端会把 NBT 发下来时）也直接使用。
- * 都拿不到时只显示占位（哪个槽有书 / 内容未同步）。
- */
+
+
+
+
+
+
+
+
+
 public final class BookshelfPreview
 {
     public record Slot(int index, ItemStack stack, boolean occupied)
@@ -71,7 +71,7 @@ public final class BookshelfPreview
         return state.is(Blocks.CHISELED_BOOKSHELF) ? pos : null;
     }
 
-    /** 当前瞄着的槽位；没对准雕纹书架 / 没对准可交互面时返回 null。 */
+    
     public static Slot targeted(Minecraft minecraft)
     {
         BlockPos pos = targetedShelf(minecraft);
@@ -97,7 +97,7 @@ public final class BookshelfPreview
         return new Slot(slot, stack, occupied);
     }
 
-    /** 复刻原版 {@code ChiseledBookShelfBlock#getHitSlot}：按朝向与 3×2 分区算槽位。 */
+    
     private static int hitSlot(BlockHitResult hit, BlockState state)
     {
         Direction facing = state.getValue(ChiseledBookShelfBlock.FACING);
